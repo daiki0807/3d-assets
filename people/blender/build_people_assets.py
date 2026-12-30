@@ -73,7 +73,9 @@ def make_solid(name, rgb, roughness=0.5, metallic=0.0):
 
 def create_materials():
     return {
-        "skin": make_pbr("Mat_Skin", "skin", roughness=0.58, normal_strength=0.35, subsurface=0.22),
+        "skin": make_pbr("Mat_Skin", "skin", roughness=0.56, normal_strength=0.4, subsurface=0.22),
+        "face_male": make_pbr("Mat_Face_Male", "face_male", roughness=0.52, normal_strength=0.65, subsurface=0.20),
+        "face_female": make_pbr("Mat_Face_Female", "face_female", roughness=0.50, normal_strength=0.65, subsurface=0.22),
         "suit_navy": make_pbr("Mat_Suit_Navy", "suit_navy", roughness=0.82, normal_strength=0.9),
         "shirt_white": make_pbr("Mat_Shirt_White", "shirt_white", roughness=0.72, normal_strength=0.55),
         "tie_red": make_pbr("Mat_Tie_Red", "tie_red", roughness=0.45, normal_strength=0.65),
@@ -226,42 +228,69 @@ class HumanBuilder:
         obj.rotation_euler = Euler((rot_x, -rot_z, rot_y), "XYZ")
         return obj
 
-    def add_head_and_face(self, head_y, head_rx, head_ry, head_rz, m, hair_mat, hair_style="short"):
+    def add_head_and_face(self, head_y, head_rx, head_ry, head_rz, m, hair_mat, hair_style="short", is_male=True):
         # Sculpted neck
         self.loft("Neck", [
             (0, head_y - head_ry - 0.08, -0.005, 0.052, 0.050),
             (0, head_y - head_ry + 0.02, 0.0, 0.048, 0.046),
         ], m["skin"], segs=16)
 
-        # Head cranium + tapered jaw/chin
-        self.ellip("Head", 0, head_y, 0.005, head_rx, head_ry, head_rz, m["skin"], segs=22)
-        # Subtle nose bridge
-        self.ellip("Nose", 0, head_y - 0.012, head_rz + 0.004, 0.013, 0.020, 0.016, m["skin"], segs=10)
-        # Left & right ears
-        for sgn, side in ((-1, "L"), (1, "R")):
-            self.ellip(f"Ear_{side}", sgn * (head_rx * 0.96), head_y - 0.005, -0.005, 0.014, 0.028, 0.018, m["skin"], segs=10)
-        # Gentle eyes
-        for sgn, side in ((-1, "L"), (1, "R")):
-            self.ellip(f"Eye_{side}", sgn * 0.032, head_y + 0.012, head_rz * 0.88, 0.010, 0.008, 0.006, m["eye_dark"], segs=10)
+        # Sculpted head with exact frontal spherical UV mapping for 1024px painted face texture!
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=1.0)
+        for v in bm.verts:
+            # Subtle chin taper on lower half for natural jawline
+            jaw_taper = 0.84 if v.co.z < -0.25 else 1.0
+            v.co = Vector((v.co.x * head_rx * jaw_taper, v.co.y * head_rz, v.co.z * head_ry))
+        for f in bm.faces:
+            f.smooth = True
 
-        # Hairstyles
+        uv_layer = bm.loops.layers.uv.verify()
+        for f in bm.faces:
+            for loop in f.loops:
+                # Normalize on unit sphere; front of face is Blender -Y (glTF +Z)
+                nx = loop.vert.co.x / max(1e-5, head_rx)
+                ny = loop.vert.co.y / max(1e-5, head_rz)
+                nz = loop.vert.co.z / max(1e-5, head_ry)
+                # Angle around vertical Z where -Y (front) -> angle = 0 -> u = 0.5
+                ang = math.atan2(nx, -ny)  # [-pi, pi], front=0, right=+pi/2, left=-pi/2
+                u = 0.5 + (ang / math.pi) * 0.52
+                v_coord = 0.5 + (math.asin(max(-1.0, min(1.0, nz))) / (math.pi * 0.5)) * 0.48
+                loop[uv_layer].uv = (u, v_coord)
+
+        mesh = bpy.data.meshes.new(f"{self.prefix}_Head")
+        bm.normal_update()
+        bm.to_mesh(mesh)
+        bm.free()
+        head_obj = bpy.data.objects.new(f"{self.prefix}_Head", mesh)
+        head_obj.location = self._bl(0, head_y, 0.005)
+        head_obj.data.materials.append(m["face_male"] if is_male else m["face_female"])
+        self.col.objects.link(head_obj)
+        self.objs.append(head_obj)
+
+        # Subtle sculpted nose bridge & ears
+        self.ellip("Nose", 0, head_y - 0.010, head_rz + 0.003, 0.011, 0.019, 0.014, m["skin"], segs=10)
+        for sgn, side in ((-1, "L"), (1, "R")):
+            self.ellip(f"Ear_{side}", sgn * (head_rx * 0.96), head_y - 0.005, -0.005, 0.013, 0.026, 0.016, m["skin"], segs=10)
+
+        # Hairstyles positioned cleanly above the eyebrows so BOTH eyes & brows are clearly visible!
         if hair_style == "short":
-            self.ellip("Hair_Crown", 0, head_y + 0.024, -0.008, head_rx * 1.07, head_ry * 0.96, head_rz * 1.06, hair_mat, segs=22)
-            self.ellip("Hair_Fringe", 0, head_y + 0.068, head_rz * 0.65, head_rx * 0.88, 0.035, 0.045, hair_mat, segs=16)
+            self.ellip("Hair_Crown", 0, head_y + 0.036, -0.014, head_rx * 1.07, head_ry * 0.88, head_rz * 1.05, hair_mat, segs=22)
+            self.ellip("Hair_Fringe", 0.008, head_y + 0.088, head_rz * 0.56, head_rx * 0.86, 0.028, 0.038, hair_mat, rot_z=-0.08, segs=16)
         elif hair_style == "tousled":
-            self.ellip("Hair_Crown", 0, head_y + 0.028, -0.006, head_rx * 1.12, head_ry * 1.02, head_rz * 1.10, hair_mat, segs=22)
-            self.ellip("Hair_Bangs", 0.01, head_y + 0.062, head_rz * 0.72, head_rx * 0.94, 0.042, 0.048, hair_mat, rot_z=-0.12, segs=16)
+            self.ellip("Hair_Crown", 0, head_y + 0.038, -0.014, head_rx * 1.11, head_ry * 0.92, head_rz * 1.08, hair_mat, segs=22)
+            self.ellip("Hair_Bangs", 0.012, head_y + 0.086, head_rz * 0.60, head_rx * 0.90, 0.032, 0.040, hair_mat, rot_z=-0.10, segs=16)
         elif hair_style == "bob":
-            self.ellip("Hair_Top", 0, head_y + 0.024, -0.010, head_rx * 1.10, head_ry * 1.02, head_rz * 1.08, hair_mat, segs=22)
+            self.ellip("Hair_Top", 0, head_y + 0.034, -0.014, head_rx * 1.10, head_ry * 0.92, head_rz * 1.06, hair_mat, segs=22)
             self.loft("Hair_BobDrape", [
-                (0, head_y - 0.145, -0.022, head_rx * 1.24, head_rz * 1.02),
-                (0, head_y - 0.055, -0.018, head_rx * 1.16, head_rz * 1.06),
-                (0, head_y + 0.025, -0.010, head_rx * 1.08, head_rz * 1.04),
+                (0, head_y - 0.145, -0.028, head_rx * 1.22, head_rz * 0.96),
+                (0, head_y - 0.055, -0.024, head_rx * 1.14, head_rz * 1.00),
+                (0, head_y + 0.028, -0.016, head_rx * 1.06, head_rz * 1.00),
             ], hair_mat, segs=20, cap_bottom=True, cap_top=True)
-            self.ellip("Hair_Bangs", 0, head_y + 0.064, head_rz * 0.68, head_rx * 0.92, 0.036, 0.044, hair_mat, segs=16)
+            self.ellip("Hair_Bangs", 0, head_y + 0.082, head_rz * 0.58, head_rx * 0.88, 0.028, 0.036, hair_mat, segs=16)
         elif hair_style == "ponytail":
-            self.ellip("Hair_Top", 0, head_y + 0.024, -0.010, head_rx * 1.08, head_ry * 0.98, head_rz * 1.08, hair_mat, segs=22)
-            self.ellip("Hair_Bangs", 0, head_y + 0.062, head_rz * 0.68, head_rx * 0.88, 0.032, 0.040, hair_mat, segs=16)
+            self.ellip("Hair_Top", 0, head_y + 0.034, -0.014, head_rx * 1.08, head_ry * 0.90, head_rz * 1.06, hair_mat, segs=22)
+            self.ellip("Hair_Bangs", 0, head_y + 0.082, head_rz * 0.58, head_rx * 0.86, 0.026, 0.036, hair_mat, segs=16)
             self.limb("Hair_Ponytail", [
                 (0, head_y + 0.015, -head_rz * 0.95, 0.032),
                 (0, head_y - 0.055, -head_rz * 1.38, 0.048),
@@ -323,7 +352,7 @@ def build_salaryman(m, col):
 # ==============================================================================
 def build_casual_woman(m, col):
     h = HumanBuilder("CasualWoman", col)
-    h.add_head_and_face(1.50, 0.082, 0.104, 0.090, m, m["hair_brown"], hair_style="bob")
+    h.add_head_and_face(1.50, 0.082, 0.104, 0.090, m, m["hair_brown"], hair_style="bob", is_male=False)
 
     # Warm camel knit cardigan torso
     h.loft("Cardigan_Torso", [
@@ -411,7 +440,7 @@ def build_hoodie_youth(m, col):
 # ==============================================================================
 def build_coat_woman(m, col):
     h = HumanBuilder("CoatWoman", col)
-    h.add_head_and_face(1.53, 0.083, 0.106, 0.091, m, m["hair_black"], hair_style="ponytail")
+    h.add_head_and_face(1.53, 0.083, 0.106, 0.091, m, m["hair_black"], hair_style="ponytail", is_male=False)
 
     # Tailored belted camel trench coat (flares gracefully below waist to knee)
     h.loft("TrenchCoat_Body", [
@@ -483,13 +512,13 @@ def setup_cycles_showcase(all_groups):
     export_objects_glb(pack_objs, pack_glb)
     print(f"[EXPORTED] people_civilians_pack_4.glb ({os.path.getsize(pack_glb) / 1024.0:.1f} KB)")
 
-    # Clean studio sidewalk ground for Cycles showcase
+    # Clean darker architectural studio floor for rich contrast & crisp shadows
     bpy.ops.mesh.primitive_circle_add(vertices=64, radius=18.0, fill_type="NGON", location=(0, 0, 0))
     ground = bpy.context.active_object
     ground.name = "Showcase_Ground"
-    ground.data.materials.append(make_solid("Mat_Studio_Floor", (0.24, 0.26, 0.30), roughness=0.82))
+    ground.data.materials.append(make_solid("Mat_Studio_Floor", (0.14, 0.15, 0.18), roughness=0.86))
 
-    # Physical Nishita Sky (warm soft afternoon daylight)
+    # Dramatic 45-deg side-front Nishita sunlight for sculpted shadows & fabric depth
     world = bpy.data.worlds.new("PeopleWorld")
     bpy.context.scene.world = world
     world.use_nodes = True
@@ -497,13 +526,13 @@ def setup_cycles_showcase(all_groups):
     nt.nodes.clear()
     w_out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 0.65
+    bg.inputs["Strength"].default_value = 0.58
     sky = nt.nodes.new("ShaderNodeTexSky")
     sky.sky_type = "NISHITA"
-    sky.sun_elevation = math.radians(28.0)
-    sky.sun_rotation = math.radians(145.0)
-    sky.air_density = 1.2
-    sky.dust_density = 1.2
+    sky.sun_elevation = math.radians(22.0)
+    sky.sun_rotation = math.radians(108.0)
+    sky.air_density = 1.35
+    sky.dust_density = 1.45
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], w_out.inputs["Surface"])
 
@@ -511,14 +540,14 @@ def setup_cycles_showcase(all_groups):
     cam_data.lens = 52.0
     cam_obj = bpy.data.objects.new("PeopleCam", cam_data)
     bpy.context.scene.collection.objects.link(cam_obj)
-    cam_obj.location = Vector((0.0, -5.2, 1.32))
-    cam_obj.rotation_euler = (Vector((0.0, 0.0, 0.94)) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
+    cam_obj.location = Vector((0.0, -4.9, 1.36))
+    cam_obj.rotation_euler = (Vector((0.0, 0.0, 0.96)) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam_obj
 
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 48
+    scene.cycles.samples = 56
     scene.cycles.use_denoising = False
     scene.cycles.max_bounces = 6
     scene.cycles.diffuse_bounces = 3
@@ -528,7 +557,7 @@ def setup_cycles_showcase(all_groups):
     scene.render.filepath = RENDER_PATH
     scene.render.image_settings.file_format = "PNG"
     scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
-    scene.view_settings.exposure = -1.1
+    scene.view_settings.exposure = -1.55
 
 
 def main():
