@@ -4,10 +4,13 @@ import { createCommercialBuilding } from './commercialBuilding.js';
 import { createApartmentBuilding } from './apartmentBuilding.js';
 import { createConvenienceStore } from './convenienceStore.js';
 import { createTownhouseShop } from './townhouseShop.js';
+import { createPoliceBox } from './policeBox.js';
+import { createRamenShop } from './ramenShop.js';
+import { createParkingTower } from './parkingTower.js';
+import { createUtilityPole } from './utilityPole.js';
+import { createTrafficLight } from './trafficLight.js';
+import { createBusStopCorner } from './busStopCorner.js';
 
-/**
- * Composes all 5 buildings side-by-side along a street line to inspect relative scale & skyline.
- */
 function createStreetPreview(materials) {
   const group = new THREE.Group();
   group.name = 'CityStreetBlock';
@@ -24,6 +27,28 @@ function createStreetPreview(materials) {
     const b = build(materials);
     b.position.set(x, 0, z);
     group.add(b);
+  });
+
+  return group;
+}
+
+function createExpansionPreview(materials) {
+  const group = new THREE.Group();
+  group.name = 'CityExpansionPack6';
+
+  const placements = [
+    { build: createParkingTower, x: -14.5, z: -0.5 },
+    { build: createRamenShop, x: -4.2, z: 0.5 },
+    { build: createPoliceBox, x: 3.2, z: 0.8 },
+    { build: createBusStopCorner, x: 10.6, z: 2.2 },
+    { build: createUtilityPole, x: 15.5, z: 3.2 },
+    { build: createTrafficLight, x: 19.2, z: 3.2 },
+  ];
+
+  placements.forEach(({ build, x, z }) => {
+    const item = build(materials);
+    item.position.set(x, 0, z);
+    group.add(item);
   });
 
   return group;
@@ -86,14 +111,91 @@ export const BUILDING_DEFINITIONS = [
     build: createTownhouseShop,
   },
   {
+    id: 'policeBox',
+    label: '交番',
+    subtitle: 'Police Box / Koban',
+    fileName: 'city_police_box.glb',
+    originNote: '底面中心 (0, 0, 0) / +Z道路側',
+    usageHint: '駅前広場・大通り交差点の公共施設向け',
+    cameraPos: [6.5, 4.2, 8.2],
+    cameraTarget: [0, 2.0, 0],
+    build: createPoliceBox,
+  },
+  {
+    id: 'ramenShop',
+    label: 'ラーメン屋',
+    subtitle: 'Ramen / Izakaya Shop',
+    fileName: 'city_ramen_shop.glb',
+    originNote: '底面中心 (0, 0, 0) / +Z道路側',
+    usageHint: '商店街・駅前飲食街の路面店向け',
+    cameraPos: [7.5, 4.8, 9.2],
+    cameraTarget: [0, 2.2, 0],
+    build: createRamenShop,
+  },
+  {
+    id: 'parkingTower',
+    label: '立体駐車場',
+    subtitle: 'Parking Deck (3F)',
+    fileName: 'city_parking_tower.glb',
+    originNote: '底面中心 (0, 0, 0) / +Z出入口',
+    usageHint: '繁華街・商業地裏の都市型パーキング向け',
+    cameraPos: [14, 11, 18],
+    cameraTarget: [0, 5.2, 0],
+    build: createParkingTower,
+  },
+  {
+    id: 'utilityPole',
+    label: '電柱＆街灯',
+    subtitle: 'Utility Pole & Streetlamp',
+    fileName: 'city_utility_pole.glb',
+    originNote: 'ポール根元中心 (0, 0, 0) / +Z道路側',
+    usageHint: '歩道沿い・住宅街の電線＆夜間照明向け',
+    cameraPos: [5.5, 6.2, 9.5],
+    cameraTarget: [0, 4.6, 0.5],
+    build: createUtilityPole,
+  },
+  {
+    id: 'trafficLight',
+    label: '信号機',
+    subtitle: 'Intersection Traffic Light',
+    fileName: 'city_traffic_light.glb',
+    originNote: '支柱根元中心 (0, 0, 0) / +Z正面',
+    usageHint: '交差点・横断歩道の交通インフラ向け',
+    cameraPos: [5.2, 4.5, 8.0],
+    cameraTarget: [1.2, 3.0, 0],
+    build: createTrafficLight,
+  },
+  {
+    id: 'busStopCorner',
+    label: 'バス停＆自販機',
+    subtitle: 'Bus Stop & Vending Machine',
+    fileName: 'city_bus_stop_corner.glb',
+    originNote: '歩道底面中心 (0, 0, 0) / +Z道路側',
+    usageHint: '大通り沿いのバス乗り場・街角プロップ向け',
+    cameraPos: [5.8, 3.2, 7.2],
+    cameraTarget: [0, 1.3, 0],
+    build: createBusStopCorner,
+  },
+  {
     id: 'streetBlock',
-    label: '5棟並べ',
-    subtitle: 'Street Lineup Preview',
+    label: '初期5棟並べ',
+    subtitle: 'Street Lineup (Initial 5)',
     fileName: 'city_street_block_5.glb',
     originNote: 'ブロック中央底面 (0, 0, 0)',
-    usageHint: '5棟のスケール比・スカイライン確認用',
+    usageHint: '初期5棟のスケール比・スカイライン確認用',
     cameraPos: [26, 22, 46],
     cameraTarget: [0, 10, 0],
     build: createStreetPreview,
+  },
+  {
+    id: 'expansionPack6',
+    label: '追加6種並べ',
+    subtitle: 'City Expansion Pack (New 6)',
+    fileName: 'city_expansion_pack_6.glb',
+    originNote: 'ブロック中央底面 (0, 0, 0)',
+    usageHint: '追加6種（交番・ラーメン屋・駐車場・インフラ）確認用',
+    cameraPos: [16, 13, 30],
+    cameraTarget: [2, 4.2, 0.5],
+    build: createExpansionPreview,
   },
 ];

@@ -817,6 +817,249 @@ export function createCityMaterials() {
       roughness: 0.88,
       metalness: 0.04,
     }),
+
+    goldEmblem: new THREE.MeshStandardMaterial({
+      name: 'Mat_GoldEmblem',
+      color: 0xe6be56,
+      roughness: 0.24,
+      metalness: 0.88,
+    }),
+
+    redLantern: new THREE.MeshStandardMaterial({
+      name: 'Mat_RedLantern',
+      color: 0xd92b24,
+      emissive: new THREE.Color(0xff4224),
+      emissiveIntensity: 1.1,
+      roughness: 0.55,
+      metalness: 0.0,
+    }),
+
+    streetLampGlow: new THREE.MeshStandardMaterial({
+      name: 'Mat_StreetLampGlow',
+      color: 0xfff8e6,
+      emissive: new THREE.Color(0xffe6b3),
+      emissiveIntensity: 1.4,
+      roughness: 0.2,
+      metalness: 0.0,
+    }),
+
+    signalGreen: new THREE.MeshStandardMaterial({
+      name: 'Mat_SignalGreen',
+      color: 0x10b981,
+      emissive: new THREE.Color(0x10e89b),
+      emissiveIntensity: 1.8,
+      roughness: 0.18,
+      metalness: 0.1,
+    }),
+
+    signalYellow: new THREE.MeshStandardMaterial({
+      name: 'Mat_SignalYellow',
+      color: 0x453512,
+      emissive: new THREE.Color(0xf59e0b),
+      emissiveIntensity: 0.15,
+      roughness: 0.24,
+      metalness: 0.1,
+    }),
+
+    signalRed: new THREE.MeshStandardMaterial({
+      name: 'Mat_SignalRed',
+      color: 0x4a1616,
+      emissive: new THREE.Color(0xef4444),
+      emissiveIntensity: 0.15,
+      roughness: 0.24,
+      metalness: 0.1,
+    }),
+
+    kobanSign: (() => {
+      const cv = document.createElement('canvas');
+      cv.width = 512;
+      cv.height = 128;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#182b49';
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = '#e5be58';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, 496, 112);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 48px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KOBAN  交番', 256, 66);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshStandardMaterial({
+        name: 'Mat_KobanSign',
+        map: tex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: tex,
+        emissiveIntensity: 0.45,
+        roughness: 0.3,
+        metalness: 0.12,
+      });
+    })(),
+
+    ramenSign: (() => {
+      const cv = document.createElement('canvas');
+      cv.width = 512;
+      cv.height = 160;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#f5ead6';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = '#8b231e';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, 492, 140);
+      ctx.fillStyle = '#1f1a18';
+      ctx.font = 'bold 64px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('中華そば・拉麺', 256, 84);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshStandardMaterial({
+        name: 'Mat_RamenSign',
+        map: tex,
+        emissive: new THREE.Color(0xfff0d4),
+        emissiveMap: tex,
+        emissiveIntensity: 0.55,
+        roughness: 0.4,
+        metalness: 0.04,
+      });
+    })(),
+
+    parkingSign: (() => {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#1458a8';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(16, 16, 224, 224);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 148px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('P', 128, 120);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('空 24H', 128, 212);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshStandardMaterial({
+        name: 'Mat_ParkingSign',
+        map: tex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: tex,
+        emissiveIntensity: 0.65,
+        roughness: 0.25,
+        metalness: 0.08,
+      });
+    })(),
+
+    vendingFront: (() => {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 512;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#c92a2a';
+      ctx.fillRect(0, 0, 256, 512);
+      // Lit drink display window
+      ctx.fillStyle = '#eaf6ff';
+      ctx.fillRect(16, 24, 224, 250);
+      const colors = ['#2b8a3e', '#1971c2', '#e8590c', '#f59f00', '#c92a2a', '#6741d9', '#0ca678'];
+      for (let row = 0; row < 3; row++) {
+        const y = 42 + row * 78;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(20, y + 54, 216, 8);
+        for (let col = 0; col < 7; col++) {
+          ctx.fillStyle = colors[(row * 3 + col) % colors.length];
+          ctx.fillRect(26 + col * 30, y + 6, 20, 46);
+          ctx.fillStyle = 'rgba(255,255,255,0.4)';
+          ctx.fillRect(28 + col * 30, y + 10, 5, 36);
+        }
+      }
+      // Price & coin panel
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(16, 290, 224, 52);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(28, 304, 56, 24);
+      // Dispense slot
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(24, 376, 208, 74);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshStandardMaterial({
+        name: 'Mat_VendingFront',
+        map: tex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: tex,
+        emissiveIntensity: 0.45,
+        roughness: 0.28,
+        metalness: 0.2,
+      });
+    })(),
+
+    busSign: (() => {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(0, 0, 256, 92);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BUS', 128, 48);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('駅前中央', 128, 152);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '24px sans-serif';
+      ctx.fillText('のりば 1', 128, 208);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshStandardMaterial({
+        name: 'Mat_BusStopSign',
+        map: tex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: tex,
+        emissiveIntensity: 0.3,
+        roughness: 0.35,
+        metalness: 0.1,
+      });
+    })(),
+
+    hazardStripe: (() => {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 64;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.fillStyle = '#18181b';
+      for (let x = -64; x < 320; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x, 64);
+        ctx.lineTo(x + 24, 64);
+        ctx.lineTo(x + 48, 0);
+        ctx.lineTo(x + 24, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return new THREE.MeshStandardMaterial({
+        name: 'Mat_HazardStripe',
+        map: tex,
+        roughness: 0.5,
+        metalness: 0.1,
+      });
+    })(),
   };
 
   /**
@@ -833,6 +1076,13 @@ export function createCityMaterials() {
     materials.signRed.emissiveIntensity = isNight ? 1.4 : isGolden ? 0.75 : 0.25;
     materials.signBlue.emissiveIntensity = isNight ? 1.4 : isGolden ? 0.75 : 0.25;
     materials.beaconRed.emissiveIntensity = isNight ? 2.8 : isGolden ? 1.8 : 1.0;
+    materials.redLantern.emissiveIntensity = isNight ? 2.2 : isGolden ? 1.2 : 0.4;
+    materials.streetLampGlow.emissiveIntensity = isNight ? 2.8 : isGolden ? 1.3 : 0.2;
+    materials.kobanSign.emissiveIntensity = isNight ? 1.2 : isGolden ? 0.55 : 0.2;
+    materials.ramenSign.emissiveIntensity = isNight ? 1.35 : isGolden ? 0.65 : 0.22;
+    materials.parkingSign.emissiveIntensity = isNight ? 1.45 : isGolden ? 0.75 : 0.25;
+    materials.vendingFront.emissiveIntensity = isNight ? 1.2 : isGolden ? 0.55 : 0.2;
+    materials.busSign.emissiveIntensity = isNight ? 0.95 : isGolden ? 0.35 : 0.1;
   };
 
   return materials;
