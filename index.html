@@ -3,100 +3,206 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>街並み建物 3Dアセットビューア (GLB Exporter)</title>
-  <link rel="stylesheet" href="./style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
+  <title>3D Assets Hub — 3Dアセットコレクション (GLB / Blender)</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --card: #171d28;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #eef2f8;
+      --muted: #9aa5b8;
+      --accent-city: #3b82f6;
+      --accent-nature: #22c55e;
+      --accent-ritual: #ef4444;
     }
-  </script>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1b2436 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
+      padding: 40px 20px 64px;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(147, 197, 253, 0.3);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .lead {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 14.5px;
+      line-height: 1.6;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 22px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(255, 255, 255, 0.25);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    .thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0b0e14;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-ritual {
+      background: linear-gradient(135deg, #27151a 0%, #141925 60%, #122638 100%);
+      font-size: 46px;
+      letter-spacing: 8px;
+    }
+    .tag {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(10, 14, 22, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+    }
+    .body {
+      padding: 18px 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .card h2 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+      flex: 1;
+    }
+    .cta {
+      margin-top: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cta.city { color: #60a5fa; }
+    .cta.nature { color: #4ade80; }
+    .cta.ritual { color: #f87171; }
+    footer {
+      margin-top: 48px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    footer a {
+      color: #93c5fd;
+      text-decoration: none;
+    }
+    footer a:hover { text-decoration: underline; }
+  </style>
 </head>
 <body>
-  <div id="viewport" aria-label="街並み3Dアセットプレビュー"></div>
-
-  <aside class="panel" aria-label="コントロールパネル">
-    <header class="panel-header">
-      <div class="title-row">
-        <h1>街並み建物 3Dアセット</h1>
-        <span class="scale-badge">1 unit = 1 m</span>
-      </div>
-      <p class="subtitle">都市・街づくり向け モジュール建物・街角パーツ（全11種）</p>
+  <main class="container">
+    <header>
+      <span class="badge">1 unit = 1 m / PBR / .glb &amp; .blend</span>
+      <h1>3D Assets Hub</h1>
+      <p class="lead">
+        Unity・Blender・Three.js ですぐ使える 3D アセットコレクション（全21種）。<br />
+        各カテゴリを開くとブラウザ上で 3D プレビュー＆ <code>.glb</code> ダウンロードができます。
+      </p>
     </header>
 
-    <section class="section">
-      <h2>建物パーツ選択</h2>
-      <div id="part-buttons" class="part-grid" role="group" aria-label="建物パーツ切り替え"></div>
-    </section>
-
-    <section class="section">
-      <h2>ライティング・影プリセット</h2>
-      <div id="mood-buttons" class="mood-grid" role="group" aria-label="ライティング切り替え">
-        <button type="button" class="mood-btn active" data-mood="golden">夕方</button>
-        <button type="button" class="mood-btn" data-mood="day">昼</button>
-        <button type="button" class="mood-btn" data-mood="night">夜景</button>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2>表示コントロール</h2>
-      <div class="toggle-list">
-        <label class="toggle-row">
-          <span>ワイヤーフレーム表示</span>
-          <input type="checkbox" id="wireframe-toggle" />
-        </label>
-        <label class="toggle-row">
-          <span>グリッド・軸ヘルパー</span>
-          <input type="checkbox" id="helpers-toggle" checked />
-        </label>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2>書き出し (Unity / Blender)</h2>
-      <button id="export-glb-btn" class="export-btn" type="button">
-        選択中パーツを .glb ダウンロード
-      </button>
-      <p id="export-status" class="status-text" aria-live="polite"></p>
-    </section>
-
-    <section class="section info-card" aria-label="アセット仕様">
-      <h2 id="info-title">-</h2>
-      <dl class="meta-list">
-        <div>
-          <dt>原点 (0,0,0)</dt>
-          <dd id="info-origin">-</dd>
+    <section class="grid">
+      <a class="card" href="./city/">
+        <div class="thumb">
+          <img src="./city/blender/city_cycles_showcase.png" alt="街並み3Dアセット プレビュー" />
+          <span class="tag">全11種・Blender 4.0 製</span>
         </div>
-        <div>
-          <dt>実寸 (W×H×D)</dt>
-          <dd id="info-size">-</dd>
+        <div class="body">
+          <h2>街並み・建物アセット</h2>
+          <p class="desc">
+            オフィスビル・雑居ビル・マンション・コンビニ・町家カフェ・交番・ラーメン屋・立体駐車場・電柱・信号機・バス停＆自販機。ベベル＆建築PBRマップ同梱。
+          </p>
+          <span class="cta city">3Dビューアを開く →</span>
         </div>
-        <div>
-          <dt>メッシュ / 三角形</dt>
-          <dd id="info-stats">-</dd>
+      </a>
+
+      <a class="card" href="./nature/">
+        <div class="thumb">
+          <img src="./nature/blender/nature_cycles_showcase.png" alt="自然・樹木3Dアセット プレビュー" />
+          <span class="tag">全6種・Blender 4.0 製</span>
         </div>
-        <div>
-          <dt>配置用途</dt>
-          <dd id="info-usage">-</dd>
+        <div class="body">
+          <h2>自然・樹木アセット</h2>
+          <p class="desc">
+            クスノキ（広葉樹）・日本の杉・満開の桜・竹林・苔むした巨石群・紫陽花と草むら。512px アルファ抜き植物葉/花びら・樹皮・花崗岩PBRテクスチャ同梱。
+          </p>
+          <span class="cta nature">3Dビューアを開く →</span>
         </div>
-      </dl>
+      </a>
+
+      <a class="card" href="./itako-ritual/">
+        <div class="thumb thumb-ritual" aria-hidden="true">⛩️🦊🔔</div>
+        <div class="body">
+          <h2>東北イタコ 祭具アセット</h2>
+          <p class="desc">
+            御幣・神楽鈴（15鈴）・狐面・浮遊する霊火（ゆらぎアニメ付き）。VRM / キャラクター装着向けの原点・実寸スケール設計。
+          </p>
+          <span class="cta ritual">3Dビューアを開く →</span>
+        </div>
+      </a>
     </section>
 
-    <footer class="legend">
-      <span>左ドラッグ: 回転</span>
-      <span>右ドラッグ: 移動</span>
-      <span>ホイール: ズーム</span>
-      <span class="axes-legend">
-        <i class="axis-x">X</i>
-        <i class="axis-y">Y</i>
-        <i class="axis-z">Z</i>
-        (1マス = 2.0m)
-      </span>
+    <footer>
+      Repository: <a href="https://github.com/daiki0807/3d-assets" target="_blank" rel="noreferrer">github.com/daiki0807/3d-assets</a>
     </footer>
-  </aside>
-
-  <script type="module" src="./js/app.js"></script>
+  </main>
 </body>
 </html>
