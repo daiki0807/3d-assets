@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { createCityMaterials } from './materials.js';
 import { BUILDING_DEFINITIONS } from './parts/index.js';
@@ -20,13 +20,13 @@ const infoSize = document.getElementById('info-size');
 const infoStats = document.getElementById('info-stats');
 const infoUsage = document.getElementById('info-usage');
 
-// --- Renderer (Filmic PBR + Soft Shadows) ---
+// --- Renderer ---
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.06;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 viewport.appendChild(renderer.domElement);
@@ -69,12 +69,11 @@ const SKY_TEXTURES = {
 };
 
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
-const studioEnvTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environment = studioEnvTex;
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 
 // --- Camera & OrbitControls ---
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 400);
-camera.position.set(20, 22, 32);
+camera.position.set(26, 22, 46);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -82,15 +81,15 @@ controls.dampingFactor = 0.07;
 controls.minDistance = 4;
 controls.maxDistance = 140;
 controls.maxPolarAngle = Math.PI / 2 - 0.02;
-controls.target.set(0, 14, 0);
+controls.target.set(0, 10, 0);
 controls.update();
 
-// --- Lighting Rig (Cinematic Sun + Sky Bounce + Rim) ---
+// --- Lighting Rig ---
 const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2f3442, 0.7);
 scene.add(hemiLight);
 
 const sunLight = new THREE.DirectionalLight(0xffd7a3, 3.0);
-sunLight.position.set(38, 22, 26);
+sunLight.position.set(42, 20, 26);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 2;
@@ -107,55 +106,74 @@ const rimLight = new THREE.DirectionalLight(0x88b4e8, 0.65);
 rimLight.position.set(-28, 16, -24);
 scene.add(rimLight);
 
-// --- Materials ---
-const materials = createCityMaterials();
-
-// --- Realistic Street Ground & Scale Helpers (excluded from .glb export) ---
+// --- Street Ground & Scale Helpers ---
+const fallbackMaterials = createCityMaterials();
 const helpersGroup = new THREE.Group();
 helpersGroup.name = 'SceneHelpers';
 
-// Textured weathered asphalt street receiving crisp building shadows
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), materials.asphalt);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), fallbackMaterials.asphalt);
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.015;
 ground.receiveShadow = true;
 helpersGroup.add(ground);
 
-// Subtle raised concrete sidewalk apron along the building frontage (Z: -7 to +7.2)
-const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(72, 0.14, 15.2), materials.concrete);
+const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(72, 0.14, 15.2), fallbackMaterials.concrete);
 sidewalk.position.set(0, -0.075, -0.2);
 sidewalk.receiveShadow = true;
 helpersGroup.add(sidewalk);
 
-// 80m x 80m subtle reference grid (1 square = 2.0m)
 const gridHelper = new THREE.GridHelper(80, 40, 0x64748b, 0x334155);
 gridHelper.position.y = 0.005;
 gridHelper.material.transparent = true;
-gridHelper.material.opacity = 0.32;
+gridHelper.material.opacity = 0.28;
 helpersGroup.add(gridHelper);
 
-// 4m AxesHelper at (0, 0, 0)
 const axesHelper = new THREE.AxesHelper(4.0);
 axesHelper.position.y = 0.02;
 helpersGroup.add(axesHelper);
 
 scene.add(helpersGroup);
 
-// --- Lighting Mood Presets ---
+// --- Load Blender 4.0 Beveled PBR GLB Models ---
+const gltfLoader = new GLTFLoader();
+const loadedGroups = new Map();
+let activeDef = BUILDING_DEFINITIONS[0];
+let activeGroup = null;
+let isWireframe = false;
+let currentMood = 'golden';
+
+function applyMoodToGroup(group, mood) {
+  if (!group) return;
+  const mult = mood === 'night' ? 2.1 : mood === 'golden' ? 0.95 : 0.35;
+  group.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((m) => {
+      if (!m) return;
+      if (m.userData.baseEmissiveIntensity === undefined) {
+        m.userData.baseEmissiveIntensity = m.emissiveIntensity || 0;
+      }
+      if (m.userData.baseEmissiveIntensity > 0) {
+        m.emissiveIntensity = m.userData.baseEmissiveIntensity * mult;
+      }
+    });
+  });
+}
+
 function applyLightingMood(mood) {
+  currentMood = mood;
   scene.background = SKY_TEXTURES[mood] || SKY_TEXTURES.golden;
-  materials.setLightingMood(mood);
 
   if (mood === 'golden') {
     scene.fog = new THREE.FogExp2(0x3a3d4f, 0.0042);
-    scene.environmentIntensity = 0.52;
+    scene.environmentIntensity = 0.55;
     renderer.toneMappingExposure = 1.08;
     hemiLight.color.setHex(0xb8c8e8);
     hemiLight.groundColor.setHex(0x3a2e28);
     hemiLight.intensity = 0.65;
     sunLight.color.setHex(0xffcf91);
     sunLight.intensity = 3.1;
-    sunLight.position.set(42, 20, 26); // Low golden afternoon angle -> dramatic long shadows
+    sunLight.position.set(42, 20, 26);
     rimLight.color.setHex(0x7aa4e0);
     rimLight.intensity = 0.7;
   } else if (mood === 'day') {
@@ -171,9 +189,8 @@ function applyLightingMood(mood) {
     rimLight.color.setHex(0xa8ccf0);
     rimLight.intensity = 0.55;
   } else {
-    // Night
     scene.fog = new THREE.FogExp2(0x0b111e, 0.0055);
-    scene.environmentIntensity = 0.2;
+    scene.environmentIntensity = 0.22;
     renderer.toneMappingExposure = 1.15;
     hemiLight.color.setHex(0x3b527a);
     hemiLight.groundColor.setHex(0x16141a);
@@ -185,25 +202,14 @@ function applyLightingMood(mood) {
     rimLight.intensity = 0.45;
   }
 
+  loadedGroups.forEach((g) => applyMoodToGroup(g, mood));
   moodButtonsEl.querySelectorAll('.mood-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.mood === mood);
   });
 }
 
-// --- Build Modular Buildings ---
-const partGroups = new Map();
-BUILDING_DEFINITIONS.forEach((def) => {
-  const group = def.build(materials);
-  group.visible = false;
-  scene.add(group);
-  partGroups.set(def.id, group);
-});
-
-let activeDef = BUILDING_DEFINITIONS[0];
-let activeGroup = partGroups.get(activeDef.id);
-let isWireframe = false;
-
 function applyWireframe(group, enabled) {
+  if (!group) return;
   group.traverse((obj) => {
     if (!obj.isMesh) return;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -229,37 +235,62 @@ function updateInfoPanel(def, group) {
     }
   });
 
-  infoTitle.textContent = `${def.label}（${def.subtitle}）`;
+  infoTitle.textContent = `${def.label}（Blender 4.0 製）`;
   infoOrigin.textContent = def.originNote;
   infoSize.textContent = `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
   infoStats.textContent = `${meshCount} meshes / ${Math.round(triCount).toLocaleString()} tris`;
   infoUsage.textContent = def.usageHint;
 }
 
-function selectPart(partId) {
+async function loadBlenderPart(def) {
+  if (loadedGroups.has(def.id)) {
+    return loadedGroups.get(def.id);
+  }
+  const url = `./models/${def.fileName}`;
+  const gltf = await gltfLoader.loadAsync(url);
+  const group = gltf.scene;
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+  applyMoodToGroup(group, currentMood);
+  group.visible = false;
+  scene.add(group);
+  loadedGroups.set(def.id, group);
+  return group;
+}
+
+async function selectPart(partId) {
   const def = BUILDING_DEFINITIONS.find((p) => p.id === partId);
   if (!def) return;
 
-  if (activeGroup) activeGroup.visible = false;
-
   activeDef = def;
-  activeGroup = partGroups.get(def.id);
-  activeGroup.visible = true;
-  applyWireframe(activeGroup, isWireframe);
-
   partButtonsEl.querySelectorAll('.part-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.partId === def.id);
   });
 
-  camera.position.set(...def.cameraPos);
-  controls.target.set(...def.cameraTarget);
-  controls.update();
+  exportStatus.textContent = 'Blender GLB を読み込み中...';
+  try {
+    const group = await loadBlenderPart(def);
+    if (activeGroup) activeGroup.visible = false;
+    activeGroup = group;
+    activeGroup.visible = true;
+    applyWireframe(activeGroup, isWireframe);
 
-  updateInfoPanel(def, activeGroup);
-  exportStatus.textContent = '';
+    camera.position.set(...def.cameraPos);
+    controls.target.set(...def.cameraTarget);
+    controls.update();
+
+    updateInfoPanel(def, activeGroup);
+    exportStatus.textContent = '';
+  } catch (err) {
+    console.error('Failed to load Blender GLB:', err);
+    exportStatus.textContent = 'エラー: GLB読み込みに失敗しました';
+  }
 }
 
-// --- Part Buttons ---
 BUILDING_DEFINITIONS.forEach((def) => {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -270,75 +301,37 @@ BUILDING_DEFINITIONS.forEach((def) => {
   partButtonsEl.appendChild(btn);
 });
 
-// --- Mood Buttons ---
 moodButtonsEl.querySelectorAll('.mood-btn').forEach((btn) => {
   btn.addEventListener('click', () => applyLightingMood(btn.dataset.mood));
 });
 
-// --- Toggles ---
 wireframeToggle.addEventListener('change', () => {
   isWireframe = wireframeToggle.checked;
-  partGroups.forEach((g) => applyWireframe(g, isWireframe));
+  loadedGroups.forEach((g) => applyWireframe(g, isWireframe));
 });
 
 helpersToggle.addEventListener('change', () => {
   helpersGroup.visible = helpersToggle.checked;
 });
 
-// --- GLTFExporter (.glb binary with normal/roughness/emissive maps embedded) ---
-const exporter = new GLTFExporter();
-
+// Direct download of the Blender-exported .glb file
 exportBtn.addEventListener('click', () => {
-  if (!activeGroup) return;
-
-  exportBtn.disabled = true;
-  exportStatus.textContent = 'GLB を生成中...';
-
-  const prevWireframe = isWireframe;
-  if (prevWireframe) applyWireframe(activeGroup, false);
-  activeGroup.updateMatrixWorld(true);
-
-  exporter.parse(
-    activeGroup,
-    (result) => {
-      if (prevWireframe) applyWireframe(activeGroup, true);
-
-      if (result instanceof ArrayBuffer) {
-        const blob = new Blob([result], { type: 'model/gltf-binary' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = activeDef.fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-
-        const kb = (result.byteLength / 1024).toFixed(1);
-        exportStatus.textContent = `書き出し完了: ${activeDef.fileName} (${kb} KB)`;
-      } else {
-        exportStatus.textContent = 'エラー: バイナリGLBの生成に失敗しました';
-      }
-      exportBtn.disabled = false;
-    },
-    (error) => {
-      if (prevWireframe) applyWireframe(activeGroup, true);
-      console.error('GLTFExporter error:', error);
-      exportStatus.textContent = 'エラー: GLB書き出しに失敗しました';
-      exportBtn.disabled = false;
-    },
-    { binary: true, onlyVisible: true }
-  );
+  if (!activeDef) return;
+  const link = document.createElement('a');
+  link.href = `./models/${activeDef.fileName}`;
+  link.download = activeDef.fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  exportStatus.textContent = `ダウンロード開始: ${activeDef.fileName}`;
 });
 
-// --- Resize ---
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// --- Init & Render Loop ---
 applyLightingMood('golden');
 selectPart('streetBlock');
 
