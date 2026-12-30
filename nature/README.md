@@ -8,13 +8,13 @@ Blender 4.0（`bpy` / `bmesh` / Principled BSDF）で制作した日本の自然
 
 | 自然アセット | `.glb` ファイル | サイズ | 主な特徴 |
 | :--- | :--- | :--- | :--- |
-| **1. クスノキ・広葉樹** | `models/nature_broadleaf_tree.glb` | `478 KB` | 板根・多段分岐枝・葉脈＆法線マップ付き7枚葉小枝カード |
-| **2. 日本の杉（針葉樹）** | `models/nature_cedar_tree.glb` | `667 KB` | 繊維質樹皮・14段の枝輪生・羽毛状針葉スプレー |
-| **3. 満開の桜** | `models/nature_sakura_tree.glb` | `458 KB` | 桜樹皮・広がる枝ぶり・切れ込み＆雄しべ付き5弁花房＋散り花びら |
-| **4. 竹林クラスター** | `models/nature_bamboo_grove.glb` | `275 KB` | 艶のある青竹8本（節リング付き）・細長い笹葉7枚ファン |
-| **5. 苔むした巨石群** | `models/nature_mossy_boulder.glb` | `231 KB` | 多層ノイズ変位花崗岩・滑らかな頂点法線苔ブレンド・隙間のシダ |
-| **6. 紫陽花と草むら** | `models/nature_hydrangea_bush.glb` | `267 KB` | 放射状の木質茎・濃緑葉・青/紫の4弁小花ブーケ |
-| **全6種セット** | `models/nature_forest_pack_6.glb` | `2.1 MB` | 6種すべてを配置した森ジオラマパック |
+| **1. クスノキ・広葉樹** | `models/nature_broadleaf_tree.glb` | `1.1 MB` | 板根・多段分岐枝・葉脈＆法線マップ付き7枚葉小枝カード |
+| **2. 日本の杉（針葉樹）** | `models/nature_cedar_tree.glb` | `1.4 MB` | 繊維質樹皮・14段の枝輪生・羽毛状針葉スプレー |
+| **3. 満開の桜** | `models/nature_sakura_tree.glb` | `1.2 MB` | 桜樹皮・広がる枝ぶり・切れ込み＆雄しべ付き5弁花房＋散り花びら |
+| **4. 竹林クラスター** | `models/nature_bamboo_grove.glb` | `399 KB` | 艶のある青竹8本（節リング付き）・細長い笹葉7枚ファン |
+| **5. 苔むした巨石群** | `models/nature_mossy_boulder.glb` | `1.0 MB` | 多層ノイズ変位花崗岩・滑らかな頂点法線苔ブレンド・隙間のシダ |
+| **6. 紫陽花と草むら** | `models/nature_hydrangea_bush.glb` | `926 KB` | 放射状の木質茎・濃緑葉・青/紫の4弁小花ブーケ |
+| **全6種セット** | `models/nature_forest_pack_6.glb` | `5.1 MB` | 6種すべてを配置した森ジオラマパック |
 
 ## Blender 原データ・再生成スクリプト
 - `blender/nature_assets_pack.blend` — Blender 4.0 プロジェクトファイル（テクスチャパック済み）

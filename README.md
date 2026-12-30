@@ -3,6 +3,8 @@
 Blender 4.0 + Three.js で制作した **3Dアセット統合コレクション（全21種）**。  
 すべてのアセットが **`1 unit = 1 m`** 基準・PBR マテリアルで構成されており、Unity / Blender / Three.js へ `.glb`（glTF 2.0 バイナリ）としてそのまま持ち込めます。
 
+公開ページ: https://city-building-assets.vercel.app
+
 ## フォルダ構成
 
 ```text
@@ -14,6 +16,8 @@ Blender 4.0 + Three.js で制作した **3Dアセット統合コレクション�
 ```
 
 ## 収録パック一覧
+
+ファイル名や寸法などの詳細は、各フォルダの README（[city](city/README.md) / [nature](nature/README.md) / [itako-ritual](itako-ritual/README.md)）にあります。
 
 ### 1. `city/` — 街並み・建物アセット（全11種・Blender 4.0 製）
 - オフィスビル（8F）、雑居ビル（5F）、マンション（5F）、コンビニ（1F）、町家カフェ（2F）
@@ -35,11 +39,18 @@ cd 3d-assets
 python3 -m http.server 8080
 ```
 
-## モデルの再生成
+## モデルの再生成（`city/`・`nature/`）
 
-`build_city_assets.py` の `OUT_DIR` と `generate_city_textures.py` の `TEX_DIR` は制作環境の絶対パスになっています。自分の環境のパスに書き換えてから、テクスチャ、モデルの順に実行してください。テクスチャ生成には NumPy と Pillow が必要です。
+スクリプト内の出力先（`OUT_DIR`・`TEX_DIR`）は制作環境の絶対パスになっています。`OUT_DIR` は自分の環境の `city/` または `nature/`、`TEX_DIR` はその中の `blender/textures/` のパスに書き換えてから、テクスチャ、モデルの順に実行してください。テクスチャ生成には NumPy と Pillow が必要です。
 
 ```bash
-python3 blender/generate_city_textures.py
-blender --background --python blender/build_city_assets.py
+# 街並み
+python3 city/blender/generate_city_textures.py
+blender --background --python city/blender/build_city_assets.py
+
+# 自然
+python3 nature/blender/generate_botanical_textures.py
+blender --background --python nature/blender/build_nature_assets.py
 ```
+
+`itako-ritual/` は Three.js のコードで形を作っているため、この手順は不要です。
