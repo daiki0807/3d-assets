@@ -1,6 +1,6 @@
 # 3d-assets
 
-Blender 4.0 + Three.js で制作した **3Dアセット統合コレクション（全21種）**。  
+Blender + Three.js で制作した **3Dアセット統合コレクション（全28種）**。  
 すべてのアセットが **`1 unit = 1 m`** 基準・PBR マテリアルで構成されており、Unity / Blender / Three.js へ `.glb`（glTF 2.0 バイナリ）としてそのまま持ち込めます。
 
 公開ページ: https://city-building-assets.vercel.app
@@ -9,15 +9,17 @@ Blender 4.0 + Three.js で制作した **3Dアセット統合コレクション�
 
 ```text
 3d-assets/
-├── index.html          # 統合ポータル（3カテゴリのビューアへ移動）
+├── index.html          # 統合ポータル（5カテゴリのビューアへ移動）
 ├── city/               # 1. 街並み・建物アセット（全11種・Blender 4.0 .glb / .blend）
 ├── nature/             # 2. 自然・樹木アセット（全6種・Blender 4.0 .glb / .blend）
-└── itako-ritual/       # 3. 東北イタコ 祭具アセット（全4種・Three.js GLB Exporter）
+├── itako-ritual/       # 3. 東北イタコ 祭具アセット（全4種・Three.js GLB Exporter）
+├── people/             # 4. 一般人・通行人アセット（全4体・Blender 4.0 .glb / .blend）
+└── vehicles/           # 5. 車アセット（全3種・Blender 5.3 .glb / .blend）
 ```
 
 ## 収録パック一覧
 
-ファイル名や寸法などの詳細は、各フォルダの README（[city](city/README.md) / [nature](nature/README.md) / [itako-ritual](itako-ritual/README.md)）にあります。
+ファイル名や寸法などの詳細は、各フォルダの README（[city](city/README.md) / [nature](nature/README.md) / [itako-ritual](itako-ritual/README.md) / [vehicles](vehicles/README.md)）にあります。
 
 ### 1. `city/` — 街並み・建物アセット（全11種・Blender 4.0 製）
 - オフィスビル（8F）、雑居ビル（5F）、マンション（5F）、コンビニ（1F）、町家カフェ（2F）
@@ -30,6 +32,13 @@ Blender 4.0 + Three.js で制作した **3Dアセット統合コレクション�
 
 ### 3. `itako-ritual/` — 東北イタコ 祭具アセット（全4種）
 - 御幣（持ち手根元原点）、神楽鈴（持ち手中心原点）、狐面（裏面中心原点）、浮遊する霊火（ゆらぎアニメーション付き）
+
+### 4. `people/` — 一般人・通行人アセット（全4体・Blender 4.0 製）
+- スーツ会社員（男性）、カジュアル女性、パーカー若者（男性）、トレンチコート女性
+
+### 5. `vehicles/` — 車アセット（全3種・Blender 5.3 製）
+- セダン、SUV、軽ハイトワゴン（実在の車種ではないオリジナルデザイン）
+- ライト内部・ホイール・簡易な室内付き。4輪は別ノードで回転可能＋`.blend` 原データ同梱
 
 ## ローカル起動方法
 
@@ -51,6 +60,12 @@ blender --background --python city/blender/build_city_assets.py
 # 自然
 python3 nature/blender/generate_botanical_textures.py
 blender --background --python nature/blender/build_nature_assets.py
+```
+
+`vehicles/` は出力先が自動で決まるため、パスの書き換えは不要です。
+
+```bash
+blender --background --python vehicles/blender/build_vehicles.py
 ```
 
 `itako-ritual/` は Three.js のコードで形を作っているため、この手順は不要です。
