@@ -34,3 +34,12 @@ git clone https://github.com/daiki0807/3d-assets.git
 cd 3d-assets
 python3 -m http.server 8080
 ```
+
+## モデルの再生成
+
+`build_city_assets.py` の `OUT_DIR` と `generate_city_textures.py` の `TEX_DIR` は制作環境の絶対パスになっています。自分の環境のパスに書き換えてから、テクスチャ、モデルの順に実行してください。テクスチャ生成には NumPy と Pillow が必要です。
+
+```bash
+python3 blender/generate_city_textures.py
+blender --background --python blender/build_city_assets.py
+```
