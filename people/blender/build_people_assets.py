@@ -195,7 +195,12 @@ class HumanBuilder:
 
         bm.faces.new(list(reversed(rings[0]))).smooth = True
         bm.faces.new(rings[-1]).smooth = True
-        return self._link(name, bm, mat, uv_scale)
+        obj = self._link(name, bm, mat, uv_scale)
+        # Add smooth rounded shoulder/hip cap at start of arms so sleeves blend seamlessly into torso
+        if name.startswith("Arm_"):
+            p0 = pts_rad[0]
+            self.ellip(f"{name}_ShoulderCap", p0[0], p0[1], p0[2], p0[3] * 1.05, p0[3] * 1.08, p0[3] * 1.05, mat, segs=14)
+        return obj
 
     def ellip(self, name, gx, gy, gz, rx, ry, rz, mat, rot_x=0.0, rot_y=0.0, rot_z=0.0, segs=18):
         bm = bmesh.new()
@@ -523,7 +528,7 @@ def setup_cycles_showcase(all_groups):
     scene.render.filepath = RENDER_PATH
     scene.render.image_settings.file_format = "PNG"
     scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
-    scene.view_settings.exposure = 0.0
+    scene.view_settings.exposure = -1.1
 
 
 def main():
