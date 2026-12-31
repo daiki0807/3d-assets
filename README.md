@@ -1,6 +1,6 @@
 # 3d-assets
 
-Blender + Three.js で制作した **3Dアセット統合コレクション（全54種）**。
+Blender + Three.js で制作した **3Dアセット統合コレクション（全59種）**。
 すべてのアセットが **`1 unit = 1 m`** 基準・PBR マテリアルで構成されており、Unity / Blender / Three.js へ `.glb`（glTF 2.0 バイナリ）としてそのまま持ち込めます。
 
 公開ページ: https://city-building-assets.vercel.app
@@ -18,7 +18,7 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 ├── nature/             # 2. 自然・樹木アセット（全7種・Blender 5.3 .glb / .blend）
 ├── mountain/           # 3. 山岳・自然ジオラマ（全1セット・Blender 4.0 .glb / .blend）
 ├── rocks/              # 4. 岩・岩壁アセット（全5種・Blender 4.0 .glb / .blend）
-├── river/              # 5. 渓流・清流アセット（全1セット・Blender 4.0 .glb / .blend）
+├── river/              # 5. 川のアセット（全6種・Blender 5.3 .glb / .blend）
 ├── itako-ritual/       # 6. 東北イタコ 祭具アセット（全4種・Three.js GLB Exporter）
 ├── people/             # 7. 一般人・通行人アセット（全4体・Blender 4.0 .glb / .blend）
 ├── vehicles/           # 8. 車アセット（全3種・Blender 5.3 .glb / .blend）
@@ -51,9 +51,9 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 - 花崗岩の巨石、苔むした川石群、断層・地層の岩壁、玄武岩の柱状節理、ガレ場・砕石クラスター
 - 1024px 地質 PBR テクスチャ（Albedo / Roughness / Normal）＋`.blend` 原データ同梱
 
-### 5. `river/` — 渓流・清流アセット（全1セット・Blender 4.0 製）
-- S字蛇行の清流ジオラマ（`river_mountain_stream.glb` / 約 14m × 24m・高低差 0.85m）
-- 1024px 川底玉石＆濡れ岸 PBR ＋流下方向統一 UV 水面＋岩裏の白波ウェイク＋渓流岩 26 個＋水草＋リアルタイム水流アニメ付きビューア
+### 5. `river/` — 川のアセット（全6種・Blender 5.3 製）
+- 渓流（18m × 26m）、川石5種、ススキ、稲、道路の橋（40m）、朱色の太鼓橋
+- すきとおって流れる水面と、石のまわりの白い泡（Three.js 用の `js/water.js`）＋`.blend` 原データ同梱
 
 ### 6. `itako-ritual/` — 東北イタコ 祭具アセット（全4種）
 - 御幣（持ち手根元原点）、神楽鈴（持ち手中心原点）、狐面（裏面中心原点）、浮遊する霊火（ゆらぎアニメーション付き）

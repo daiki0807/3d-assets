@@ -1,5 +1,6 @@
 // 建物の屋根の高さ。モデルの形から読み取り、空を飛ぶときの当たり判定と、屋根への着地に使う。
 import { primitives } from './world.js';
+import { deckAt } from './river.js';
 
 const CELL = .25, STEP = .45;
 const BUILDING = /office|commercial|apartment|convenience|townhouse|police|ramen|parking|bath|school|fire/;
@@ -39,7 +40,7 @@ export function buildHeights(root, layout, meta, groundY) {
   }
   // その場所のいちばん高い屋根。軒先より低いもの（植木鉢や段差）は数えない
   function roofAt(x, z) {
-    let h = -1;
+    let h = deckAt(x, z) ?? -Infinity; // 橋の上も、屋根と同じようにあつかう
     for (const { p, map, c, n, r } of roofs) {
       const dx = x - p.x, dz = z - p.z;
       if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
@@ -68,11 +69,13 @@ export function buildHeights(root, layout, meta, groundY) {
     },
     // 屋根の上の塔屋や機械、車庫の上の壁など、箱だけでは分からない壁
     blocked(x, z, y) {
+      const d = deckAt(x, z);
+      if (d !== null && y < d - STEP && d - .6 - groundY(x, z) < 1.7) return true; // 頭がつかえる橋の下
       const room = layout.rooms.find((r) => inside(r, x, z));
-      if (!room && !layout.boxes.some((b) => b.tall && inside(b, x, z) && y > b.deck - STEP)) return false;
+      if (!room && !layout.near(x, z).some((b) => b.tall && inside(b, x, z) && y > b.deck - STEP)) return false;
       if (room && y + 1.9 < room.y) return false;
       return roofAt(x, z) > y + STEP;
     },
-    ceiling: (x, z, y) => { const r = layout.rooms.find((k) => inside(k, x, z)); return r && y < r.y ? r.y - 2.6 : Infinity; },
+    ceiling: (x, z, y) => { const r = layout.rooms.find((k) => inside(k, x, z)); if (r && y < r.y) return r.y - 2.6; const d = deckAt(x, z); return d !== null && y < d - STEP ? Math.max(groundY(x, z), d - 2.6) : Infinity; },
   };
 }

@@ -6,6 +6,7 @@
 
 ## できること
 - 銭湯のある商店街・消防署のあるオフィス街・さくら公園・小学校のある住宅街・山の神社を歩く（うしろから見る／自分の目で見る の切り替え）
+- さくら川の桜並木・川原・4つの橋と、川むこうの里の田んぼ・みなみ町まで足をのばす（川には歩いて入れます。橋は上も下も通れます）
 - 信号で止まる車と、歩道を歩く通行人（車は人の前で止まり、「止まれ」の標識では一時停止します）
 - 自転車・ポスト・標識・ガードレール・のぼり旗などの道ばたの小物。三角コーンと段ボールは、体当たりや車、ヒーローの攻撃で飛びます
 - 街のどこかにある4つのさがしもの（祭具アセット）を見つける
@@ -47,6 +48,7 @@
 | パス | 内容 |
 | :--- | :--- |
 | `js/layout.js` | 街の地図（建物・木・電柱などの置き場所、当たり判定） |
+| `js/river.js` | さくら川の形（足もとの高さ）、土手・水面・橋の当たり判定、川石とススキの置き場所 |
 | `js/world.js` | 地面・里山・神社・空などの見た目 |
 | `js/traffic.js` | 信号・車・通行人の通り道 |
 | `js/people.js` / `js/gait.js` | 人の描画と動き（待つ・歩く・走る・ジャンプ） / 歩き方の計算 |
@@ -60,11 +62,11 @@
 | `models/townspeople.glb` | 街の人4体（骨つき。近く用と遠く用） |
 | `blender/build_townspeople.py` | 街の人を作るスクリプト（形は `body_kit.py`、服と髪は `townspeople_looks.py`） |
 
-山（`mountain/`）、祭具（`itako-ritual/`）、地面の模様（`city/blender/textures/`）、芝生と遠くの木（`nature/blender/textures/` の `lawn.jpg`・`far_trees.png`）は、元のフォルダのファイルを直接読み込みます。
+山（`mountain/`）、祭具（`itako-ritual/`）、地面の模様（`city/blender/textures/`）、芝生と遠くの木（`nature/blender/textures/` の `lawn.jpg`・`far_trees.png`）、川の水面と川原の模様（`river/js/water.js`・`river/blender/textures/`）は、元のフォルダのファイルを直接読み込みます。
 
 ## 街用モデルの作り直し
 
-建物・自然・車・小物の `.glb` を変えたときは、次を実行すると街にも反映されます。
+建物・自然・川・車・小物の `.glb` を変えたときは、次を実行すると街にも反映されます。
 
 ```bash
 blender --background --python town/blender/build_town_models.py

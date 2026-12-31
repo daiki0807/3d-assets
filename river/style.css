@@ -282,3 +282,5 @@ html, body {
     max-height: 46vh;
   }
 }
+.btn-row.models { display: grid; grid-template-columns: repeat(3, 1fr); }
+[hidden] { display: none !important; }

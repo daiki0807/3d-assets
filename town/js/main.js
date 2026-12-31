@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { buildLayout, groundY, inBounds, AREAS, SPOTS, ROAD_X, ROAD_Z, ROAD_HALF, BLOCKS, TERRACE, CURB } from './layout.js';
-import { loadGLB, primitives, instanced, matrixOf, buildGround, buildHills, buildGrass, buildExtras, buildSky, MOODS } from './world.js';
+import { buildLayout, groundY, inBounds, AREAS, SPOTS, ROAD_HALF, BLOCKS, SHORES, PADDIES, TERRACE, CURB } from './layout.js';
+import { RIVER, ARCH, BRIDGE_X, buildRiver, deckAt, fromWater, inRiver } from './river.js';
+import { loadGLB, primitives, instanced, matrixOf, buildGround, buildHills, hillHeight, lawnTexture, buildGrass, buildExtras, buildSky, MOODS } from './world.js';
 import { createSignals, createCars, createPeople } from './traffic.js';
 import { buildPeople, createAvatar } from './people.js';
 import { createVisibility } from './visibility.js';
@@ -51,7 +52,7 @@ resize();
 const input = createInput(renderer.domElement, $('stick'), $('knob'));
 const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, vx: 0, vz: 0, turn: 0, thrust: 0, air: false, climb: 0, spin: 0, dx: 0, dz: 1 };
 const SKY = 55; // 飛べる高さの上限
-let heights, hillAt, turbo = null, arsenal = null, debris = null, struck = 0;
+let heights, hillAt, river, globe, turbo = null, arsenal = null, debris = null, struck = 0;
 const breeze = { value: 0 }; // のぼり旗をゆらす時間
 const BIKES = [0x2d6fa8, 0xb9bec4, 0x9c2f2b, 0x2f6b4f, 0xe6dfcf, 0x31343a];
 let dive = null; // 急降下アタックの経過時間
@@ -66,6 +67,7 @@ function setMood(name) {
   const m = MOODS[name];
   sky.set(m);
   lampLights.forEach((L) => { L.visible = m.lamp > 0; });
+  if (globe) globe.emissiveIntensity = m.lamp * 2.4;
   scene.fog = new THREE.Fog(m.fog, 90, name === 'night' ? 480 : 760);
   sun.color.set(m.sun); sun.intensity = m.sunI;
   hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2];
@@ -87,7 +89,7 @@ async function load() {
   const folk = loadGLB('./models/townspeople.glb');
   folk.catch(() => {}); // 失敗は下の await で受け取る
   const gltf = await loadGLB('./models/town_assets.glb', (e) => {
-    const p = Math.min(1, e.loaded / (e.total || 9790000));
+    const p = Math.min(1, e.loaded / (e.total || 10540000));
     $('bar').style.width = `${p * 100}%`;
     $('status').textContent = p < 1 ? `街を読み込んでいます… ${Math.round(p * 100)}%` : '建物を並べています…';
   });
@@ -100,7 +102,8 @@ async function load() {
   sky = buildSky(scene);
   buildGround(scene);
   hillAt = buildHills(scene);
-  buildExtras(scene, layout, mats);
+  river = buildRiver(scene, { hill: hillHeight, lawn: lawnTexture(), anisotropy: touchDevice ? 4 : 8, props: layout.placed.filter((p) => /river_stone/.test(p.asset)).map((p) => ({ ...p, r: metaData[p.asset].max[0] })) });
+  globe = buildExtras(scene, layout, mats).globe;
   showGrass = buildGrass(scene, rootNode, layout);
   for (const m of Object.values(mats)) {
     for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = touchDevice ? 4 : 8; // ななめから見てもぼやけないように
@@ -109,9 +112,9 @@ async function load() {
   for (const m of Object.values(mats)) if (m.alphaTest > 0) { m.alphaToCoverage = true; if (m.map) m.map.anisotropy = 4; } // 葉のふちをなめらかに
 
   sway(mats['street:Street_Cloth']);
-  debris = createDebris(scene, rootNode, layout.loose, { floorAt: heights.floorAt, boxes: layout.boxes });
+  debris = createDebris(scene, rootNode, layout.loose, { floorAt: (x, z, y) => { const f = heights.floorAt(x, z, y); return f < RIVER.water && inRiver(x, z) ? RIVER.water - .1 : f; }, boxes: layout.boxes });
   const groups = new Map();
-  for (const p of layout.placed) { const tree = /tree|bamboo|hydrangea|boulder/.test(p.asset), k = p.asset + (p.far ? '|far' : '|') + (tree ? (Math.abs(p.x) > Math.abs(p.z) ? (p.x > 0 ? 'E' : 'W') : p.z > 0 ? 'S' : 'N') : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+  for (const p of layout.placed) { const tree = /tree|bamboo|hydrangea|boulder|stone|susuki/.test(p.asset), k = p.asset + (p.far ? '|far' : '|') + (tree ? (Math.abs(p.x) > Math.abs(p.z) ? (p.x > 0 ? 'E' : 'W') : p.z > 0 ? (p.z > 100 ? 'S2' : 'S') : 'N') : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
   for (const [k, list] of groups) {
     const ms = instanced(primitives(rootNode, k.split('|')[0]), list.length, { cast: !k.includes('|far') });
     const matrices = list.map(p => matrixOf(p).clone()), small = SMALL.test(k);
@@ -152,7 +155,7 @@ async function load() {
   }).catch((e) => console.warn('山を読み込めませんでした', e));
 }
 
-const SMALL = /^(bicycle|cycle|postbox|sign|curve|guardrail|shop_board|nobori)/;
+const SMALL = /^(bicycle|cycle|postbox|sign|curve|guardrail|shop_board|nobori|river_stone_[345]|susuki|hydrangea)/;
 // のぼり旗の布を風でゆらす。竿から離れたところほど大きく動く
 function sway(mat) {
   mat.onBeforeCompile = (s) => {
@@ -231,15 +234,21 @@ function toast(text, ms = 2600) {
 
 // --- 地図 ---
 const mapBase = document.createElement('canvas');
-const MAP = { x0: -92, z0: -114, w: 184, h: 192, k: 4 };
+const MAP = { x0: -92, z0: -114, w: 184, h: 342, k: 4 };
 function buildMap() {
   mapBase.width = MAP.w * MAP.k; mapBase.height = MAP.h * MAP.k;
   const c = mapBase.getContext('2d');
   c.scale(MAP.k, MAP.k); c.translate(-MAP.x0, -MAP.z0);
   const rect = (col, x0, z0, x1, z1) => { c.fillStyle = col; c.fillRect(x0, z0, x1 - x0, z1 - z0); };
-  rect('#a9c39a', MAP.x0, MAP.z0, 92, 78); rect('#e9e4da', -90, -78, 90, 76);
-  rect('#ffffff', -60 - ROAD_HALF, -50 - ROAD_HALF, 60 + ROAD_HALF, 50 + ROAD_HALF);
-  for (const b of BLOCKS) rect(b.id === 'park' ? '#b7d7a0' : '#e9e4da', b.x0, b.z0, b.x1, b.z1);
+  rect('#a9c39a', MAP.x0, MAP.z0, 92, 228); rect('#e9e4da', -90, -78, 90, 226);
+  rect('#ffffff', -60 - ROAD_HALF, -50 - ROAD_HALF, 60 + ROAD_HALF, 200 + ROAD_HALF);
+  for (const b of [...BLOCKS, ...SHORES]) rect(/park|paddy/.test(b.id) ? '#b7d7a0' : '#e9e4da', b.x0, b.z0, b.x1, b.z1);
+  for (const r of PADDIES) rect('#9fcf9a', ...r);
+  // 川と橋
+  rect('#b7d7a0', -92, RIVER.z - RIVER.half, 92, RIVER.z + RIVER.half);
+  for (let x = -92; x < 92; x += .5) for (const [w, col] of [[2.6, '#d9d2c0'], [0, '#8fc0d6']]) { let a = null, b = 0; for (let z = 80; z < 120; z += .25) if (fromWater(x, z) < w) { a ??= z; b = z; } rect(col, x, a, x + .55, b + .25); }
+  for (const x of BRIDGE_X) { rect('#e9e4da', x - 7.7, 79.5, x + 7.7, 120.5); rect('#ffffff', x - ROAD_HALF, 79.5, x + ROAD_HALF, 120.5); }
+  rect('#cf4a33', ARCH.x - 1.5, 80.5, ARCH.x + 1.5, 119.5);
   rect('#c5cfae', -TERRACE.x, TERRACE.z0, TERRACE.x, TERRACE.z1); rect('#d8d2c4', -1.5, -100, 1.5, -57);
   c.fillStyle = '#8fc0d6'; c.beginPath(); c.ellipse(layout.pond.x, layout.pond.z, layout.pond.rx, layout.pond.rz, 0, 0, 7); c.fill();
   for (const p of layout.placed) {
@@ -266,8 +275,8 @@ function drawMap(cv, span) {
   c.translate(W / 2, H / 2); c.scale(k, k); c.translate(-cx, -cz);
   c.drawImage(mapBase, MAP.x0, MAP.z0, MAP.w, MAP.h);
   if (full) {
-    c.textAlign = 'center'; c.font = '700 5.6px "Hiragino Sans","Noto Sans JP",sans-serif'; c.lineWidth = 1.6; c.lineJoin = 'round';
-    for (const s of AREAS.slice(1, 6)) { const x = (s.x0 + s.x1) / 2, z = s.name === '山の神社' ? -93 : (s.z0 + s.z1) / 2; c.strokeStyle = '#fff'; c.strokeText(s.name, x, z + 2); c.fillStyle = '#26313d'; c.fillText(s.name, x, z + 2); }
+    c.textAlign = 'center'; c.font = '700 8px "Hiragino Sans","Noto Sans JP",sans-serif'; c.lineWidth = 2.2; c.lineJoin = 'round';
+    for (const s of AREAS.filter((k) => !/通り|交差点/.test(k.name))) { const x = (s.x0 + s.x1) / 2, z = s.name === '山の神社' ? -93 : (s.z0 + s.z1) / 2; c.strokeStyle = '#fff'; c.strokeText(s.name, x, z + 2); c.fillStyle = '#26313d'; c.fillText(s.name, x, z + 2); }
   }
   c.translate(player.x, player.z); c.rotate(-input.yaw); c.scale(1 / k, 1 / k);
   const r = W / (full ? 60 : 20);
@@ -282,15 +291,15 @@ function toggleMap(on = $('map').hidden) {
 function teleport(s) {
   hero?.reset(); arsenal?.clear(); debris.reset(); dive = ready = null; aiming = 0;
   halt();
-  Object.assign(player, { x: s.x, z: s.z, y: groundY(s.x, s.z), vy: 0, rot: s.yaw + Math.PI, air: false });
+  Object.assign(player, { x: s.x, z: s.z, y: deckAt(s.x, s.z) ?? groundY(s.x, s.z), vy: 0, rot: s.yaw + Math.PI, air: false });
   input.yaw = s.yaw; input.pitch = -.12; camPos = null;
 }
 
 // --- 移動と当たり判定 ---
 const RAD = .34;
 function pushOut(x, z) {
-  for (let k = 0; k < 2; k++) for (const b of layout.boxes) {
-    if (player.y > b.deck - .3) continue; // 上を飛びこえている
+  for (let k = 0; k < 2; k++) for (const b of layout.near(x, z)) {
+    if (player.y > b.deck - .3 || player.y + 1.8 < b.low) continue; // 上を飛びこえている、または下をくぐっている
     if (x < b.x0 - RAD || x > b.x1 + RAD || z < b.z0 - RAD || z > b.z1 + RAD) continue;
     const nx = Math.max(b.x0, Math.min(x, b.x1)), nz = Math.max(b.z0, Math.min(z, b.z1));
     let dx = x - nx, dz = z - nz, d = Math.hypot(dx, dz);
@@ -314,11 +323,11 @@ function pushFromCars(x, z) {
 }
 // 弾が当たる場所か。地面・山・建物・木・車を見る
 function solidAt(x, y, z) {
-  if (y < (Math.abs(x) > 92 || z > 80 || z < -86 && Math.abs(x) > 14 || z < -112 ? hillAt(x, z) : groundY(x, z)) + .02) return true;
+  if (y < (Math.abs(x) > 92 && !inRiver(x, z) || z > 230 || z < -86 && Math.abs(x) > 14 || z < -112 ? hillAt(x, z) : groundY(x, z)) + .02) return true;
   if (layout.rooms.some((r) => y > r.y && y < r.y + 4.3 && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) return true;
   const roof = heights.roofAt(x, z);
   if (y < roof && y > roof - .6) return true;
-  for (const b of layout.boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y < (b.tall ? Math.max(b.deck, roof) : b.deck)) return true;
+  for (const b of layout.near(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && !(y < b.low) && y < (b.tall ? Math.max(b.deck, roof) : b.deck)) return true;
   if (y < 1.6) for (const c of cars.moving) {
     if (c.dx === undefined) continue;
     const dx = x - c.x, dz = z - c.z;
@@ -460,7 +469,7 @@ function blockedAt(x, y, z) {
   if (layout.rooms.some((r) => y > r.y && y < r.y + 4.3 && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) return true;
   // 飛んでいるときは、壁より外へ張り出した軒にも入らない
   if (hero?.flying) for (const ox of [-.25, .25]) for (const oz of [-.25, .25]) { const r = heights.roofAt(x + ox, z + oz); if (y > r - 1.3 && y < r + .3) return true; }
-  return layout.boxes.some((b) => b.tall && y < Math.max(b.deck, heights.roofAt(x, z)) + .25 && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3);
+  return layout.near(x, z).some((b) => b.tall && y < Math.max(b.deck, heights.roofAt(x, z)) + .25 && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3);
 }
 function moveCamera(dt) {
   // 全力で走ると、少しだけ視野が広がる
@@ -574,6 +583,7 @@ function update(dt) {
   }
   if (started) scatter(dt);
   breeze.value = clock;
+  river.advance(dt);
   visibility.update(camera, player, lite ? 0 : touchDevice ? 13 : 23);
   crowd.update(dt, player, camera.position, visibility.visible);
   cars.update(dt, player.y < 2.4 ? [player] : [], visibility.visible);
@@ -725,6 +735,6 @@ addEventListener('keydown', (e) => {
 });
 
 // 動作確認用
-window.__town = { get hero() { return hero; }, get turbo() { return turbo; }, get heights() { return heights; }, get arsenal() { return arsenal; }, get debris() { return debris; }, get cars() { return cars; }, get visibility() { return visibility; }, get dive() { return dive; }, activate, solidAt, findAim, fly: () => activate('fly'), player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
+window.__town = { get hero() { return hero; }, get turbo() { return turbo; }, get heights() { return heights; }, get arsenal() { return arsenal; }, get debris() { return debris; }, get river() { return river; }, get visibility() { return visibility; }, get dive() { return dive; }, activate, solidAt, findAim, fly: () => activate('fly'), player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
 
 load().catch((e) => { console.error(e); $('status').textContent = '読み込みに失敗しました。ページを再読み込みしてください。'; $('loading').hidden = false; });

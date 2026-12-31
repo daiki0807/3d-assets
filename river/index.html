@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>River 3D Asset — 渓流・清流リバーセット (Blender 4.0 / GLB)</title>
+  <title>川の3Dアセット — 渓流・川石・橋（Blender 5.3 / GLB）</title>
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
       }
     }
   </script>
@@ -19,19 +19,24 @@
     <canvas id="viewer-canvas"></canvas>
     <div id="loading-overlay">
       <div class="spinner"></div>
-      <span id="loading-text">Blender 4.0 渓流モデルを読み込み中...</span>
+      <span id="loading-text">読み込んでいます…</span>
     </div>
   </div>
 
   <aside class="panel">
     <header class="panel-header">
       <a class="back-link" href="../">← 3D Assets Hub に戻る</a>
-      <span class="badge">1 unit = 1 m / Animated Flow / Blender 4.0</span>
-      <h1>渓流・清流アセット</h1>
-      <p class="subtitle">S字に蛇行する清流と濡れた川底玉石、岩裏の白波（ウェイク泡）、リアルタイム水流アニメーション付き。</p>
+      <span class="badge">1 unit = 1 m / 流れる水 / Blender 5.3</span>
+      <h1>川のアセット</h1>
+      <p class="subtitle">すきとおって流れる渓流と、川石・ススキ・稲・2つの橋。3Dの街の川にも使っています。</p>
     </header>
 
     <section class="section">
+      <h2>見るモデル</h2>
+      <div class="btn-row models" id="models"></div>
+    </section>
+
+    <section class="section" id="flow-section">
       <h2>水の流れの速さ</h2>
       <div class="slider-wrap">
         <input type="range" id="flow-speed" min="0" max="2.5" step="0.1" value="1.0" />
@@ -60,7 +65,7 @@
           <span>ワイヤーフレーム表示</span>
         </label>
         <label class="toggle">
-          <input type="checkbox" id="toggle-helpers" checked />
+          <input type="checkbox" id="toggle-helpers" />
           <span>グリッド・原点軸ヘルパー</span>
         </label>
         <label class="toggle">
@@ -73,20 +78,16 @@
     <section class="section specs">
       <h2>アセット仕様</h2>
       <dl>
-        <div><dt>収録モデル</dt><dd>MountainStream（川底＋水面＋白波＋渓流岩＋水草）</dd></div>
-        <div><dt>実寸サイズ</dt><dd id="spec-size">約 W 14m × L 24m（高低差 0.85m）</dd></div>
-        <div><dt>水流 UV 設計</dt><dd>UV.y を流下方向へ統一（UVスクロールで即流水表現）</dd></div>
-        <div><dt>テクスチャ</dt><dd>1024px 川底・濡れ岸PBR + 512px 水流法線＆白波RGBA</dd></div>
+        <div><dt>内容</dt><dd id="spec-name">—</dd></div>
+        <div><dt>大きさ</dt><dd id="spec-size">—</dd></div>
+        <div><dt>三角形の数</dt><dd id="spec-tris">—</dd></div>
       </dl>
     </section>
 
     <section class="section actions">
       <button id="btn-download" class="primary-btn">
-        ⬇ river_mountain_stream.glb をダウンロード
+        ⬇ このモデル（.glb）をダウンロード
       </button>
-      <a class="secondary-btn" href="./blender/river_cycles_showcase.png" target="_blank" rel="noreferrer">
-        🖼 Cycles レイトレース画像を開く
-      </a>
     </section>
 
     <footer class="panel-footer">

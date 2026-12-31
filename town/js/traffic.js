@@ -1,6 +1,7 @@
 // 信号・車・通行人。どれも毎フレーム動かす。
 import * as THREE from 'three';
-import { makeLoop, BLOCKS, ROAD_HALF, CURB } from './layout.js';
+import { makeLoop, BLOCKS, SHORES, ROAD_HALF, CURB, groundY } from './layout.js';
+import { ARCH, deckAt } from './river.js';
 import { primitives, instanced } from './world.js';
 import { PEOPLE, createCrowdSets } from './people.js';
 
@@ -46,8 +47,9 @@ export function createSignals(scene, root, signals) {
 // --- 車 ---
 export function createCars(scene, root, meta, parked, signals) {
   // 左側通行。街区を左折で回るコースと、外周を右折で回るコースは交わらない
-  const loops = BLOCKS.map((b) => {
+  const loops = [...BLOCKS, ...SHORES].map((b, i) => {
     const o = ROAD_HALF / 2, loop = makeLoop(b.x0 - o, b.z0 - o, b.x1 + o, b.z1 + o, 4, false);
+    if (i > 3) return loop; // 信号と「止まれ」があるのは、北の4つの街区
     let best = 1e9;
     for (let s = 0; s < loop.length; s += .5) { const p = loop.at(s), d = Math.hypot(p.x, p.z); if (d < best) { best = d; loop.center = s; } }
     for (let s = loop.center - 4; ; s -= .1) {
@@ -61,10 +63,10 @@ export function createCars(scene, root, meta, parked, signals) {
     }
     return loop;
   });
-  loops.push(makeLoop(-60 - 2.25, -50 - 2.25, 60 + 2.25, 50 + 2.25, 5, true));
+  loops.push(makeLoop(-60 - 2.25, -50 - 2.25, 60 + 2.25, 200 + 2.25, 5, true));
   const cars = [], models = ['sedan', 'suv', 'kei'];
   loops.forEach((loop, i) => {
-    const n = i === 4 ? 4 : 2;
+    const n = loop === loops.at(-1) ? 6 : 2;
     for (let k = 0; k < n; k++) cars.push({ loop, s: loop.length * (k / n + .13 * i), v: 0, max: 7 + (k * 1.7 + i) % 2.2, model: models[(i + k) % 3], color: i * 2 + k + 1, spin: 0, moving: true, wait: 0 });
   });
   parked.forEach((p) => cars.push({ ...p, moving: false, spin: 0 }));
@@ -150,17 +152,19 @@ export function createCars(scene, root, meta, parked, signals) {
 export function createPeople(scene, touch) {
   const people = [], o = ROAD_HALF + 1.95;
   const loops = BLOCKS.map((b) => makeLoop(b.x0 + 1.95, b.z0 + 1.95, b.x1 - 1.95, b.z1 - 1.95, 1.2, true));
-  loops.push(makeLoop(-60 - o, -50 - o, 60 + o, 50 + o, 1.5, true));
+  loops.push(makeLoop(-60 - o, -50 - o, 60 + o, 200 + o, 1.5, true));
+  // 川べりの道
+  for (const [x0, x1] of [[-50, -10], [10, 50]]) for (const z of [74.4, 123.4]) loops.push(makeLoop(x0, z, x1, z + 2.2, .9, true));
   loops.forEach((loop, i) => {
-    const n = i === 4 ? 9 : 5;
+    const n = i === BLOCKS.length ? 14 : i > BLOCKS.length ? 3 : 5;
     for (let k = 0; k < n; k++) {
       const dir = k % 2 ? 1 : -1;
       people.push({ loop, dir, s: loop.length * ((k + .37 * i) / n), lane: dir * (.45 + .2 * ((k * .7) % 1)), speed: 1.05 + ((k * 5 + i * 3) % 7) * .08, model: PEOPLE[(k + i) % 4], phase: k * 1.3, amount: 1, y: CURB });
     }
   });
   // 立っている人
-  [[-31.2, 7.3, Math.PI, 0], [-29.8, 7.2, Math.PI, 3], [-33.6, 21, -.9, 1], [-32.8, 20.3, -.4, 2], [2.2, -98, 2.8, 1], [20.4, -22.8, 2.2, 2], [47, 20.6, .4, 3]]
-    .forEach(([x, z, rot, m], i) => people.push({ x, z, rot, model: PEOPLE[m], phase: i, amount: 0, y: z < -86 ? 2.55 : CURB }));
+  [[-31.2, 7.3, Math.PI, 0], [-29.8, 7.2, Math.PI, 3], [-33.6, 21, -.9, 1], [-32.8, 20.3, -.4, 2], [2.2, -98, 2.8, 1], [20.4, -22.8, 2.2, 2], [47, 20.6, .4, 3], [ARCH.x + .8, 101, 1.6, 2], [ARCH.x + .8, 99.6, 1.4, 0], [-37.4, 175, .3, 1], [24, 81.6, .2, 3]]
+    .forEach(([x, z, rot, m], i) => people.push({ x, z, rot, model: PEOPLE[m], phase: i, amount: 0, y: z < -86 ? 2.55 : deckAt(x, z) ?? groundY(x, z) }));
 
   const draw = createCrowdSets(scene, people, touch);
   return {

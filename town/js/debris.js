@@ -129,14 +129,16 @@ export function createDebris(scene, root, spots, { floorAt, boxes }) {
       const live = all.filter((p) => p.awake);
       for (const p of live) {
         const far = Math.max(1.2, p.v.length() * dt + .6);
-        p.near = boxes.filter((k) => p.at.x > k.x0 - far && p.at.x < k.x1 + far && p.at.z > k.z0 - far && p.at.z < k.z1 + far);
+        p.near = boxes.filter((k) => !(p.at.y < k.low) && p.at.x > k.x0 - far && p.at.x < k.x1 + far && p.at.z > k.z0 - far && p.at.z < k.z1 + far);
         p.others = crates.filter((o) => o !== p && Math.abs(o.at.x - p.at.x) < far + .6 && Math.abs(o.at.z - p.at.z) < far + .6);
         p.ground = floorAt(p.at.x, p.at.z, p.at.y);
       }
       const steps = Math.min(8, Math.max(1, Math.round(dt / STEP)));
       if (dt > 0) for (let i = 0; i < steps; i++) for (const p of live) solve(p, Math.min(dt, .067) / steps);
       for (const p of live) {
-        const quiet = p.v.lengthSq() < .02 && p.w.lengthSq() < .25;
+        // ゆっくりのまま2秒たったら、小さなゆれが残っていても止める
+        p.slow = p.v.lengthSq() < .06 && p.w.lengthSq() < 1 ? (p.slow || 0) + dt : 0;
+        const quiet = p.slow > 2 || p.v.lengthSq() < .02 && p.w.lengthSq() < .25;
         p.still = quiet ? p.still + dt : 0;
         if (p.still > .35) { p.awake = false; p.v.set(0, 0, 0); p.w.set(0, 0, 0); }
         if (p.at.y < -3) home(p);

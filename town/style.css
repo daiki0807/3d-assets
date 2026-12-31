@@ -58,7 +58,7 @@ kbd { font: 600 12px ui-monospace, Menlo, monospace; border: 1px solid var(--lin
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 .maphead { display: flex; align-items: center; justify-content: space-between; }
 .maphead h2 { font-size: 17px; margin: 0; }
-#bigmap { display: block; width: 100%; max-height: 58vh; object-fit: contain; margin-top: 12px; border-radius: 8px; background: #a9c39a; }
+#bigmap { display: block; width: 100%; max-height: 62vh; object-fit: contain; margin-top: 12px; border-radius: 8px; background: #a9c39a; }
 @media (max-width: 560px) {
   .sheet { padding: 22px 18px; }
   #intro .sheet { margin-left: 0; }

@@ -32,6 +32,7 @@ NATURE = ["bamboo_grove", "broadleaf_tree", "cedar_tree", "hydrangea_bush", "mos
 VEHICLES = ["sedan", "suv", "kei"]
 STREET = ["bicycle", "cycle_shelter", "postbox", "sign_stop", "sign_speed30", "sign_crosswalk", "curve_mirror", "guardrail", "shop_board",
           "nobori_ramen", "nobori_welcome", "nobori_open", "traffic_cone", "cardboard_box"]
+RIVER = ["susuki", "rice", "bridge_road", "bridge_arch"]  # 川石は river_stones.glb の5つを、別々に使う
 # 小物の当たり判定。コーンと段ボールは js/debris.js が動かすので、箱を持たない
 PROP_BOXES = {"cycle_shelter": [[-2.0, -.85, 2.0, .6]], "guardrail": [[-1.98, -.06, 1.98, .12]], "traffic_cone": [], "cardboard_box": [],
               **{n: [[-.09, -.09, .09, .09]] for n in ("sign_stop", "sign_speed30", "sign_crosswalk", "curve_mirror")}, **{f"nobori_{n}": [[-.17, -.17, .17, .17]] for n in ("ramen", "welcome", "open")}}
@@ -56,7 +57,7 @@ def share_materials(pack, objs):
             materials[key] = m
             for n in m.node_tree.nodes:
                 if n.type == "TEX_IMAGE" and n.image:
-                    k = ("city" if pack == "street" else pack, base(n.image.name))  # 小物は建物と同じ塗装の画像を使う
+                    k = ("city" if pack in ("street", "river") else pack, base(n.image.name))  # 小物は建物と同じ塗装の画像を使う
                     n.image = images.setdefault(k, n.image)
 
 
@@ -150,6 +151,19 @@ def main():
         lo, hi = gl_bounds(objs)
         meta[n] = {"min": lo, "max": hi, "boxes": PROP_BOXES.get(n, [[lo[0], lo[2], hi[0], hi[2]]])}
         join(objs, n)
+    for n in RIVER:
+        objs = load("river", f"river/models/river_{n}.glb")
+        lo, hi = gl_bounds(objs)
+        meta[n] = {"min": lo, "max": hi, "boxes": []}
+        join(objs, n)
+    for o in sorted(load("river", "river/models/river_stones.glb"), key=lambda o: o.name):
+        lo, hi = gl_bounds([o])  # ならべて置いてあるので、1つずつ原点へもどす
+        cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+        n = base(o.name)
+        join([o], n, (cx, 0, cz))
+        r = round((hi[0] - lo[0]) * .36, 3)
+        lo, hi = gl_bounds([o])
+        meta[n] = {"min": lo, "max": hi, "boxes": [[-r, -r, r, r]]}
     for n in VEHICLES:
         objs = load("vehicles", f"vehicles/models/vehicle_{n}.glb")
         lo, hi = gl_bounds(objs)
