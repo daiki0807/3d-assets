@@ -1,11 +1,12 @@
 """KAGERO の骨組み・動き・腰布の揺れと、GLB の書き出し"""
-import json, struct
+import json, struct, sys
 from pathlib import Path
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from armor_kit import unit
 import kagero_materials as mats
+import slash
 
 SOURCE = Path(__file__).resolve().parents[2] / 'gravis' / 'Gravis.glb'
 ARM_X, GRAVIS_ARM_X = .236, .285  # 肩の位置。GRAVIS より狭い
@@ -15,6 +16,9 @@ _B = np.array([[.186, 1.080, -.048], [.236, .740, -.075], [.345, .440, -.175]])
 WIND = {'Walk': 1.14, 'Run': 2.835, 'Flight': 8., 'Hover': .5}  # その場で動く動作の、前から受ける風 m/s
 # 刀: 右手の中での柄の中心と、刀先の向き
 GRIP = np.array([-ARM_X + .035, .838, .008]); BLADE = unit(np.array([-.16, -.56, .81])); BLADE_TIP = .97
+# GRAVIS から受けついだ動きのうち、刀が急に跳ねるもの。上半身を時間方向にならす強さ（秒）
+SOFTEN = {'Shockwave': .09, 'Gravity': .06, 'Dash': .07, 'HeroLanding': .06, 'Jump': .05}
+UPPER = ('Spine', 'Chest', 'Helmet', 'ClavicleL', 'ClavicleR', 'ArmL', 'ArmR', 'ElbowL', 'ElbowR', 'HandL', 'HandR')
 LOOPS = ('Stance', 'Idle', 'Walk', 'Run', 'Hover', 'Flight')
 
 
@@ -109,7 +113,7 @@ class Rig:
                     if n == 'HandL' and c['target']['path'] == 'rotation': v = qmul(v, euler(16, 0, 0))  # 刀先を下げて持つ
                     ch[n, c['target']['path']] = (src.read(s['input']).ravel(), v)
             self.clips[a['name']] = ch
-        self.clips = {'Stance': self.stance(), **{k: self.clear_blade(k, v) for k, v in self.clips.items()}}
+        st = self.stance(); self.clips = {'Stance': st, 'Slash': self.clear_blade('Slash', slash.build(self, st, sys.modules[__name__])), **{k: self.clear_blade(k, self.soften(k, v)) for k, v in self.clips.items()}}
 
     def world(self, ch, count):
         """各コマの、骨の位置と向き"""
@@ -118,6 +122,11 @@ class Rig:
             t = ch.get((n, 'translation'), np.repeat(self.t[n][None], count, 0)); r = ch.get((n, 'rotation'), np.repeat(self.r[n][None], count, 0)); p = self.parent[n]
             out[n] = (t, r) if p is None else (out[p][0] + rot(out[p][1], t), qmul(out[p][1], r))
         return out
+
+    def soften(self, name, ch):
+        if name not in SOFTEN: return ch
+        end = max(T[-1] for T, _ in ch.values()); T = np.linspace(0, end, int(round(end * slash.FPS)) + 1); s = SOFTEN[name] * slash.FPS
+        return {k: (T, unit(slash.blur(slash.steady(sample(T, *v, True)), s))) if k[0] in UPPER and k[1] == 'rotation' else v for k, v in ch.items()}
 
     def clear_blade(self, name, ch):
         """刀が地面や体に当たるコマだけ、手首をひねって逃がす（前後のコマとなめらかにつなぐ）"""
@@ -138,7 +147,10 @@ class Rig:
         v = v[n:2 * n + 1] if reps == 3 else v; now = bad[np.arange(n + 1), 0]; g = np.linalg.norm(v, axis=1, keepdims=True); q = np.c_[np.sin(g / 2) * v / np.maximum(g, 1e-9), np.cos(g / 2)]
         tip = H[0] + rot(qmul(H[1], q), pts[-1]); print(f'{name:12} 当たっていたコマ {int((now > 0).sum()):3}/{n + 1}  手首の補正 最大{np.degrees(g.max()):3.0f}度  刀先の最低 {tip[:, 1].min():.3f}m')
         if g.max() < 1e-3: return ch
-        T0, v0 = ch.get(('HandL', 'rotation'), (T, np.repeat(self.r['HandL'][None], n + 1, 0))); return {**ch, ('HandL', 'rotation'): (T, unit(qmul(sample(T, T0, v0, True), q)))}
+        T0, v0 = ch.get(('HandL', 'rotation'), (T, np.repeat(self.r['HandL'][None], n + 1, 0)))
+        if name not in LOOPS:  # 手首の補正も細かいコマでなめらかに
+            F = np.linspace(0, end, int(round(end * slash.FPS)) + 1); v = slash.blur(np.stack([np.interp(F, T, v[:, i]) for i in range(3)], 1), 3); T = F; g = np.linalg.norm(v, axis=1, keepdims=True); q = np.c_[np.sin(g / 2) * v / np.maximum(g, 1e-9), np.cos(g / 2)]
+        return {**ch, ('HandL', 'rotation'): (T, unit(qmul(sample(T, T0, v0, True), q)))}
 
     def stance(self):
         T = np.linspace(0, 4, 41); w = np.sin(2 * np.pi * T / 4)[:, None]; b = np.cos(2 * np.pi * T / 4)[:, None]; one = np.ones((len(T), 1)); ch = {}

@@ -12,15 +12,16 @@
 | 骨 | GRAVIS と同じ名前の骨に、腰布用の `SashL0〜4`・`SashR0〜4` を追加 |
 | 刀 | 本人の右手（骨の名前は `HandL`）に固定。`R` の骨は `+X` 側で、本人の左手にあたる |
 
-## 動き（11種）
+## 動き（12種）
 
 | GLBの中の名前 | 内容 |
 | :--- | :--- |
 | `Stance` | 設定画の立ち姿（KAGERO 専用） |
+| `Slash` | 斬る。右上から斬り下ろし、返す刀で斬り上げて立ち姿に戻る（KAGERO 専用） |
 | `Idle` / `Walk` / `Run` / `Jump` / `Hover` / `Flight` | かまえ / 歩く / 走る / ジャンプ / 空中静止 / 飛ぶ |
 | `Gravity` / `Shockwave` / `Dash` / `HeroLanding` | 刀をかかげる / 踏みこむ / 突進 / 着地 |
 
-`Stance` のほかは GRAVIS の動きを受けついでいます。刀が地面や体に当たるコマは、書き出すときに手首の角度を自動で直します。腰布の揺れも、書き出すときに計算して動きに入れます。
+`Stance` と `Slash` のほかは GRAVIS の動きを受けつぎ、刀が急に跳ねないよう上半身の動きをならしています。刀が地面や体に当たるコマは、書き出すときに手首の角度を自動で直します。腰布の揺れも、書き出すときに計算して動きに入れます。
 
 ## 見る
 
@@ -38,4 +39,5 @@ blender -b --factory-startup --python kagero/blender/make_showcase.py
 - `blender/build_kagero.py`：装甲・頭・手・刀・腰布の形
 - `blender/kagero_materials.py`：色と質感（画像も計算で作成）
 - `blender/rig.py`：骨・立ち姿・刀の当たりよけ・腰布の揺れ・書き出し
+- `blender/slash.py`：斬る動き。刀の通り道・体重移動・足の運びの表。`TEMPO` を大きくするとゆっくりになる
 - `blender/make_showcase.py`：元ファイル `kagero.blend` と紹介画像。`kagero.blend` を手で直しても、もう一度実行すると上書きされます

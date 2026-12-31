@@ -39,7 +39,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // 動きの名前（GLBの中の名前, ボタンの文字, 1回で終わるか）
-const MOTIONS = [['Stance', '立ち姿'], ['Idle', 'かまえ'], ['Walk', '歩く'], ['Run', '走る'], ['Jump', 'ジャンプ', 1], ['Hover', '空中静止'], ['Flight', '飛ぶ'], ['Gravity', '刀をかかげる', 1], ['Shockwave', '踏みこむ', 1], ['Dash', '突進', 1], ['HeroLanding', '着地', 1]];
+const MOTIONS = [['Stance', '立ち姿'], ['Slash', '斬る', 1], ['Idle', 'かまえ'], ['Walk', '歩く'], ['Run', '走る'], ['Jump', 'ジャンプ', 1], ['Hover', '空中静止'], ['Flight', '飛ぶ'], ['Gravity', '刀をかかげる', 1], ['Shockwave', '踏みこむ', 1], ['Dash', '突進', 1], ['HeroLanding', '着地', 1]];
 const $ = q => document.querySelector(q);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
