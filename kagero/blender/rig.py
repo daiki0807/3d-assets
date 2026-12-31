@@ -16,6 +16,21 @@ _B = np.array([[.186, 1.080, -.048], [.236, .740, -.075], [.345, .440, -.175]])
 WIND = {'Walk': 1.14, 'Run': 2.835, 'Flight': 8., 'Hover': .5}  # その場で動く動作の、前から受ける風 m/s
 # 刀: 右手の中での柄の中心と、刀先の向き
 GRIP = np.array([-ARM_X + .035, .838, .008]); BLADE = unit(np.array([-.16, -.56, .81])); BLADE_TIP = .97
+
+
+def _fingers():
+    """左手（骨の名前は R）の指。付け根と、節ごとの先の位置、太さ"""
+    out = {}
+    for j, z in enumerate((.054, .023, -.008, -.038)):
+        p = np.array([ARM_X, .842, z]); L = [p]
+        for k, l in enumerate((.038, .029, .021)): a = np.radians((10, 30, 50)[k]); L.append(L[-1] + l * np.array([-np.sin(a), -np.cos(a), 0]))
+        out[f'FingerR{j}'] = (L[0], L[1:], (.0128, .0134, .0128, .0114)[j])
+    L = [np.array([ARM_X - .006, .902, .036])]
+    for d, l in zip(((-.18, -.62, .76), (-.26, -.82, .50), (-.30, -.93, .20)), (.036, .030, .022)): L.append(L[-1] + unit(np.array(d)) * l)
+    out['ThumbR'] = (L[0], L[1:], .0130); return out
+
+
+LEFT_FINGERS = _fingers()
 # GRAVIS から受けついだ動きのうち、刀が急に跳ねるもの。上半身を時間方向にならす強さ（秒）
 SOFTEN = {'Shockwave': .09, 'Gravity': .06, 'Dash': .07, 'HeroLanding': .06, 'Jump': .05}
 UPPER = ('Spine', 'Chest', 'Helmet', 'ClavicleL', 'ClavicleR', 'ArmL', 'ArmR', 'ElbowL', 'ElbowR', 'HandL', 'HandR')
@@ -95,6 +110,11 @@ class Rig:
             for i in range(SASH_N):
                 n = f'Sash{s}{i}'; self.parent[n] = 'Hips' if i == 0 else f'Sash{s}{i - 1}'; self.r[n] = np.array([0, 0, 0, 1.])
                 self.t[n] = rot(qinv(hr), self.knots[s][i] - (hp if i == 0 else self.knots[s][i - 1]))
+        for n, (p, q, _) in LEFT_FINGERS.items():  # 刀をにぎれるように、指の節を足す
+            hand = np.array([ARM_X, .924, 0])
+            for k, s in enumerate(('', 'b', 'c')):
+                if n + s in self.t: continue
+                at, up = (p, hand) if k == 0 else (q[k - 1], p if k == 1 else q[k - 2]); self.parent[n + s] = 'HandR' if k == 0 else n + ('', 'b')[k - 1]; self.r[n + s] = np.array([0, 0, 0, 1.]); self.t[n + s] = rot(qinv(self.r['Hips']), at - up)
         self.names = []
         def visit(n):
             self.names.append(n)

@@ -9,7 +9,7 @@
 | モデル | `Kagero.glb`（glTF 2.0・約6.5MB） |
 | 大きさ | `1 unit = 1 m`、身長 約1.9m、足元が `Y = 0`、`+Z` が正面 |
 | 三角形数 | 約150,000 |
-| 骨 | GRAVIS と同じ名前の骨に、腰布用の `SashL0〜4`・`SashR0〜4` を追加 |
+| 骨 | GRAVIS と同じ名前の骨に、腰布用の `SashL0〜4`・`SashR0〜4` と、左手で柄をにぎるための指の節（`FingerR0b` など・`ThumbR`）を追加 |
 | 刀 | 本人の右手（骨の名前は `HandL`）に固定。`R` の骨は `+X` 側で、本人の左手にあたる |
 
 ## 動き（12種）
@@ -17,11 +17,34 @@
 | GLBの中の名前 | 内容 |
 | :--- | :--- |
 | `Stance` | 設定画の立ち姿（KAGERO 専用） |
-| `Slash` | 斬る。右上から斬り下ろし、返す刀で斬り上げて立ち姿に戻る（KAGERO 専用） |
+| `Slash` | 斬る。両手で右の袈裟斬り → 左の袈裟斬り → 残心 → 立ち姿（KAGERO 専用） |
 | `Idle` / `Walk` / `Run` / `Jump` / `Hover` / `Flight` | かまえ / 歩く / 走る / ジャンプ / 空中静止 / 飛ぶ |
 | `Gravity` / `Shockwave` / `Dash` / `HeroLanding` | 刀をかかげる / 踏みこむ / 突進 / 着地 |
 
 `Stance` と `Slash` のほかは GRAVIS の動きを受けつぎ、刀が急に跳ねないよう上半身の動きをならしています。刀が地面や体に当たるコマは、書き出すときに手首の角度を自動で直します。腰布の揺れも、書き出すときに計算して動きに入れます。
+
+## 斬る動きの手本
+
+`Slash` は、次の資料にある体の使い方と数字を目標にして作っています。映像から写し取ったものではありません。
+
+| 手本 | この動き |
+| :--- | :--- |
+| 熟練者は手が最高で秒速およそ8〜10m、重心が秒速およそ2mで動く。序破急で速くなる [1] | 手 秒速約9.5m、腰 秒速約2.3m |
+| 刀の進む向きと刃の向きをそろえる（刃筋）[2][3] | 斬り下ろす間、刀を1枚の平面の中で回す |
+| 当てて止めず、斬り下ろす [2] | 腰の横まで斬り抜く |
+| 肩と腰をそろえる [3] | 腰と胸をほぼ同じ向きに回す |
+| 一流選手は、振りかぶりで左手首を素早くたたみ、斬る場面で両肩と右手首を素早く伸ばす [4] | 手が先に下り、刀が遅れて走る。肩の骨も前へ伸ばす |
+| 小指側を軽く締めると、剣先が速く、鋭く動く [5] | 斬り終わりを短い時間で止める |
+
+1. Choi ほか「Motion Analysis of Iaido Skill by Using Motion Data」 https://ojs.ub.uni-konstanz.de/cpa/article/view/2008
+2. 吉村・松田・松田「日本刀と剣道」（東海大学） https://www.u-tokai.ac.jp/uploads/sites/18/2023/04/36a965839e51d70faa5a2c31136a2c53.pdf
+3. Rakushinkan「Hasuji」 https://sites.google.com/site/rakushinkan/blog/article-on-hasuji
+4. 三宅・加賀「剣道一流競技者の面打撃動作分析」（要旨のみ参照） https://www.jstage.jst.go.jp/article/budo1968/36/2/36_51/_article/-char/ja
+5. Kasamura Koji「Tenouchi and sharpness of strikes」（公開部分のみ参照） https://kendojidai.com/2022/08/29/tenouchi-and-sharpness-of-strikeskasamura-koji/
+
+力は、後ろ足の蹴り → 腰 → 胸 → 腕 → 刀の順に少しずつ遅らせています。この順番と秒数は計測値ではなく、作り手が決めたものです。[4][5] は剣道（竹刀）の話です。
+
+[1] は、まっすぐ斬り下ろす動きを木刀で測った値です。袈裟斬りの実測値は見つからなかったため、目安として使っています。
 
 ## 見る
 

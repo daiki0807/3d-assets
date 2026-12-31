@@ -237,9 +237,9 @@ for j, z in enumerate((.054, .023, -.008, -.038)):
     p, r = V(ax, .842, z), (.0128, .0134, .0128, .0114)[j]
     m.sphere('Bronze', 'HandR', V(ax + .012, .847, z), .0066, nu=14, nv=7, mirror=False)
     for k, L in enumerate((.038, .029, .021)):
-        a = np.radians((10, 30, 50)[k]); q = p + L * V(-np.sin(a), -np.cos(a), 0); bone_tube('Leather', f'FingerR{j}', p, q, r * (1 - .09 * k), X); p = q
+        a = np.radians((10, 30, 50)[k]); q = p + L * V(-np.sin(a), -np.cos(a), 0); bone_tube('Leather', f'FingerR{j}' + ('', 'b', 'c')[k], p, q, r * (1 - .09 * k), X); p = q
 p = V(ax - .006, .902, .036)
-for k, d in enumerate((V(-.18, -.62, .76), V(-.26, -.82, .50), V(-.30, -.93, .20))): q = p + unit(d) * (.036, .030, .022)[k]; bone_tube('Leather', 'HandR', p, q, .0130 * (1 - .07 * k), X); p = q
+for k, d in enumerate((V(-.18, -.62, .76), V(-.26, -.82, .50), V(-.30, -.93, .20))): q = p + unit(d) * (.036, .030, .022)[k]; bone_tube('Leather', 'ThumbR' + ('', 'b', 'c')[k], p, q, .0130 * (1 - .07 * k), X); p = q
 
 # 刀をにぎる手（-X）。柄の軸 D のまわりに指を巻く
 D, GC = rig.BLADE, rig.GRIP; EDGE = unit(-Y - D * (-Y @ D)); FLAT = np.cross(D, EDGE)
