@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mountain 3D Asset — 日本アルプス山岳セット (Blender 4.0 / GLB)</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap">
+    <canvas id="viewer-canvas"></canvas>
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <span id="loading-text">Blender 4.0 山岳モデルを読み込み中...</span>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <header class="panel-header">
+      <a class="back-link" href="../">← 3D Assets Hub に戻る</a>
+      <span class="badge">1 unit = 1 m / PBR / Blender 4.0</span>
+      <h1>山岳・自然ジオラマ</h1>
+      <p class="subtitle">日本アルプス風の冠雪岩峰・地層PBR・針葉樹林・花崗岩転石を統合した 1 セット。</p>
+    </header>
+
+    <section class="section">
+      <h2>時間帯・ライティング</h2>
+      <div class="btn-row" id="light-presets">
+        <button class="preset-btn active" data-preset="golden">夕暮れ</button>
+        <button class="preset-btn" data-preset="morning">朝もや</button>
+        <button class="preset-btn" data-preset="day">晴天</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>表示オプション</h2>
+      <div class="toggle-list">
+        <label class="toggle">
+          <input type="checkbox" id="toggle-wireframe" />
+          <span>ワイヤーフレーム表示</span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-helpers" checked />
+          <span>グリッド・原点軸ヘルパー</span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-autorotate" />
+          <span>ゆっくり自動回転</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="section specs">
+      <h2>アセット仕様</h2>
+      <dl>
+        <div><dt>収録モデル</dt><dd>MountainPeak（山体＋針葉樹林＋転石）</dd></div>
+        <div><dt>実寸サイズ</dt><dd id="spec-size">約 60m × 60m × H 22m</dd></div>
+        <div><dt>原点基準</dt><dd>底面中央 (0, 0, 0) / Y-up</dd></div>
+        <div><dt>テクスチャ</dt><dd>1024px 地質Albedo/Normal/Roughness + 512px 針葉樹＆花崗岩</dd></div>
+      </dl>
+    </section>
+
+    <section class="section actions">
+      <button id="btn-download" class="primary-btn">
+        ⬇ mountain_japanese_peak.glb をダウンロード
+      </button>
+      <a class="secondary-btn" href="./blender/mountain_cycles_showcase.png" target="_blank" rel="noreferrer">
+        🖼 Cycles レイトレース画像を開く
+      </a>
+    </section>
+
+    <footer class="panel-footer">
+      左ドラッグ：回転 ／ 右ドラッグ：移動 ／ ホイール：ズーム
+    </footer>
+  </aside>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
