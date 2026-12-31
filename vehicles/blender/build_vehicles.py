@@ -695,5 +695,12 @@ def main():
     shot(cam, (-5.6, -11.4, 2.1), (-.15, .2, .72), os.path.join(PREVIEW or HERE, "vehicles_showcase.png"), (960, 540) if PREVIEW else (1920, 1080), 57, 16 if PREVIEW else 128)
     if PREVIEW: return
     shot(cam, (5.6, 12.6, 2.5), (-.55, .3, .72), os.path.join(HERE, "vehicles_showcase_rear.png"), (1920, 1080), 54, 128)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "vehicles_pack.blend"), compress=True)
+    path = os.path.join(HERE, "vehicles_pack.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=False)
+    # ファイルに残るパソコンのユーザー名を伏せる（公開リポジトリのため）
+    user = os.path.basename(os.path.expanduser("~")).encode()
+    with open(path, "rb") as f:
+        data = f.read()
+    with open(path, "wb") as f:
+        f.write(data.replace(b"/" + user, b"/" + b"x" * len(user)))
 if __name__ == "__main__": main()
