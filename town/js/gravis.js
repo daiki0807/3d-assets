@@ -43,7 +43,8 @@ export async function createGravis(renderer) {
   fx.visible = false;
   const sounds = names.slice(6).map(name => new Audio('../gravis/src/' + name + '.wav'));
   let mode = 0, flying = false, sound = false, dash = 0, jumpTime = 0;
-  let stridePhase = 0, pace = 0, bank = 0, pitch = 0;
+  let stridePhase = 0, pace = 0, bank = 0, pitch = 0, soar = 0;
+  const PIVOT = new THREE.Vector3(0, 1.55, 0), tip = new THREE.Vector3();
   // Modes 1 and 2 are the same moving state, so crossing the speed line never restarts a fade.
   const weights = actions.map((a, i) => i === 0 ? 1 : 0);
   let from = weights.slice(), fade = 1;
@@ -69,7 +70,7 @@ export async function createGravis(renderer) {
 
   function reset() {
     flying = false;
-    stridePhase = pace = bank = pitch = 0;
+    stridePhase = pace = bank = pitch = soar = 0;
     body.rotation.set(0, 0, 0);
     switchTo(0, true);
     body.position.set(0, 0, 0);
@@ -104,7 +105,7 @@ export async function createGravis(renderer) {
       if (this.busy || flying) return;
       switchTo(next);
     },
-    advance(dt, speed, air, moveDash, turn = 0, thrust = 0) {
+    advance(dt, speed, air, moveDash, turn = 0, thrust = 0, { climb = 0, turbo = 0, time = 0 } = {}) {
       if (this.busy && actions[mode].paused) reset();
       if (!this.busy) {
         // Separate entry and exit speeds to avoid retriggering a clip at the threshold.
@@ -141,9 +142,12 @@ export async function createGravis(renderer) {
       });
       // Lean into curves and into acceleration, pivoting at the feet.
       const lively = this.busy || air ? 0 : 1;
-      bank = THREE.MathUtils.damp(bank, lively * THREE.MathUtils.clamp(-turn * speed * .011, -.24, .24), 7, dt);
-      pitch = THREE.MathUtils.damp(pitch, lively * THREE.MathUtils.clamp(thrust * .008, -.1, .13), 8, dt);
-      body.rotation.set(pitch, 0, bank);
+      bank = THREE.MathUtils.damp(bank, lively * THREE.MathUtils.clamp(-turn * (flying ? 4 + speed * .5 : speed) * (flying ? .034 : .011), flying ? -.85 : -.24, flying ? .85 : .24), flying ? 5 : 7, dt);
+      pitch = THREE.MathUtils.damp(pitch, lively * (flying ? THREE.MathUtils.clamp(-climb * (speed > 2 ? .035 : .006) + turbo * .1 + thrust * .003, -.6, .5) : THREE.MathUtils.clamp(thrust * .008, -.1, .13)), flying ? 5 : 8, dt);
+      // ターボのときは、風を受けて体が細かくゆれる
+      const buzz = turbo * .012;
+      body.rotation.set(pitch + buzz * Math.sin(time * 71), 0, bank + buzz * Math.sin(time * 53));
+      actions[5].timeScale = 1 + turbo * 1.6;
       if (mode === 3) {
         // The town already integrates jump height. Sample just the airborne poses.
         jumpTime += dt;
@@ -157,7 +161,10 @@ export async function createGravis(renderer) {
         if (next > dash) moveDash(next - dash);
         dash = next;
       }
-      body.position.z = -dash;
+      // 飛んでいるときは、足もとではなく体の真ん中を軸に傾ける
+      soar = THREE.MathUtils.damp(soar, flying ? 1 : 0, 6, dt);
+      tip.copy(PIVOT).applyEuler(body.rotation).sub(PIVOT).multiplyScalar(-soar);
+      body.position.set(tip.x, tip.y, tip.z - dash);
     },
     renderEffects() {
       if (!this.busy) return;

@@ -52,11 +52,11 @@ export const PATHS = [[-31.6, 32.4, -28.4, 42.3], [-42, 32.4, -17, 35.6], [-42, 
 
 export function buildLayout(meta) {
   const placed = []; // { asset, x, y, z, rot, s }
-  const boxes = []; // 当たり判定 { x0, z0, x1, z1, tall }
+  const boxes = []; // 当たり判定 { x0, z0, x1, z1, tall, deck }。deck より上なら通れる（置いた物から作った箱は heights.js が決める）
   const lamps = [];
   const wires = [];
 
-  const addBox = (x0, z0, x1, z1, tall = false) => boxes.push({ x0, z0, x1, z1, tall });
+  const addBox = (x0, z0, x1, z1, tall = false, deck = 1.2, from = null) => boxes.push({ x0, z0, x1, z1, tall, deck, from });
 
   function put(asset, x, z, rot = 0, y = CURB, s = 1, solid = true) {
     const p = { asset, x, y, z, rot, s };
@@ -70,7 +70,7 @@ export function buildLayout(meta) {
         zs.push(z + s * (-lx * n + lz * c));
       }
       const b = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
-      addBox(...b, !!wall || b[2] - b[0] > 2.5 && b[3] - b[1] > 2.5 && meta[asset].max[1] > 3 && !asset.includes('tree') && !asset.includes('bamboo'));
+      addBox(...b, !!wall || b[2] - b[0] > 2.5 && b[3] - b[1] > 2.5 && meta[asset].max[1] > 3 && !asset.includes('tree') && !asset.includes('bamboo'), 0, p);
     }
     return p;
   }
@@ -159,8 +159,8 @@ export function buildLayout(meta) {
   [[-10, -89.5, 0], [10, -89.5, 2], [-10.5, -98, 1], [10.5, -98, 3], [-9, -107, 5], [9, -107, 4]].forEach(([x, z, r]) => put('cedar_tree', x, z, r, T.y));
   [[-5.5, -90, 1], [5.5, -90, 2.5]].forEach(([x, z, r]) => put('mossy_boulder', x, z, r, T.y, .5));
   [[-4.6, -80, 1], [4.6, -80, 3], [-4.6, -83, 2], [4.6, -83, 0]].forEach(([x, z, r]) => put('hydrangea_bush', x, z, r, .15));
-  addBox(-2.7, -105.2, 2.7, -100.6); // 社殿
-  for (const [z, w] of [[-77.6, 2.9], [-88, 2.3]]) for (const sx of [-1, 1]) addBox(sx * w - .22, z - .22, sx * w + .22, z + .22); // 鳥居の柱
+  addBox(-2.7, -105.2, 2.7, -100.6, false, T.y + 5.5); // 社殿
+  for (const [z, w] of [[-77.6, 2.9], [-88, 2.3]]) for (const sx of [-1, 1]) addBox(sx * w - .22, z - .22, sx * w + .22, z + .22, false, z < -80 ? T.y + 4 : 5.6); // 鳥居の柱
 
   // --- 電柱・街灯と電線 ---
   function poleLine(points, rot) {
@@ -185,7 +185,7 @@ export function buildLayout(meta) {
   const signals = [S, E, N, W].map((rot) => {
     const f = [Math.sin(rot), Math.cos(rot)], a = [Math.cos(rot), -Math.sin(rot)], d = 5.25;
     const x = -f[0] * d - a[0] * d, z = -f[1] * d - a[1] * d;
-    addBox(x - .3, z - .3, x + .3, z + .3);
+    addBox(x - .3, z - .3, x + .3, z + .3, false, 6.6);
     return { x, z, rot, group: rot === S || rot === N ? 'NS' : 'EW' };
   });
 
@@ -195,7 +195,7 @@ export function buildLayout(meta) {
     parked.push({ model, x, y, z, rot, color });
     if (y < 1) {
       const m = meta[model], q = Math.abs(Math.sin(rot)) > .5, hx = q ? m.max[2] : m.max[0], hz = q ? m.max[0] : m.max[2];
-      addBox(x - hx, z - hz, x + hx, z + hz);
+      addBox(x - hx, z - hz, x + hx, z + hz, false, m.max[1] + .2);
     }
   };
   placed.filter((p) => p.asset === parking).forEach((p, k) => {

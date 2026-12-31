@@ -5,6 +5,8 @@ import { createSignals, createCars, createPeople } from './traffic.js';
 import { buildPeople, createAvatar } from './people.js';
 import { createVisibility } from './visibility.js';
 import { createInput } from './controls.js';
+import { buildHeights } from './heights.js';
+import { createTurbo, FLY, TOP } from './turbo.js';
 import { PART_DEFINITIONS } from '../../itako-ritual/js/parts/index.js';
 import { createMaterialLibrary } from '../../itako-ritual/js/materials.js';
 
@@ -44,7 +46,9 @@ addEventListener('resize', resize);
 resize();
 
 const input = createInput(renderer.domElement, $('stick'), $('knob'));
-const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, vx: 0, vz: 0, turn: 0, thrust: 0, air: false };
+const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, vx: 0, vz: 0, turn: 0, thrust: 0, air: false, climb: 0, dx: 0, dz: 1 };
+const SKY = 55; // 飛べる高さの上限
+let heights, turbo = null;
 let layout, signals, cars, crowd, avatar, sky, rootNode, metaData, treasures = [], first = false, mood = 'day', started = false, area = '', clock = 0;
 
 // --- 時間帯 ---
@@ -82,6 +86,7 @@ async function load() {
   });
   buildPeople((await folk).scene);
   rootNode = gltf.scene;
+  heights = buildHeights(rootNode, layout, metaData, groundY);
   const mats = {};
   rootNode.traverse((o) => { if (o.isMesh) mats[o.material.name] = o.material; });
 
@@ -160,9 +165,10 @@ async function pickAvatar(name) {
   if (avatar) scene.remove(avatar);
   avatar = hero ? hero.avatar : createAvatar(name);
   scene.add(avatar);
-  if (hero) { hero.setMood(mood); renderer.compile(scene, camera); }
+  turbo?.stop();
+  if (hero) { turbo ??= createTurbo(scene, hero.body, touchDevice); hero.setMood(mood); renderer.compile(scene, camera); }
   $('start').disabled = false;
-  $('status').textContent = hero ? '4つの技と低空飛行が使えます' : '準備ができました';
+  $('status').textContent = hero ? '4つの技と空を飛ぶ力が使えます' : '準備ができました';
 }
 
 // --- さがしもの ---
@@ -262,6 +268,7 @@ function teleport(s) {
 const RAD = .34;
 function pushOut(x, z) {
   for (let k = 0; k < 2; k++) for (const b of layout.boxes) {
+    if (player.y > b.deck - .3) continue; // 上を飛びこえている
     if (x < b.x0 - RAD || x > b.x1 + RAD || z < b.z0 - RAD || z > b.z1 + RAD) continue;
     const nx = Math.max(b.x0, Math.min(x, b.x1)), nz = Math.max(b.z0, Math.min(z, b.z1));
     let dx = x - nx, dz = z - nz, d = Math.hypot(dx, dz);
@@ -273,6 +280,7 @@ function pushOut(x, z) {
   return [x, z];
 }
 function pushFromCars(x, z) {
+  if (player.y > 2.1) return [x, z];
   for (const c of cars.moving) {
     if (c.dx === undefined) continue;
     const dx = x - c.x, dz = z - c.z, f = dx * c.dx + dz * c.dz, s = dx * -c.dz + dz * c.dx, hf = cars.half(c) + RAD, hs = .98 + RAD;
@@ -282,13 +290,14 @@ function pushFromCars(x, z) {
   }
   return [x, z];
 }
-const canStand = (x, z) => inBounds(x, z) && groundY(x, z) - player.y < .45;
+const canStand = (x, z) => inBounds(x, z) && groundY(x, z) - player.y < .45 && !heights.blocked(x, z, player.y);
+const floorHere = (y = player.y) => heights.floorAt(player.x, player.z, y);
 function step(x, z) {
   [x, z] = pushOut(...pushFromCars(x, z));
   if (canStand(x, z)) { player.x = x; player.z = z; return; }
   if (canStand(x, player.z)) player.x = x; else if (canStand(player.x, z)) player.z = z;
 }
-function halt() { player.speed = player.real = player.vx = player.vz = player.turn = player.thrust = 0; }
+function halt() { player.speed = player.real = player.vx = player.vz = player.turn = player.thrust = player.climb = 0; turbo?.stop(); }
 function move(dt) {
   input.poll(dt);
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw), len = Math.hypot(input.mx, input.mz);
@@ -296,35 +305,56 @@ function move(dt) {
     halt();
     input.jump = false;
     step(player.x, player.z);
-    player.y = groundY(player.x, player.z);
+    player.y = floorHere();
     return;
   }
   const pace = input.stickLength > .05 ? THREE.MathUtils.smoothstep(input.stickLength, .72, .99) : Number(input.run);
-  const speed = len * (hero ? (hero.flying ? 9 : 1.9 + pace * 6.3) : input.run ? 7.6 : 3.3);
+  const flying = !!hero?.flying, boost = flying && input.boost;
+  const speed = len * (hero ? (flying ? FLY : 1.9 + pace * 6.3) : input.run ? 7.6 : 3.3);
   // 速さと向きをまとめてなめらかに変える。止まるときも曲がるときも、1コマで切り替わらない
   const px = player.x, pz = player.z, was = player.speed, facing = player.rot;
-  const dx = len > .05 ? (-s * input.mz + c * input.mx) / len : 0, dz = len > .05 ? (-c * input.mz - s * input.mx) / len : 0;
+  let dx = len > .05 ? (-s * input.mz + c * input.mx) / len : 0, dz = len > .05 ? (-c * input.mz - s * input.mx) / len : 0;
+  let goal = speed, steer = len > .05;
+  if (flying) {
+    // ターボは、方向キーを押していなくても見ている向きへ進む。離すと、すべるように元の速さへもどる
+    if (boost && !steer) { dx = -s; dz = -c; steer = true; }
+    goal = turbo.drive(dt, boost, speed, player.speed);
+    if (steer) { player.dx = dx; player.dz = dz; } else { dx = player.dx; dz = player.dz; }
+  } else { player.dx = Math.sin(player.rot); player.dz = Math.cos(player.rot); }
   const grip = hero ? (len > .05 ? 8 : 10) : 13;
-  player.vx = THREE.MathUtils.damp(player.vx, dx * speed, grip, dt);
-  player.vz = THREE.MathUtils.damp(player.vz, dz * speed, grip, dt);
+  player.vx = THREE.MathUtils.damp(player.vx, dx * goal, grip, dt);
+  player.vz = THREE.MathUtils.damp(player.vz, dz * goal, grip, dt);
   player.speed = Math.hypot(player.vx, player.vz);
   if (len <= .05 && player.speed < .06) player.vx = player.vz = player.speed = 0;
   const n = Math.max(1, Math.ceil(player.speed * dt / .2));
   for (let i = 0; i < n; i++) step(player.x + player.vx * dt / n, player.z + player.vz * dt / n);
-  if (len > .05) {
+  if (steer) {
     const want = Math.atan2(dx, dz), diff = Math.atan2(Math.sin(want - player.rot), Math.cos(want - player.rot));
-    player.rot += diff * (1 - Math.exp(-13 * dt));
+    player.rot += diff * (1 - Math.exp(-(flying ? 7 : 13) * dt));
   }
   const span = Math.max(dt, 1e-3);
   player.real = Math.hypot(player.x - px, player.z - pz) / span;
-  if (player.real < player.speed * .97) { player.vx = (player.x - px) / span; player.vz = (player.z - pz) / span; } // 壁に当たったら、壁ぞいの速さに
+  if (player.real < player.speed * .97) { player.vx = (player.x - px) / span; player.vz = (player.z - pz) / span; if (flying) turbo.slow(player.real); } // 壁に当たったら、壁ぞいの速さに
   player.turn = (player.rot - facing) / span;
   player.thrust = (Math.min(player.speed, player.real) - was) / span;
-  const g = groundY(player.x, player.z);
-  if (input.jump && !player.air && !hero?.flying) { player.vy = 4.6; player.air = true; }
+  if (flying) {
+    input.jump = false; player.air = false; player.vy = 0;
+    player.climb = THREE.MathUtils.damp(player.climb, input.up * (boost ? 15 : 7.5), 6, dt);
+    const before = player.y, g = floorHere();
+    // 低く飛んでいる間は、これまでどおり地面の段差にそって進む
+    if (before - g < .5 && player.climb <= .02) player.y = THREE.MathUtils.damp(before, g, 16, dt);
+    else player.y = Math.min(SKY, heights.ceiling(player.x, player.z, before), Math.max(g, before + player.climb * dt));
+    if (player.y <= g + .001 && player.climb < 0 || player.y >= SKY) player.climb = 0;
+    return;
+  }
+  if (player.climb) { player.vy = player.climb; player.climb = 0; }
+  if (input.jump && !player.air) { player.vy = 4.6; player.air = true; }
   input.jump = false;
+  const before = player.y;
+  let g = floorHere();
   if (player.air) {
-    player.vy -= 12.5 * dt; player.y += player.vy * dt;
+    player.vy = Math.max(-24, player.vy - 12.5 * dt); player.y += player.vy * dt;
+    g = floorHere(Math.max(before, player.y));
     if (player.y <= g) { player.y = g; player.air = false; player.vy = 0; }
   } else if (player.y - g > .5) player.air = true;
   else player.y = THREE.MathUtils.damp(player.y, g, 16, dt);
@@ -336,23 +366,29 @@ function moveDash(distance) {
   for (let i = 0; i < count; i++) {
     step(player.x + Math.sin(player.rot) * distance / count, player.z + Math.cos(player.rot) * distance / count);
   }
-  player.y = groundY(player.x, player.z);
+  player.y = floorHere();
 }
 
 // --- カメラ ---
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const turboAt = new THREE.Vector3(), turboV = new THREE.Vector3();
 let camPos = null, cameraFloor = 0, rush = 0;
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), sunZ = new THREE.Vector3();
 function blockedAt(x, y, z) {
   if (y < groundY(x, z) + .25) return true;
   if (layout.rooms.some((r) => y > r.y && y < r.y + 4.3 && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) return true;
-  return layout.boxes.some((b) => b.tall && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3);
+  // 飛んでいるときは、壁より外へ張り出した軒にも入らない
+  if (hero?.flying) for (const ox of [-.25, .25]) for (const oz of [-.25, .25]) { const r = heights.roofAt(x + ox, z + oz); if (y > r - 1.3 && y < r + .3) return true; }
+  return layout.boxes.some((b) => b.tall && y < Math.max(b.deck, heights.roofAt(x, z)) + .25 && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3);
 }
 function moveCamera(dt) {
   // 全力で走ると、少しだけ視野が広がる
   rush = THREE.MathUtils.damp(rush, hero && !hero.busy && !reduceMotion.matches ? THREE.MathUtils.smoothstep(player.speed, 4, 8.2) : 0, 4, dt);
-  if (Math.abs(camera.fov - 60 - rush * 6) > .01) { camera.fov = 60 + rush * 6; camera.updateProjectionMatrix(); }
+  // ターボでは、視野がぐっと広がり、カメラが置いていかれる。ギアが上がるたびに、もう一押し
+  const boost = hero && !reduceMotion.matches ? turbo.power : 0, kick = boost ? turbo.kick : 0;
+  const fov = (camera.aspect < 1 ? 72 : 60) + rush * 6 + boost * 20 + kick * 7;
+  if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const cp = Math.cos(input.pitch), f = new THREE.Vector3(-Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp);
   const lift = hero?.lift || 0;
   cameraFloor = camPos === null || player.air || hero?.busy
@@ -361,8 +397,8 @@ function moveCamera(dt) {
   if (first) { camera.position.copy(look); camera.lookAt(look.add(f)); return; }
   let d = .4;
   const portrait = hero && touchDevice && camera.aspect < 1;
-  const distance = input.zoom + lift * .56 + (portrait ? .56 : 0);
-  const hit = (k) => { want.copy(look).addScaledVector(f, -k - .15); return blockedAt(want.x, want.y, want.z); };
+  const distance = input.zoom + lift * .56 + (portrait ? .56 : 0) + boost * .5 + kick * .7;
+  const hit = (k) => { want.copy(look).addScaledVector(f, -k - .15); if (hero?.flying) want.y += .12 * k; return blockedAt(want.x, want.y, want.z); };
   while (d < distance && !hit(d)) d += .15;
   if (d >= distance) d = distance;
   else if (d > .4) { let a = d - .15; for (let i = 0; i < 5; i++) { const m = (a + d) / 2; if (hit(m)) d = m; else a = m; } d = a; } // 15cm刻みで跳ばないように
@@ -373,6 +409,10 @@ function moveCamera(dt) {
   camera.lookAt(look);
   if (portrait) camera.rotateX(-.177);
   if (hero && !reduceMotion.matches) camera.rotateX(hero.shake * .24);
+  if (boost) {
+    const k = boost * .0028 + kick * .005;
+    camera.rotateX(k * Math.sin(clock * 67)); camera.rotateY(k * Math.sin(clock * 49 + 1)); camera.rotateZ(THREE.MathUtils.clamp(player.turn * boost * .045, -.16, .16));
+  }
 }
 
 let last = 0, hud = 0;
@@ -399,7 +439,7 @@ function update(dt) {
   signals.update(clock);
   move(dt);
   if (hero) {
-    hero.advance(dt, Math.min(player.speed, player.real || 0), player.air, moveDash, player.turn, player.thrust);
+    hero.advance(dt, Math.min(player.speed, player.real || 0), player.air, moveDash, player.turn, player.thrust, { climb: player.climb, turbo: turbo.power, time: clock });
     updatePowers();
   }
   avatar.position.set(player.x, player.y, player.z);
@@ -413,6 +453,7 @@ function update(dt) {
     avatar.animate(dt, Math.min(player.speed, player.real + .5), player.air && player.y - groundY(player.x, player.z) > .08);
   }
   if (started) moveCamera(dt);
+  if (started && hero) turbo.update(dt, { flying: hero.flying, position: turboAt.set(player.x, player.y + 1.6, player.z), velocity: turboV.set(player.vx, player.climb, player.vz), camera, seen: visible, calm: reduceMotion.matches, audio: hero.sound });
   else {
     const a = clock * .05 + .6;
     camera.position.set(Math.sin(a) * 62, 34, Math.cos(a) * 62 - 6);
@@ -420,7 +461,7 @@ function update(dt) {
   }
   visibility.update(camera, player, lite ? 0 : touchDevice ? 13 : 23);
   crowd.update(dt, player, camera.position, visibility.visible);
-  cars.update(dt, [player], visibility.visible);
+  cars.update(dt, player.y < 2.4 ? [player] : [], visibility.visible);
   // 影と街灯は、今いる場所のまわりだけ
   const m = MOODS[mood], cx = started ? player.x : 0, cz = started ? player.z : 0;
   // 影の画素の目に合わせて動かす。ずれると、走るたびに影のふちがちらつく
@@ -449,6 +490,11 @@ function update(dt) {
     }
   }
   hud += dt;
+  if (started && hero?.flying) {
+    const kmh = Math.round(Math.hypot(player.speed, player.climb) * 3.6);
+    $('kmh').textContent = kmh; $('high').textContent = Math.round(player.y);
+    $('meter').style.setProperty('--k', Math.min(1, kmh / (TOP * 3.6))); $('meter').classList.toggle('hot', turbo.gear > 0);
+  }
   if (started && hud > .12) {
     hud = 0;
     drawMap($('mini'), 74);
@@ -461,7 +507,7 @@ function update(dt) {
 $('start').onclick = () => {
   started = true; input.enabled = true;
   $('powers').hidden = !hero;
-  document.querySelectorAll('.hero-key').forEach((k) => { k.hidden = !hero; });
+  guideFor(false);
   if (hero) updatePowers();
   teleport(SPOTS[0]);
   document.body.classList.add('playing');
@@ -472,29 +518,47 @@ $('start').onclick = () => {
 document.querySelectorAll('[data-avatar]').forEach(b => { b.onclick = () => pickAvatar(b.dataset.avatar); });
 if (new URLSearchParams(location.search).get('avatar') === 'gravis') pickAvatar('gravis');
 
+// 操作ガイドに出す行を、歩いているときと飛んでいるときで入れかえる
+function guideFor(up) {
+  document.querySelectorAll('#guidelist > [class]').forEach((k) => {
+    const c = k.classList;
+    k.hidden = c.contains('hero-key') && !hero || c.contains('air-key') && !up || c.contains('ground-key') && up;
+  });
+}
 const powerButtons = [...document.querySelectorAll('[data-power]')];
+const flightButtons = [['up', 'up'], ['down', 'down'], ['turbo', 'boost']].map(([id, k]) => [$(id), k]);
+for (const [b, k] of flightButtons) {
+  const set = (v) => (e) => { e.preventDefault(); input.hold[k] = v; b.classList.toggle('on', v); };
+  b.onpointerdown = (e) => { set(true)(e); b.setPointerCapture(e.pointerId); };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = set(false);
+  b.oncontextmenu = (e) => e.preventDefault();
+}
 let lastPowerState = '';
 function updatePowers() {
-  const state = [hero.mode, hero.flying, hero.sound, player.air].join('/');
+  const state = [hero.mode, hero.flying, hero.sound, player.air].join('/'), up = hero.flying;
   if (state === lastPowerState) return;
   lastPowerState = state;
   for (const b of powerButtons) {
     b.classList.toggle('on', Number(b.dataset.power) === hero.mode);
     b.disabled = hero.busy || player.air || hero.flying;
   }
-  $('fly').disabled = hero.busy || player.air;
+  // 飛んでいる間は、技のボタンのかわりに飛行のボタンを出す
+  powerButtons.forEach((b) => { b.hidden = up; });
+  flightButtons.forEach(([b, k]) => { b.hidden = !up; if (!up) { input.hold[k] = false; b.classList.remove('on'); } });
+  guideFor(up); $('meter').hidden = !up; $('fly').lastChild.textContent = up ? '飛行をやめる' : '空を飛ぶ';
+  $('fly').disabled = hero.busy;
   $('fly').setAttribute('aria-pressed', hero.flying);
   $('sound').setAttribute('aria-pressed', hero.sound);
   $('sound').textContent = hero.sound ? '音 ON' : '音 OFF';
-  $('jump').disabled = hero.busy || hero.flying;
+  $('jump').hidden = up; $('jump').disabled = hero.busy;
 }
 function activate(id) {
-  if (!hero || !input.enabled || hero.busy || player.air) return;
-  if (id === 'fly') hero.fly();
+  if (!hero || !input.enabled || hero.busy || player.air && id !== 'fly') return;
+  if (id === 'fly') { hero.fly(); if (hero.flying) toast(touchDevice ? '上昇・下降・ターボのボタンで飛べます' : 'Space で上昇、C で下降、Shift でターボ', 2600); }
   else if (!hero.flying) {
     if (first) player.rot = input.yaw + Math.PI;
     hero.cast(id);
-  } else toast('低空飛行を解除すると技が使えます', 1500);
+  } else toast('飛行をやめると技が使えます', 1500);
   updatePowers();
 }
 powerButtons.forEach(b => { b.onclick = () => activate(Number(b.dataset.power)); });
@@ -536,6 +600,6 @@ addEventListener('keydown', (e) => {
 });
 
 // 動作確認用
-window.__town = { get hero() { return hero; }, player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
+window.__town = { get hero() { return hero; }, get turbo() { return turbo; }, get heights() { return heights; }, fly: () => activate('fly'), player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
 
 load().catch((e) => { console.error(e); $('status').textContent = '読み込みに失敗しました。ページを再読み込みしてください。'; $('loading').hidden = false; });

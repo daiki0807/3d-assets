@@ -1,7 +1,7 @@
 // キーボード・マウス・タッチの入力をまとめる
 export function createInput(el, stick, knob) {
-  const keys = new Set(), input = { yaw: 0, pitch: -.12, mx: 0, mz: 0, run: false, jump: false, zoom: 4.4, enabled: false };
-  const used = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']);
+  const keys = new Set(), input = { yaw: 0, pitch: -.12, mx: 0, mz: 0, run: false, jump: false, zoom: 4.4, enabled: false, up: 0, boost: false, hold: { up: false, down: false, boost: false } };
+  const used = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyC', 'ShiftLeft', 'ShiftRight']);
   addEventListener('keydown', (ev) => {
     if (!input.enabled || !used.has(ev.code) || ev.metaKey || ev.ctrlKey) return;
     ev.preventDefault();
@@ -9,7 +9,7 @@ export function createInput(el, stick, knob) {
     keys.add(ev.code);
   });
   addEventListener('keyup', (ev) => keys.delete(ev.code));
-  addEventListener('blur', () => keys.clear());
+  addEventListener('blur', () => { keys.clear(); input.hold.up = input.hold.down = input.hold.boost = false; });
 
   const look = new Map();
   let pinch = 0, touch = [0, 0], stickId = null;
@@ -49,12 +49,15 @@ export function createInput(el, stick, knob) {
   input.poll = (dt) => {
     input.stickLength = Math.hypot(...touch);
     const k = (...c) => c.some((x) => keys.has(x)) ? 1 : 0;
-    if (!input.enabled) { input.mx = input.mz = 0; input.run = input.jump = false; return; }
+    if (!input.enabled) { input.mx = input.mz = 0; input.up = 0; input.run = input.jump = input.boost = false; return; }
     input.yaw += (k('ArrowLeft') - k('ArrowRight')) * 2 * dt;
     input.mx = k('KeyD') - k('KeyA') + touch[0];
     input.mz = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - touch[1];
     const d = Math.hypot(input.mx, input.mz);
     if (d > 1) { input.mx /= d; input.mz /= d; }
+    // 飛んでいるときの上昇・下降とターボ
+    input.up = (k('Space') || +input.hold.up) - (k('KeyC') || +input.hold.down);
+    input.boost = !!k('ShiftLeft', 'ShiftRight') || input.hold.boost;
     input.run = !!k('ShiftLeft', 'ShiftRight') || input.stickLength > .93;
   };
   return input;

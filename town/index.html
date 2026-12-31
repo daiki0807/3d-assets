@@ -61,15 +61,17 @@
     <section id="guide" aria-label="キーボードとマウスの操作">
       <button type="button" id="guidebtn" aria-expanded="true" aria-controls="guidelist">操作 <kbd>H</kbd><span id="guidehint">でかくす</span></button>
       <dl id="guidelist">
-        <div><dt><kbd data-key="KeyW ArrowUp">W</kbd><kbd data-key="KeyA">A</kbd><kbd data-key="KeyS ArrowDown">S</kbd><kbd data-key="KeyD">D</kbd></dt><dd>歩く</dd></div>
-        <div><dt><kbd data-key="ShiftLeft ShiftRight">Shift</kbd></dt><dd>押しながら走る</dd></div>
-        <div><dt><kbd data-key="Space">Space</kbd></dt><dd>ジャンプ</dd></div>
+        <div><dt><kbd data-key="KeyW ArrowUp">W</kbd><kbd data-key="KeyA">A</kbd><kbd data-key="KeyS ArrowDown">S</kbd><kbd data-key="KeyD">D</kbd></dt><dd>進む</dd></div>
+        <div class="air-key" hidden><dt><kbd data-key="Space">Space</kbd><kbd data-key="KeyC">C</kbd></dt><dd>上昇・下降</dd></div>
+        <div class="air-key" hidden><dt><kbd data-key="ShiftLeft ShiftRight">Shift</kbd></dt><dd>ターボ</dd></div>
+        <div class="ground-key"><dt><kbd data-key="ShiftLeft ShiftRight">Shift</kbd></dt><dd>押しながら走る</dd></div>
+        <div class="ground-key"><dt><kbd data-key="Space">Space</kbd></dt><dd>ジャンプ</dd></div>
         <div><dt>ドラッグ <kbd data-key="ArrowLeft">←</kbd><kbd data-key="ArrowRight">→</kbd></dt><dd>見回す</dd></div>
         <div><dt>ホイール</dt><dd>近づく・はなれる</dd></div>
         <div><dt><kbd data-key="KeyV">V</kbd></dt><dd>自分の目で見る</dd></div>
         <div><dt><kbd data-key="KeyM">M</kbd></dt><dd>地図をひらく</dd></div>
-        <div class="hero-key" hidden><dt><kbd data-key="Digit7">7</kbd><kbd data-key="Digit8">8</kbd><kbd data-key="Digit9">9</kbd><kbd data-key="Digit0">0</kbd></dt><dd>技を出す</dd></div>
-        <div class="hero-key" hidden><dt><kbd data-key="KeyF">F</kbd></dt><dd>低空飛行</dd></div>
+        <div class="hero-key ground-key" hidden><dt><kbd data-key="Digit7">7</kbd><kbd data-key="Digit8">8</kbd><kbd data-key="Digit9">9</kbd><kbd data-key="Digit0">0</kbd></dt><dd>技を出す</dd></div>
+        <div class="hero-key" hidden><dt><kbd data-key="KeyF">F</kbd></dt><dd>空を飛ぶ／やめる</dd></div>
       </dl>
     </section>
     <div class="bar">
@@ -86,9 +88,13 @@
       <button data-power="7"><kbd>8</kbd>衝撃波</button>
       <button data-power="8"><kbd>9</kbd>ダッシュ</button>
       <button data-power="9"><kbd>0</kbd>ヒーロー着地</button>
-      <button id="fly" aria-pressed="false"><kbd>F</kbd>低空飛行</button>
+      <button id="up" hidden><kbd>Space</kbd>上昇</button>
+      <button id="down" hidden><kbd>C</kbd>下降</button>
+      <button id="turbo" hidden><kbd>Shift</kbd>ターボ</button>
+      <button id="fly" aria-pressed="false"><kbd>F</kbd>空を飛ぶ</button>
       <button id="sound" aria-pressed="false">音 OFF</button>
     </div>
+    <div id="meter" hidden><p><b id="kmh">0</b> km/h</p><i></i><p class="high">高さ <span id="high">0</span> m</p></div>
     <button type="button" id="jump">ジャンプ</button>
   </div>
   <div id="stick" aria-hidden="true"><div id="knob"></div></div>

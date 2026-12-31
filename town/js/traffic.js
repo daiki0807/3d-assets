@@ -163,7 +163,7 @@ export function createPeople(scene, touch) {
         const hx = at.dx * p.dir, hz = at.dz * p.dir;
         p.rot = Math.atan2(hx, hz);
         const dx = player.x - p.x, dz = player.z - p.z;
-        const blocked = Math.hypot(dx, dz) < 1.15 && dx * hx + dz * hz > 0;
+        const blocked = Math.abs(player.y - p.y) < 2 && Math.hypot(dx, dz) < 1.15 && dx * hx + dz * hz > 0;
         p.amount += ((blocked ? 0 : 1) - p.amount) * Math.min(1, dt * 8);
         if (!blocked) { p.s += p.dir * p.speed * dt; p.phase += dt * p.speed / p.stride; }
       }
