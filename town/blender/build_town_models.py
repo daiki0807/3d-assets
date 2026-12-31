@@ -18,13 +18,16 @@ from mathutils import Matrix, Vector
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "town", "models")
 CITY = ["office_tower", "commercial_building", "apartment_building", "convenience_store", "townhouse_shop",
-        "police_box", "ramen_shop", "parking_tower", "utility_pole", "traffic_light", "bus_stop_corner", "public_bath", "elementary_school"]
-# 玄関の下に入れる建物は、当たり判定の箱を手で決める（glTF の x0, z0, x1, z1）
+        "police_box", "ramen_shop", "parking_tower", "utility_pole", "traffic_light", "bus_stop_corner", "public_bath", "elementary_school", "fire_station"]
+# 玄関の下に入れる建物は、当たり判定の箱を手で決める（glTF の x0, z0, x1, z1。5つ目の 1 は、カメラも通さない壁）
 BOXES = {"public_bath": [[-5.1, -6.1, 5.1, 4.7], [-2.24, 6.72, -1.81, 7.14], [1.81, 6.72, 2.24, 7.14], [-2.0, 4.7, -1.6, 6.47], [1.6, 4.7, 2.0, 6.47],
                          [-1.65, -8.3, 2.05, -6], [2.15, -8.7, 4.05, -6.8], [-4.65, -7.5, -1.9, -6.8], [-4.65, 5.25, -3.05, 5.65], [2.77, 6.3, 3.23, 6.8], [3.3, 4.7, 4.95, 5.65]],
          "elementary_school": [[-13.1, -7.7, 13.1, .1], [-3.2, 0, 3.2, 2.35], [-2.55, 4.35, -1.8, 4.75], [1.8, 4.35, 2.55, 4.75], [-2.62, 6.7, -2.0, 7.3], [2.0, 6.7, 2.62, 7.3],
                                [-13.5, 6.83, -2.6, 7.17], [2.6, 6.83, 13.5, 7.17], [-2.05, 5.0, -1.92, 6.7], [1.92, 5.0, 2.05, 6.7], [-12.75, .3, -3.55, 1.45], [3.55, .3, 12.75, 1.45],
-                               [-12.6, 1.85, -9.1, 2.25], [-10.75, 4.15, -10.05, 4.85], [6.15, 4.33, 10.75, 4.47], [4.1, 2.65, 5.9, 3.35], [-5.26, 4.74, -4.14, 5.06], [-2.55, 2.35, -2.15, 3.2]]}
+                               [-12.6, 1.85, -9.1, 2.25], [-10.75, 4.15, -10.05, 4.85], [6.15, 4.33, 10.75, 4.47], [4.1, 2.65, 5.9, 3.35], [-5.26, 4.74, -4.14, 5.06], [-2.55, 2.35, -2.15, 3.2]],
+         # 消防署は車庫の中を歩ける：事務所・裏の壁・左の壁・閉じたシャッター・柱・消防車・棚・ホース棚・表まわり
+         "fire_station": [[2.08, -10, 8, 0], [-8, -10, 2.08, -9.1, 1], [-8, -9.1, -7.76, 0, 1], [-7.76, -.22, -2.45, 0, 1], [1.75, -.22, 2.08, 0], [-1.5, -7.42, .8, -.58, 1], [-2.37, -9.1, 1.97, -8.66], [1.58, -8.05, 2.08, -5.55],
+                          [3.3, 2.68, 4.9, 3.07], [5, 2.55, 7, 3.2], [5.65, 1.24, 7.6, 1.36], [6.52, 4.2, 6.98, 4.65], [7.48, 4.38, 7.62, 4.52], [-8.1, 3.05, -7.8, 3.35], [2.15, 3.05, 2.45, 3.35], [2.15, 4.45, 2.45, 4.75]]}
 NATURE = ["bamboo_grove", "broadleaf_tree", "cedar_tree", "hydrangea_bush", "mossy_boulder", "sakura_tree", "grass_tuft"]
 PEOPLE = ["salaryman", "casual_woman", "hoodie_youth", "coat_woman"]
 VEHICLES = ["sedan", "suv", "kei"]
@@ -192,11 +195,16 @@ def main():
         m.name = f"{pack}:{name}"
 
     objs = [o for o in bpy.data.objects if o.type == "MESH"]
+    for o in objs:  # 頂点の色（かげり）を必ず書き出す
+        c = o.data.color_attributes
+        if "Color" in c:
+            c.active_color = c["Color"]
+            c.render_color_index = c.active_color_index
     for o in sorted(objs, key=lambda o: o.name):
         print(f"[TOWN] {o.name:32} tris {tris(o):6} mats {len(o.data.materials)}")
     path = os.path.join(OUT, "town_assets.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_image_format="WEBP",
-                              export_image_quality=82, export_animations=False, export_tangents=False,
+                              export_image_quality=82, export_vertex_color="ACTIVE", export_animations=False, export_tangents=False,
                               export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6, export_draco_position_quantization=15,
                               export_draco_normal_quantization=10, export_draco_texcoord_quantization=14, export_draco_color_quantization=10)
     with open(os.path.join(OUT, "town_assets.json"), "w") as f:

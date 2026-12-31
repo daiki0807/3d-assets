@@ -1,17 +1,17 @@
 # city — 街並み・建物アセット
 
-街並みづくりに使える日本都市の3Dアセット（建物・街角パーツ 全13種）と、そのプレビューおよび `.glb`（glTFバイナリ）ダウンロード用 Web アプリ（Three.js）。  
+街並みづくりに使える日本都市の3Dアセット（建物・街角パーツ 全14種）と、そのプレビューおよび `.glb`（glTFバイナリ）ダウンロード用 Web アプリ（Three.js）。  
 モデルは Blender 4.0 で制作（2026-12-31 に Blender 5.3 で修正・書き出し）し、法線マップ（`normalMap`）・ラフネスマップ（`roughnessMap`）・発光マップ（`emissiveMap`）などを使った PBR マテリアルで構成しています。`.glb` は Unity / Blender などへ持ち込めます。
 
 公開ページ: https://city-building-assets.vercel.app/city/
 
 ## 収録アセット（`1 unit = 1 m` / 底面が `Y = 0`・`+Z` 正面）
 
-銭湯と小学校は 2026-12-31 に Blender 5.3 で追加したもので、ほかの建物より細かく作ってあります（宮造りの屋根・唐破風の玄関・のれん・下足箱・煙突つき／小学校は下見板の壁・時計・鐘の塔・校門と前庭つき。学校名は架空です）。
+銭湯・小学校・消防署は 2026-12-31 に Blender 5.3 で追加したもので、ほかの建物より細かく作ってあります（宮造りの屋根・唐破風の玄関・のれん・下足箱・煙突つき／小学校は下見板の壁・時計・鐘の塔・校門と前庭つき／消防署は火の見の塔・消防車・中まで作った車庫つき。学校名と消防署名は架空です）。
 
-原点は、建物とバス停が底面中心（銭湯は建物本体の中心付近、小学校は校舎の正面の壁の中央）、電柱と信号機が支柱の根元中心です。
+原点は、建物とバス停が底面中心（銭湯は建物本体の中心付近、小学校と消防署は正面の壁の中央）、電柱と信号機が支柱の根元中心です。
 
-### 建物（10種）
+### 建物（11種）
 
 | アセット | ファイル名（`models/`） | 実寸 `W × H × D` (m) | 三角形数 |
 | :--- | :--- | :--- | ---: |
@@ -25,6 +25,7 @@
 | **立体駐車場（3F）** | `city_parking_tower.glb` | `11.5 × 11.1 × 9.4` | 1,880 |
 | **銭湯「松の湯」** | `city_public_bath.glb` | `12.5 × 20.8 × 16.0` | 43,926 |
 | **木造校舎「さくら小学校」** | `city_elementary_school.glb` | `27.8 × 15.0 × 16.0` | 71,924 |
+| **消防署「さくら消防署」** | `city_fire_station.glb` | `16.6 × 20.2 × 16.7` | 117,968 |
 
 ### 街角パーツ（3種）
 
@@ -42,7 +43,7 @@
 | **追加6種並べ**（立体駐車場・ラーメン屋・交番・バス停＆自販機・電柱＆街灯・信号機） | `city_expansion_pack_6.glb` | `42.6 × 11.1 × 10.4` | 6,592 |
 
 ## 主な機能
-- アセット13種＋並べたセット2種のプレビュー切り替え
+- アセット14種＋並べたセット2種のプレビュー切り替え
 - ライティング・影プリセット切り替え（夕方 / 昼 / 夜景）
 - ワイヤーフレーム・グリッド/軸ヘルパー表示トグル
 - 選択中アセットの実寸・メッシュ数・三角形数の表示
@@ -52,10 +53,12 @@
 
 | パス | 内容 |
 | :--- | :--- |
-| `models/` | 書き出し済みの `.glb`（13種＋セット2種） |
+| `models/` | 書き出し済みの `.glb`（14種＋セット2種） |
 | `blender/city_assets_pack.blend` | Blender の元ファイル |
 | `blender/public_bath.blend` / `blender/build_sento.py` | 銭湯の元ファイルと、作り直し用スクリプト（テクスチャもここで作成） |
 | `blender/elementary_school.blend` / `blender/build_school.py` | 小学校の元ファイルと、作り直し用スクリプト（道具とテクスチャの一部は `build_sento.py` と共用） |
+| `blender/fire_station.blend` / `blender/build_fire_station.py` | 消防署の元ファイルと、作り直し用スクリプト（道具とテクスチャの一部は `build_sento.py` と共用） |
+| `blender/realism.py` | 実物に近い質感を出す道具（つや・汚れ・角の面取り・かげりの焼きこみ）。消防署で使用 |
 | `blender/build_city_assets.py` | モデル生成・`.glb` 書き出し・レンダリング用スクリプト |
 | `blender/generate_city_textures.py` | テクスチャ生成用スクリプト |
 | `blender/textures/` | テクスチャ画像 |
@@ -82,4 +85,7 @@ blender --background --python city/blender/build_sento.py
 
 # 小学校だけを作り直す
 blender --background --python city/blender/build_school.py
+
+# 消防署だけを作り直す
+blender --background --python city/blender/build_fire_station.py
 ```

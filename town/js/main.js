@@ -69,7 +69,7 @@ async function load() {
   metaData = await (await fetch('./models/town_assets.json')).json();
   layout = buildLayout(metaData);
   const gltf = await loadGLB('./models/town_assets.glb', (e) => {
-    const p = Math.min(1, e.loaded / (e.total || 6795456));
+    const p = Math.min(1, e.loaded / (e.total || 10640152));
     $('bar').style.width = `${p * 100}%`;
     $('status').textContent = p < 1 ? `街を読み込んでいます… ${Math.round(p * 100)}%` : '建物を並べています…';
   });
@@ -82,6 +82,10 @@ async function load() {
   buildHills(scene);
   buildExtras(scene, layout, mats);
   showGrass = buildGrass(scene, rootNode, layout);
+  for (const m of Object.values(mats)) {
+    for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = touchDevice ? 4 : 8; // ななめから見てもぼやけないように
+    if (m.transparent) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; } // 壁の汚れの層がちらつかないように
+  }
   for (const m of Object.values(mats)) if (m.alphaTest > 0) { m.alphaToCoverage = true; if (m.map) m.map.anisotropy = 4; } // 葉のふちをなめらかに
 
   const groups = new Map();
@@ -175,10 +179,10 @@ function buildMap() {
   for (const p of layout.placed) {
     const m = metaData[p.asset];
     if (/tree|bamboo|hydrangea/.test(p.asset)) { c.fillStyle = /sakura/.test(p.asset) ? '#f0b7c8' : '#7fa86c'; c.beginPath(); c.arc(p.x, p.z, /hydra/.test(p.asset) ? .9 : 2.6, 0, 7); c.fill(); continue; }
-    if (!/office|commercial|apartment|convenience|townhouse|police|ramen|parking|bath|school/.test(p.asset)) continue;
+    if (!/office|commercial|apartment|convenience|townhouse|police|ramen|parking|bath|school|fire/.test(p.asset)) continue;
     c.save(); c.translate(p.x, p.z); c.rotate(-p.rot);
-    c.fillStyle = { convenience_store: '#6fae8e', ramen_shop: '#d98a5b', police_box: '#4f78b8', townhouse_shop: '#c9a37a', public_bath: '#5f86b5', elementary_school: '#b5654f' }[p.asset] || '#aeb4c0';
-    const [x0, z0, x1, z1] = /bath|school/.test(p.asset) ? m.boxes[0] : [m.min[0], m.min[2], m.max[0], m.max[2]]; // 前庭や煙突は除く
+    c.fillStyle = { convenience_store: '#6fae8e', ramen_shop: '#d98a5b', police_box: '#4f78b8', townhouse_shop: '#c9a37a', public_bath: '#5f86b5', elementary_school: '#b5654f', fire_station: '#d6402b' }[p.asset] || '#aeb4c0';
+    const [x0, z0, x1, z1] = /fire/.test(p.asset) ? [-8, -10, 8, 0] : /bath|school/.test(p.asset) ? m.boxes[0] : [m.min[0], m.min[2], m.max[0], m.max[2]]; // 前庭や煙突は除く
     c.fillRect(x0, z0, x1 - x0, z1 - z0); c.restore();
   }
   rect('#b5543f', -2.7, -105.2, 2.7, -100.6);
@@ -273,6 +277,7 @@ let camPos = null;
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 function blockedAt(x, y, z) {
   if (y < groundY(x, z) + .25) return true;
+  if (layout.rooms.some((r) => y > r.y && y < r.y + 4.3 && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) return true;
   return layout.boxes.some((b) => b.tall && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3);
 }
 function moveCamera(dt) {

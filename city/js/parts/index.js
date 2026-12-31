@@ -166,6 +166,17 @@ export const BUILDING_DEFINITIONS = [
     blender: '5.3',
   },
   {
+    id: 'fireStation',
+    label: '消防署',
+    subtitle: 'Fire Station (2F + Tower)',
+    fileName: 'city_fire_station.glb',
+    originNote: '正面の壁の中央 (0, 0, 0) / +Z道路側（出動口つき）',
+    usageHint: '大通り・交差点の角向け。消防車入り',
+    cameraPos: [-14, 8, 34],
+    cameraTarget: [0, 7.5, 0],
+    blender: '5.3',
+  },
+  {
     id: 'utilityPole',
     label: '電柱＆街灯',
     subtitle: 'Utility Pole & Streetlamp',

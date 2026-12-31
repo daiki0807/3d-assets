@@ -36,7 +36,8 @@ export const SPOTS = [
   { name: '中央交差点', x: 12, z: 6.5, yaw: 1.42 },
   { name: '商店街', x: 20, z: -6.4, yaw: -1.5 },
   { name: '銭湯「松の湯」', x: 33.6, z: -1.4, yaw: -.1 },
-  { name: 'オフィス街', x: -15, z: -6.4, yaw: 1.5 },
+  { name: 'さくら消防署', x: -16.4, z: -1.2, yaw: .05 },
+  { name: 'オフィス街', x: -30, z: -6.4, yaw: 1.5 },
   { name: 'さくら公園', x: -30, z: 38, yaw: 0 },
   { name: 'さくら小学校', x: 21.6, z: 51.5, yaw: 0 },
   { name: '住宅街', x: 30, z: 25, yaw: 1.57 },
@@ -62,14 +63,14 @@ export function buildLayout(meta) {
     placed.push(p);
     if (!solid) return p;
     const c = Math.cos(rot), n = Math.sin(rot);
-    for (const [ax, az, bx, bz] of meta[asset].boxes || []) {
+    for (const [ax, az, bx, bz, wall] of meta[asset].boxes || []) {
       const xs = [], zs = [];
       for (const lx of [ax, bx]) for (const lz of [az, bz]) {
         xs.push(x + s * (lx * c + lz * n));
         zs.push(z + s * (-lx * n + lz * c));
       }
       const b = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
-      addBox(...b, b[2] - b[0] > 2.5 && b[3] - b[1] > 2.5 && meta[asset].max[1] > 3 && !asset.includes('tree') && !asset.includes('bamboo'));
+      addBox(...b, !!wall || b[2] - b[0] > 2.5 && b[3] - b[1] > 2.5 && meta[asset].max[1] > 3 && !asset.includes('tree') && !asset.includes('bamboo'));
     }
     return p;
   }
@@ -91,16 +92,19 @@ export function buildLayout(meta) {
   }
 
   const office = 'office_tower', comm = 'commercial_building', apt = 'apartment_building', konbini = 'convenience_store';
-  const town = 'townhouse_shop', koban = 'police_box', ramen = 'ramen_shop', parking = 'parking_tower', bath = 'public_bath', school = 'elementary_school';
+  const town = 'townhouse_shop', koban = 'police_box', ramen = 'ramen_shop', parking = 'parking_tower', bath = 'public_bath', school = 'elementary_school', fire = 'fire_station';
 
   // --- 4つの街区 ---
   const inX = 60 - LOT, inZ = 50 - LOT;
-  row(S, -LOT, -inX, -LOT, [parking, office, comm, town]);
+  row(S, -LOT, -inX, -LOT, [parking, office, fire]);
   row(N, -inZ, -inX, -LOT, [apt, comm, konbini, ramen]);
+  const f = placed.find((p) => p.asset === fire);
+  const rooms = [{ x0: f.x - 8, z0: f.z - 10, x1: f.x + 2.2, z1: f.z, y: f.y + 3.8 }]; // 中に入れる車庫。y は天井の高さ
   row(S, -LOT, LOT, inX, [konbini, ramen, bath, comm]);
   {
     const b = placed.find((p) => p.asset === bath);
     floors.length = 0;
+    floors.push({ x0: f.x + 2.35, z0: f.z, x1: f.x + 5.65, z1: f.z + 1.35, y: f.y + .15 }, { x0: f.x - 3.7, z0: f.z - 10.9, x1: f.x - 2.35, z1: f.z - 10, y: f.y + .15 });
     floors.push({ x0: b.x - 2.25, z0: b.z + 4.6, x1: b.x + 2.25, z1: b.z + 6.8, y: b.y + .31 }, { x0: b.x - 2.75, z0: b.z + 4.6, x1: b.x + 2.75, z1: b.z + 7.25, y: b.y + .16 });
   }
   row(N, -inZ, LOT, inX, [office, apt, town, ramen]);
@@ -213,7 +217,7 @@ export function buildLayout(meta) {
     { id: 'hitodama', name: '霊火（ひとだま）', hint: 'さくら公園の竹やぶのそば', x: -44, z: 25.6, y: CURB },
   ];
 
-  return { placed, boxes, lamps, wires, signals, parked, benches, pond, treasures };
+  return { placed, boxes, lamps, wires, signals, parked, benches, pond, treasures, rooms };
 }
 
 // 足もとの高さ
