@@ -6,6 +6,7 @@ import { buildPeople, createAvatar } from './people.js';
 import { createVisibility } from './visibility.js';
 import { createInput } from './controls.js';
 import { buildHeights } from './heights.js';
+import { spring } from './smooth.js';
 import { createArsenal } from './arsenal.js';
 import { createTurbo, FLY, TOP } from './turbo.js';
 import { PART_DEFINITIONS } from '../../itako-ritual/js/parts/index.js';
@@ -47,7 +48,7 @@ addEventListener('resize', resize);
 resize();
 
 const input = createInput(renderer.domElement, $('stick'), $('knob'));
-const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, vx: 0, vz: 0, turn: 0, thrust: 0, air: false, climb: 0, dx: 0, dz: 1 };
+const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, vx: 0, vz: 0, turn: 0, thrust: 0, air: false, climb: 0, spin: 0, dx: 0, dz: 1 };
 const SKY = 55; // 飛べる高さの上限
 let heights, hillAt, turbo = null, arsenal = null;
 let dive = null; // 急降下アタックの経過時間
@@ -261,7 +262,7 @@ function toggleMap(on = $('map').hidden) {
   if (on) drawMap($('bigmap'), MAP.w);
 }
 function teleport(s) {
-  hero?.reset(); arsenal?.clear(); dive = null; aiming = 0;
+  hero?.reset(); arsenal?.clear(); dive = ready = null; aiming = 0;
   halt();
   Object.assign(player, { x: s.x, z: s.z, y: groundY(s.x, s.z), vy: 0, rot: s.yaw + Math.PI, air: false });
   input.yaw = s.yaw; input.pitch = -.12; camPos = null;
@@ -316,13 +317,21 @@ function findAim() {
   return aimAt;
 }
 const SHOT = { 6: 'orb', 7: 'wave', 8: 'bolt' };
+let ready = null; // 腕が上がるのを待っている攻撃
 function shoot(id) {
-  const kind = SHOT[id];
-  if (!hero.flying || dive || !arsenal.ready(kind)) return;
-  hero.shoot(findAim(), id === 8 ? hand : id === 7 ? 2 : 0, muzzle);
+  if (!hero.flying || dive || ready || !arsenal.ready(SHOT[id])) return;
+  ready = { id, side: id === 8 ? hand : id === 7 ? 2 : 0, t: 0 };
   if (id === 8) hand = 1 - hand;
-  arsenal.fire(kind, muzzle, aimAt, shotV.set(player.vx, player.climb, player.vz), hero.sound);
-  aiming = .4;
+}
+function release(dt) {
+  if (!ready) return;
+  if (!hero.flying || dive) { ready = null; return; }
+  const { id, side } = ready;
+  hero.raise(findAim(), side); aiming = .4; ready.t += dt;
+  if (hero.raised(side) < .72 && ready.t < .14) return;
+  ready = null;
+  hero.shoot(aimAt, side, muzzle);
+  arsenal.fire(SHOT[id], muzzle, aimAt, shotV.set(player.vx, player.climb, player.vz), hero.sound);
 }
 const canStand = (x, z) => inBounds(x, z) && groundY(x, z) - player.y < .45 && !heights.blocked(x, z, player.y);
 const floorHere = (y = player.y) => heights.floorAt(player.x, player.z, y);
@@ -331,14 +340,19 @@ function step(x, z) {
   if (canStand(x, z)) { player.x = x; player.z = z; return; }
   if (canStand(x, player.z)) player.x = x; else if (canStand(player.x, z)) player.z = z;
 }
-function halt() { player.speed = player.real = player.vx = player.vz = player.turn = player.thrust = player.climb = 0; turbo?.stop(); }
+function halt() { player.speed = player.real = player.vx = player.vz = player.turn = player.thrust = player.climb = player.spin = 0; turbo?.stop(); }
+const turning = { x: 0, v: 0 };
 function move(dt) {
   input.poll(dt);
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw), len = Math.hypot(input.mx, input.mz);
-  if (hero?.busy) {
+  if (hero?.busy && !dive) {
+    // 走りながら技を出したら、勢いを残してすべりながら止まる
+    const e = Math.exp(-8 * dt), vx = player.vx * e, vz = player.vz * e, v = Math.hypot(vx, vz);
     halt();
+    if (v > .05) { player.vx = vx; player.vz = vz; player.speed = player.real = v; }
     input.jump = false;
-    step(player.x, player.z);
+    const n = Math.max(1, Math.ceil(v * dt / .2));
+    for (let i = 0; i < n; i++) step(player.x + player.vx * dt / n, player.z + player.vz * dt / n);
     player.y = floorHere();
     return;
   }
@@ -367,8 +381,9 @@ function move(dt) {
   const aimed = flying && aiming > 0 && !dive;
   if (steer || aimed) {
     const want = aimed ? Math.atan2(aimAt.x - player.x, aimAt.z - player.z) : Math.atan2(dx, dz), diff = Math.atan2(Math.sin(want - player.rot), Math.cos(want - player.rot));
-    player.rot += diff * (1 - Math.exp(-(aimed ? 12 : flying ? 7 : 13) * dt));
-  }
+    turning.x = -diff; turning.v = player.spin; spring(turning, 0, aimed ? 17 : flying ? 12 : 20, dt);
+    player.rot += diff + turning.x; player.spin = turning.v;
+  } else { player.spin *= Math.exp(-14 * dt); player.rot += player.spin * dt; }
   const span = Math.max(dt, 1e-3);
   player.real = Math.hypot(player.x - px, player.z - pz) / span;
   if (player.real < player.speed * .97) { player.vx = (player.x - px) / span; player.vz = (player.z - pz) / span; if (flying) turbo.slow(player.real); } // 壁に当たったら、壁ぞいの速さに
@@ -383,6 +398,7 @@ function move(dt) {
       dive.t += dt;
       player.climb = dive.t < .2 ? 5 : THREE.MathUtils.damp(dive.v, -46, 7, dt); dive.v = player.climb;
       player.y = Math.min(SKY, heights.ceiling(player.x, player.z, before), before + player.climb * dt);
+      const left = (player.y - g) / -player.climb; if (player.climb < -5 && left < .15) hero.brace(Math.max(0, left));
       if (dive.t > .2 && player.y <= g) { player.y = g; dive = null; arsenal.slam(turboAt.set(player.x, g + .05, player.z), hero.sound); halt(); hero.slam(); }
       return;
     }
@@ -417,7 +433,8 @@ function moveDash(distance) {
 // --- カメラ ---
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const turboAt = new THREE.Vector3(), turboV = new THREE.Vector3();
-let camPos = null, cameraFloor = 0, rush = 0;
+let camPos = null, floorWas = 0, shaken = 0, rush = 0;
+const camY = { x: 0, v: 0 }, camLift = { x: 0, v: 0 }, camBack = { x: 0, v: 0 }, camRoll = { x: 0, v: 0 };
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), sunZ = new THREE.Vector3();
 function blockedAt(x, y, z) {
@@ -435,10 +452,17 @@ function moveCamera(dt) {
   const fov = (camera.aspect < 1 ? 72 : 60) + rush * 6 + boost * 20 + kick * 7;
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const cp = Math.cos(input.pitch), f = new THREE.Vector3(-Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp);
-  const lift = hero?.lift || 0;
-  cameraFloor = camPos === null || player.air || hero?.busy
-    ? player.y : THREE.MathUtils.damp(cameraFloor, player.y, 13, dt);
-  look.set(player.x, cameraFloor + 1.55 + lift * (first ? 1 : .72), player.z);
+  // 高さは、体の上下の速さに合わせて動かし、急に止まったときだけ少し遅れてついていく
+  if (camPos === null) { camY.x = player.y; camY.v = camLift.v = camBack.v = 0; camLift.x = hero?.lift || 0; }
+  else {
+    const v = (player.y - floorWas) / Math.max(dt, 1e-3), fast = player.air || hero?.flying;
+    camY.v = THREE.MathUtils.clamp(camY.v, -Math.max(18, Math.abs(v)), Math.max(18, Math.abs(v)));
+    if (dt) spring(camY, player.y, fast || hero?.busy ? 17 : 22, dt, fast ? v : 0);
+    spring(camLift, hero?.lift || 0, 11, dt);
+  }
+  floorWas = player.y;
+  const lift = camLift.x;
+  look.set(player.x, camY.x + 1.55 + lift * (first ? 1 : .72), player.z);
   if (first) { camera.position.copy(look); camera.lookAt(look.add(f)); return; }
   let d = .4;
   const portrait = hero && touchDevice && camera.aspect < 1;
@@ -447,7 +471,8 @@ function moveCamera(dt) {
   while (d < distance && !hit(d)) d += .15;
   if (d >= distance) d = distance;
   else if (d > .4) { let a = d - .15; for (let i = 0; i < 5; i++) { const m = (a + d) / 2; if (hit(m)) d = m; else a = m; } d = a; } // 15cm刻みで跳ばないように
-  camPos = camPos === null ? d : THREE.MathUtils.damp(camPos, d, d < camPos ? 16 : 4, dt);
+  if (camPos === null) { camBack.x = d; camBack.v = 0; } else spring(camBack, d, d < camPos ? 26 : 7, dt);
+  camPos = camBack.x = Math.max(.25, camBack.x);
   camera.position.copy(look).addScaledVector(f, -camPos);
   camera.position.y += .12 * camPos;
   look.addScaledVector(f, 6);
@@ -455,12 +480,13 @@ function moveCamera(dt) {
   if (portrait) camera.rotateX(-.177);
   if (hero && !reduceMotion.matches) {
     camera.rotateX(hero.shake * .24);
-    const k = arsenal.shake ** 2 * .05; if (k) { camera.rotateX(k * Math.sin(clock * 83)); camera.rotateY(k * Math.sin(clock * 61 + 1)); }
+    const k = (shaken = THREE.MathUtils.damp(shaken, arsenal.shake, 22, dt)) ** 2 * .045; if (k) { camera.rotateX(k * Math.sin(clock * 83)); camera.rotateY(k * Math.sin(clock * 61 + 1)); }
   }
   if (boost) {
     const k = boost * .0028 + kick * .005;
-    camera.rotateX(k * Math.sin(clock * 67)); camera.rotateY(k * Math.sin(clock * 49 + 1)); camera.rotateZ(THREE.MathUtils.clamp(player.turn * boost * .045, -.16, .16));
+    camera.rotateX(k * Math.sin(clock * 67)); camera.rotateY(k * Math.sin(clock * 49 + 1));
   }
+  spring(camRoll, THREE.MathUtils.clamp(player.turn * boost * .045, -.16, .16), 9, dt); camera.rotateZ(camRoll.x);
 }
 
 let last = 0, hud = 0;
@@ -509,6 +535,7 @@ function update(dt) {
   if (started && hero) turbo.update(dt, { flying: hero.flying, position: turboAt.set(player.x, player.y + 1.6, player.z), velocity: turboV.set(player.vx, player.climb, player.vz), camera, seen: visible, calm: reduceMotion.matches, audio: hero.sound });
   if (started && hero) {
     if (input.fire) shoot(8);
+    release(dt);
     arsenal.update(dt, camera, hero.sound);
   }
   visibility.update(camera, player, lite ? 0 : touchDevice ? 13 : 23);
