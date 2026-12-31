@@ -17,4 +17,15 @@ npm install --no-save --package-lock=false three@0.170.0 esbuild@0.28.2
 python3 pack.py
 ```
 
+装甲の形・色・質感は `gravis/blender/` にあります。直したあとは、リポジトリの一番上のフォルダで次を実行し、続けて上の `pack.py` で操作版を作り直します。骨組みと動きは今の `Gravis.glb` から引きつぎます。
+
+```sh
+blender -b --factory-startup --python gravis/blender/build_gravis.py
+```
+
+- `build_gravis.py`：各部位の形
+- `armor_kit.py`：曲面に沿った装甲板を作る道具
+- `armor_textures.py`：塗装・金属・カーボン・布の質感（画像も計算で作成）
+- `src/finish.js`：装甲に映りこむ空・街並み・照明（操作版と街で共通）
+
 付属のWAVを作り直す場合のみ、NumPyが使える環境でビルド前に `python3 sounds.py` を実行します。

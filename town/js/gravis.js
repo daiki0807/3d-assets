@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { GAITS, gaitClip, gaitMix } from './gait.js';
 import { powers } from '../../gravis/src/effects.js';
+import { heroEnvironment, polish } from '../../gravis/src/finish.js';
 import { loadGLB } from './world.js';
 
 const names = ['Idle', 'Walk', 'Run', 'Jump', 'Hover', 'Flight', 'Gravity', 'Shockwave', 'Dash', 'HeroLanding'];
 
-export async function createGravis() {
+export async function createGravis(renderer) {
   const { scene: body, animations } = await loadGLB('../gravis/Gravis.glb');
   const avatar = new THREE.Group(), fx = new THREE.Group();
   avatar.name = 'GRAVIS 05';
@@ -14,8 +15,13 @@ export async function createGravis() {
     if (!o.isMesh) return;
     o.frustumCulled = false;
     o.castShadow = o.receiveShadow = true;
-    o.material.side = THREE.DoubleSide;
   });
+  // Glossy armor mirrors its own sky and skyline, one set per time of day.
+  const reflections = {};
+  function setMood(name) {
+    reflections[name] ??= heroEnvironment(renderer, name).texture;
+    polish(body, reflections[name], { day: .9, golden: .8, night: .75 }[name]);
+  }
   const hips = body.getObjectByName('Hips');
   // Let the town supply vertical movement, including curbs and stair landings.
   const jump = THREE.AnimationClip.findByName(animations, 'Jump');
@@ -73,7 +79,7 @@ export async function createGravis() {
   }
 
   return {
-    avatar, body, reset,
+    avatar, body, reset, setMood,
     get mode() { return mode; },
     get busy() { return mode >= 6; },
     get flying() { return flying; },

@@ -63,6 +63,7 @@ function setMood(name) {
   scene.environment?.dispose();
   scene.environment = pmrem.fromScene(env, 0, 1, 900).texture;
   scene.environmentIntensity = m.env;
+  hero?.setMood(name);
   for (const [mat, base] of glowing) mat.emissiveIntensity = base * m.glow;
   document.querySelectorAll('[data-mood]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mood === name));
 }
@@ -139,7 +140,7 @@ async function pickAvatar(name) {
     $('start').disabled = true;
     $('status').textContent = 'GRAVISを読み込んでいます…';
     try {
-      heroLoad ??= import('./gravis.js').then(m => m.createGravis());
+      heroLoad ??= import('./gravis.js').then(m => m.createGravis(renderer));
       const loaded = await heroLoad;
       if (selected !== name) return;
       hero = loaded;
@@ -155,7 +156,7 @@ async function pickAvatar(name) {
   if (avatar) scene.remove(avatar);
   avatar = hero ? hero.avatar : createAvatar(rootNode, metaData, name);
   scene.add(avatar);
-  if (hero) renderer.compile(scene, camera);
+  if (hero) { hero.setMood(mood); renderer.compile(scene, camera); }
   $('start').disabled = false;
   $('status').textContent = hero ? '4つの技と低空飛行が使えます' : '準備ができました';
 }

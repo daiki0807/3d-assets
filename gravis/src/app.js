@@ -1,6 +1,7 @@
 import {details} from './environment.js'
 import {powers} from './effects.js'
 import {rooftop} from './stage.js'
+import {heroEnvironment,polish} from './finish.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:false})
@@ -46,7 +47,8 @@ $('#audio').onclick=e=>{
 for(let id of ['#slow','#pause'])$(id).addEventListener('click',syncAudio)
 const bytes=Uint8Array.from(atob('BASE64GLB'),c=>c.charCodeAt(0))
 new GLTFLoader().parse(bytes.buffer,'',g=>{
-scene.add(g.scene);g.scene.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.material.side=T.DoubleSide}})
+scene.add(g.scene);g.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false})
+polish(g.scene,heroEnvironment(renderer,'rooftop').texture)
 const mixer=new T.AnimationMixer(g.scene)
 const actions=['Idle','Walk','Run','Jump','Hover','Flight','Gravity','Shockwave','Dash','HeroLanding'].map(n=>mixer.clipAction(T.AnimationClip.findByName(g.animations,n)))
 const single=i=>i===3||i>=6
