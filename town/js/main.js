@@ -6,7 +6,9 @@ import { buildPeople, createAvatar } from './people.js';
 import { createVisibility } from './visibility.js';
 import { createInput } from './controls.js';
 import { buildHeights } from './heights.js';
+import { spring } from './smooth.js';
 import { createArsenal } from './arsenal.js';
+import { createDebris } from './debris.js';
 import { createTurbo, FLY, TOP } from './turbo.js';
 import { PART_DEFINITIONS } from '../../itako-ritual/js/parts/index.js';
 import { createMaterialLibrary } from '../../itako-ritual/js/materials.js';
@@ -47,9 +49,11 @@ addEventListener('resize', resize);
 resize();
 
 const input = createInput(renderer.domElement, $('stick'), $('knob'));
-const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, vx: 0, vz: 0, turn: 0, thrust: 0, air: false, climb: 0, dx: 0, dz: 1 };
+const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, vx: 0, vz: 0, turn: 0, thrust: 0, air: false, climb: 0, spin: 0, dx: 0, dz: 1 };
 const SKY = 55; // 飛べる高さの上限
-let heights, hillAt, turbo = null, arsenal = null;
+let heights, hillAt, turbo = null, arsenal = null, debris = null, struck = 0;
+const breeze = { value: 0 }; // のぼり旗をゆらす時間
+const BIKES = [0x2d6fa8, 0xb9bec4, 0x9c2f2b, 0x2f6b4f, 0xe6dfcf, 0x31343a];
 let dive = null; // 急降下アタックの経過時間
 let aiming = 0, hand = 0; // 撃った直後に体を的へ向ける時間と、次に撃つ手
 let layout, signals, cars, crowd, avatar, sky, rootNode, metaData, treasures = [], first = false, mood = 'day', started = false, area = '', clock = 0;
@@ -83,7 +87,7 @@ async function load() {
   const folk = loadGLB('./models/townspeople.glb');
   folk.catch(() => {}); // 失敗は下の await で受け取る
   const gltf = await loadGLB('./models/town_assets.glb', (e) => {
-    const p = Math.min(1, e.loaded / (e.total || 9080456));
+    const p = Math.min(1, e.loaded / (e.total || 9790000));
     $('bar').style.width = `${p * 100}%`;
     $('status').textContent = p < 1 ? `街を読み込んでいます… ${Math.round(p * 100)}%` : '建物を並べています…';
   });
@@ -104,13 +108,17 @@ async function load() {
   }
   for (const m of Object.values(mats)) if (m.alphaTest > 0) { m.alphaToCoverage = true; if (m.map) m.map.anisotropy = 4; } // 葉のふちをなめらかに
 
+  sway(mats['street:Street_Cloth']);
+  debris = createDebris(scene, rootNode, layout.loose, { floorAt: heights.floorAt, boxes: layout.boxes });
   const groups = new Map();
   for (const p of layout.placed) { const tree = /tree|bamboo|hydrangea|boulder/.test(p.asset), k = p.asset + (p.far ? '|far' : '|') + (tree ? (Math.abs(p.x) > Math.abs(p.z) ? (p.x > 0 ? 'E' : 'W') : p.z > 0 ? 'S' : 'N') : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
   for (const [k, list] of groups) {
     const ms = instanced(primitives(rootNode, k.split('|')[0]), list.length, { cast: !k.includes('|far') });
-    const matrices = list.map(p => matrixOf(p).clone());
+    const matrices = list.map(p => matrixOf(p).clone()), small = SMALL.test(k);
+    const colors = k.startsWith('bicycle') ? list.map((p) => new THREE.Color(BIKES[p.color % BIKES.length])) : undefined;
+    if (colors) for (const m of ms) if (/Frame/.test(m.material.name)) { m.material = m.material.clone(); m.material.color.set(0xffffff); colors.forEach((c, i) => m.setColorAt(i, c)); }
     matrices.forEach((matrix, i) => ms.forEach(m => m.setMatrixAt(i, matrix)));
-    if (list.length > 1) visibility.register(ms, matrices);
+    if (list.length > 1 || small) visibility.register(ms, matrices, { far: small ? (touchDevice ? 48 : 85) : Infinity, colors });
     scene.add(...ms);
   }
   signals = createSignals(scene, rootNode, layout.signals);
@@ -144,6 +152,17 @@ async function load() {
   }).catch((e) => console.warn('山を読み込めませんでした', e));
 }
 
+const SMALL = /^(bicycle|cycle|postbox|sign|curve|guardrail|shop_board|nobori)/;
+// のぼり旗の布を風でゆらす。竿から離れたところほど大きく動く
+function sway(mat) {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.breeze = breeze;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float breeze;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float far = clamp(position.x / .6, 0., 1.), low = 1. - .7 * clamp((position.y - .57) / 1.8, 0., 1.), at = breeze + instanceMatrix[3].x * .7 + instanceMatrix[3].z;
+        transformed.z += far * low * (.075 * sin(at * 2.6 - position.x * 7. + position.y * 1.6) + .05 * sin(at * 1.1)); }`);
+  };
+}
+
 async function pickAvatar(name) {
   selected = name;
   document.querySelectorAll('[data-avatar]').forEach(b => b.setAttribute('aria-pressed', b.dataset.avatar === name));
@@ -169,7 +188,7 @@ async function pickAvatar(name) {
   avatar = hero ? hero.avatar : createAvatar(name);
   scene.add(avatar);
   turbo?.stop(); arsenal?.clear();
-  if (hero) { turbo ??= createTurbo(scene, hero.body, touchDevice); arsenal ??= createArsenal(scene, touchDevice, solidAt); hero.setMood(mood); renderer.compile(scene, camera); }
+  if (hero) { turbo ??= createTurbo(scene, hero.body, touchDevice); arsenal ??= createArsenal(scene, touchDevice, (x, y, z) => solidAt(x, y, z) || debris.touch(x, y, z), (at, size) => debris.blow(at.x, at.y, at.z, .7 + size * .95, 4.5 + size * 1.5)); hero.setMood(mood); renderer.compile(scene, camera); }
   $('start').disabled = false;
   $('status').textContent = hero ? '4つの技と空を飛ぶ力が使えます' : '準備ができました';
 }
@@ -261,7 +280,7 @@ function toggleMap(on = $('map').hidden) {
   if (on) drawMap($('bigmap'), MAP.w);
 }
 function teleport(s) {
-  hero?.reset(); arsenal?.clear(); dive = null; aiming = 0;
+  hero?.reset(); arsenal?.clear(); debris.reset(); dive = ready = null; aiming = 0;
   halt();
   Object.assign(player, { x: s.x, z: s.z, y: groundY(s.x, s.z), vy: 0, rot: s.yaw + Math.PI, air: false });
   input.yaw = s.yaw; input.pitch = -.12; camPos = null;
@@ -312,17 +331,25 @@ const aimAt = new THREE.Vector3(), muzzle = new THREE.Vector3(), shotV = new THR
 function findAim() {
   camera.updateMatrixWorld();
   ray.set(0, touchDevice && camera.aspect < 1 ? .44 : .2, .5).unproject(camera).sub(camera.position).normalize();
-  for (let d = (camPos || 0) + 2.5; d < 150; d += .5) if (solidAt(aimAt.copy(camera.position).addScaledVector(ray, d).x, aimAt.y, aimAt.z)) break;
+  for (let d = (camPos || 0) + 2.5; d < 150; d += .5) { aimAt.copy(camera.position).addScaledVector(ray, d); if (solidAt(aimAt.x, aimAt.y, aimAt.z) || debris.touch(aimAt.x, aimAt.y, aimAt.z)) break; }
   return aimAt;
 }
 const SHOT = { 6: 'orb', 7: 'wave', 8: 'bolt' };
+let ready = null; // 腕が上がるのを待っている攻撃
 function shoot(id) {
-  const kind = SHOT[id];
-  if (!hero.flying || dive || !arsenal.ready(kind)) return;
-  hero.shoot(findAim(), id === 8 ? hand : id === 7 ? 2 : 0, muzzle);
+  if (!hero.flying || dive || ready || !arsenal.ready(SHOT[id])) return;
+  ready = { id, side: id === 8 ? hand : id === 7 ? 2 : 0, t: 0 };
   if (id === 8) hand = 1 - hand;
-  arsenal.fire(kind, muzzle, aimAt, shotV.set(player.vx, player.climb, player.vz), hero.sound);
-  aiming = .4;
+}
+function release(dt) {
+  if (!ready) return;
+  if (!hero.flying || dive) { ready = null; return; }
+  const { id, side } = ready;
+  hero.raise(findAim(), side); aiming = .4; ready.t += dt;
+  if (hero.raised(side) < .72 && ready.t < .14) return;
+  ready = null;
+  hero.shoot(aimAt, side, muzzle);
+  arsenal.fire(SHOT[id], muzzle, aimAt, shotV.set(player.vx, player.climb, player.vz), hero.sound);
 }
 const canStand = (x, z) => inBounds(x, z) && groundY(x, z) - player.y < .45 && !heights.blocked(x, z, player.y);
 const floorHere = (y = player.y) => heights.floorAt(player.x, player.z, y);
@@ -331,14 +358,19 @@ function step(x, z) {
   if (canStand(x, z)) { player.x = x; player.z = z; return; }
   if (canStand(x, player.z)) player.x = x; else if (canStand(player.x, z)) player.z = z;
 }
-function halt() { player.speed = player.real = player.vx = player.vz = player.turn = player.thrust = player.climb = 0; turbo?.stop(); }
+function halt() { player.speed = player.real = player.vx = player.vz = player.turn = player.thrust = player.climb = player.spin = 0; turbo?.stop(); }
+const turning = { x: 0, v: 0 };
 function move(dt) {
   input.poll(dt);
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw), len = Math.hypot(input.mx, input.mz);
-  if (hero?.busy) {
+  if (hero?.busy && !dive) {
+    // 走りながら技を出したら、勢いを残してすべりながら止まる
+    const e = Math.exp(-8 * dt), vx = player.vx * e, vz = player.vz * e, v = Math.hypot(vx, vz);
     halt();
+    if (v > .05) { player.vx = vx; player.vz = vz; player.speed = player.real = v; }
     input.jump = false;
-    step(player.x, player.z);
+    const n = Math.max(1, Math.ceil(v * dt / .2));
+    for (let i = 0; i < n; i++) step(player.x + player.vx * dt / n, player.z + player.vz * dt / n);
     player.y = floorHere();
     return;
   }
@@ -367,8 +399,9 @@ function move(dt) {
   const aimed = flying && aiming > 0 && !dive;
   if (steer || aimed) {
     const want = aimed ? Math.atan2(aimAt.x - player.x, aimAt.z - player.z) : Math.atan2(dx, dz), diff = Math.atan2(Math.sin(want - player.rot), Math.cos(want - player.rot));
-    player.rot += diff * (1 - Math.exp(-(aimed ? 12 : flying ? 7 : 13) * dt));
-  }
+    turning.x = -diff; turning.v = player.spin; spring(turning, 0, aimed ? 17 : flying ? 12 : 20, dt);
+    player.rot += diff + turning.x; player.spin = turning.v;
+  } else { player.spin *= Math.exp(-14 * dt); player.rot += player.spin * dt; }
   const span = Math.max(dt, 1e-3);
   player.real = Math.hypot(player.x - px, player.z - pz) / span;
   if (player.real < player.speed * .97) { player.vx = (player.x - px) / span; player.vz = (player.z - pz) / span; if (flying) turbo.slow(player.real); } // 壁に当たったら、壁ぞいの速さに
@@ -383,6 +416,7 @@ function move(dt) {
       dive.t += dt;
       player.climb = dive.t < .2 ? 5 : THREE.MathUtils.damp(dive.v, -46, 7, dt); dive.v = player.climb;
       player.y = Math.min(SKY, heights.ceiling(player.x, player.z, before), before + player.climb * dt);
+      const left = (player.y - g) / -player.climb; if (player.climb < -5 && left < .15) hero.brace(Math.max(0, left));
       if (dive.t > .2 && player.y <= g) { player.y = g; dive = null; arsenal.slam(turboAt.set(player.x, g + .05, player.z), hero.sound); halt(); hero.slam(); }
       return;
     }
@@ -417,7 +451,8 @@ function moveDash(distance) {
 // --- カメラ ---
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const turboAt = new THREE.Vector3(), turboV = new THREE.Vector3();
-let camPos = null, cameraFloor = 0, rush = 0;
+let camPos = null, floorWas = 0, shaken = 0, rush = 0;
+const camY = { x: 0, v: 0 }, camLift = { x: 0, v: 0 }, camBack = { x: 0, v: 0 }, camRoll = { x: 0, v: 0 };
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), sunZ = new THREE.Vector3();
 function blockedAt(x, y, z) {
@@ -435,10 +470,17 @@ function moveCamera(dt) {
   const fov = (camera.aspect < 1 ? 72 : 60) + rush * 6 + boost * 20 + kick * 7;
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const cp = Math.cos(input.pitch), f = new THREE.Vector3(-Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp);
-  const lift = hero?.lift || 0;
-  cameraFloor = camPos === null || player.air || hero?.busy
-    ? player.y : THREE.MathUtils.damp(cameraFloor, player.y, 13, dt);
-  look.set(player.x, cameraFloor + 1.55 + lift * (first ? 1 : .72), player.z);
+  // 高さは、体の上下の速さに合わせて動かし、急に止まったときだけ少し遅れてついていく
+  if (camPos === null) { camY.x = player.y; camY.v = camLift.v = camBack.v = 0; camLift.x = hero?.lift || 0; }
+  else {
+    const v = (player.y - floorWas) / Math.max(dt, 1e-3), fast = player.air || hero?.flying;
+    camY.v = THREE.MathUtils.clamp(camY.v, -Math.max(18, Math.abs(v)), Math.max(18, Math.abs(v)));
+    if (dt) spring(camY, player.y, fast || hero?.busy ? 17 : 22, dt, fast ? v : 0);
+    spring(camLift, hero?.lift || 0, 11, dt);
+  }
+  floorWas = player.y;
+  const lift = camLift.x;
+  look.set(player.x, camY.x + 1.55 + lift * (first ? 1 : .72), player.z);
   if (first) { camera.position.copy(look); camera.lookAt(look.add(f)); return; }
   let d = .4;
   const portrait = hero && touchDevice && camera.aspect < 1;
@@ -447,7 +489,8 @@ function moveCamera(dt) {
   while (d < distance && !hit(d)) d += .15;
   if (d >= distance) d = distance;
   else if (d > .4) { let a = d - .15; for (let i = 0; i < 5; i++) { const m = (a + d) / 2; if (hit(m)) d = m; else a = m; } d = a; } // 15cm刻みで跳ばないように
-  camPos = camPos === null ? d : THREE.MathUtils.damp(camPos, d, d < camPos ? 16 : 4, dt);
+  if (camPos === null) { camBack.x = d; camBack.v = 0; } else spring(camBack, d, d < camPos ? 26 : 7, dt);
+  camPos = camBack.x = Math.max(.25, camBack.x);
   camera.position.copy(look).addScaledVector(f, -camPos);
   camera.position.y += .12 * camPos;
   look.addScaledVector(f, 6);
@@ -455,12 +498,29 @@ function moveCamera(dt) {
   if (portrait) camera.rotateX(-.177);
   if (hero && !reduceMotion.matches) {
     camera.rotateX(hero.shake * .24);
-    const k = arsenal.shake ** 2 * .05; if (k) { camera.rotateX(k * Math.sin(clock * 83)); camera.rotateY(k * Math.sin(clock * 61 + 1)); }
+    const k = (shaken = THREE.MathUtils.damp(shaken, arsenal.shake, 22, dt)) ** 2 * .045; if (k) { camera.rotateX(k * Math.sin(clock * 83)); camera.rotateY(k * Math.sin(clock * 61 + 1)); }
   }
   if (boost) {
     const k = boost * .0028 + kick * .005;
-    camera.rotateX(k * Math.sin(clock * 67)); camera.rotateY(k * Math.sin(clock * 49 + 1)); camera.rotateZ(THREE.MathUtils.clamp(player.turn * boost * .045, -.16, .16));
+    camera.rotateX(k * Math.sin(clock * 67)); camera.rotateY(k * Math.sin(clock * 49 + 1));
   }
+  spring(camRoll, THREE.MathUtils.clamp(player.turn * boost * .045, -.16, .16), 9, dt); camera.rotateZ(camRoll.x);
+}
+
+// コーンと段ボールに、体・車・地上の技の勢いを伝える
+function scatter(dt) {
+  const { x, y, z } = player;
+  debris.bump(x, y, z, RAD, player.vx, player.vz);
+  if (hero) {
+    const t = hero.landed, s = Math.sin(player.rot), c = Math.cos(player.rot);
+    if (hero.mode === 6 && t > -1.25 && t < 0) debris.float(x, z, 7);
+    if (hero.mode === 8 && t > -.25 && t < .2) debris.bump(x + s * .3, y, z + c * .3, .75, s * 11, c * 11);
+    if (hero.mode >= 6 && t >= 0 && struck < 0) { if (hero.mode === 6) debris.blow(x, y, z, 7, 5); if (hero.mode === 7) debris.blow(x + s * 1.2, y + .6, z + c * 1.2, 7.5, 14); if (hero.mode === 9) debris.blow(x, y, z, 6.5, 9); }
+    struck = t;
+  }
+  for (const k of cars.moving) if (k.dx !== undefined) for (const o of [-1.3, 0, 1.3]) debris.bump(k.x + k.dx * o, 0, k.z + k.dz * o, .95, k.dx * k.v, k.dz * k.v, 1.4);
+  for (const p of crowd.people) if (p.loop && Math.abs(p.x - x) < 45 && Math.abs(p.z - z) < 45) debris.bump(p.x, p.y, p.z, .22, Math.sin(p.rot) * p.speed * p.amount, Math.cos(p.rot) * p.speed * p.amount);
+  debris.update(dt, player);
 }
 
 let last = 0, hud = 0;
@@ -509,8 +569,11 @@ function update(dt) {
   if (started && hero) turbo.update(dt, { flying: hero.flying, position: turboAt.set(player.x, player.y + 1.6, player.z), velocity: turboV.set(player.vx, player.climb, player.vz), camera, seen: visible, calm: reduceMotion.matches, audio: hero.sound });
   if (started && hero) {
     if (input.fire) shoot(8);
+    release(dt);
     arsenal.update(dt, camera, hero.sound);
   }
+  if (started) scatter(dt);
+  breeze.value = clock;
   visibility.update(camera, player, lite ? 0 : touchDevice ? 13 : 23);
   crowd.update(dt, player, camera.position, visibility.visible);
   cars.update(dt, player.y < 2.4 ? [player] : [], visibility.visible);
@@ -662,6 +725,6 @@ addEventListener('keydown', (e) => {
 });
 
 // 動作確認用
-window.__town = { get hero() { return hero; }, get turbo() { return turbo; }, get heights() { return heights; }, get arsenal() { return arsenal; }, get dive() { return dive; }, activate, solidAt, findAim, fly: () => activate('fly'), player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
+window.__town = { get hero() { return hero; }, get turbo() { return turbo; }, get heights() { return heights; }, get arsenal() { return arsenal; }, get debris() { return debris; }, get cars() { return cars; }, get visibility() { return visibility; }, get dive() { return dive; }, activate, solidAt, findAim, fly: () => activate('fly'), player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
 
 load().catch((e) => { console.error(e); $('status').textContent = '読み込みに失敗しました。ページを再読み込みしてください。'; $('loading').hidden = false; });

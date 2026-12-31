@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!-- 標識・看板・のぼりの絵（1024×1024）。この画面を等倍で撮った画像が textures/street_signs.png になる -->
+<html lang="ja"><meta charset="UTF-8"><style>html,body{margin:0;background:#888}canvas{display:block}</style>
+<canvas id="c" width="1024" height="1024"></canvas>
+<script>
+const c = document.getElementById('c').getContext('2d'), G = '"Hiragino Sans","Noto Sans JP",sans-serif', M = '"Hiragino Mincho ProN","Noto Serif JP",serif', R = '"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif';
+const rect = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+const text = (s, x, y, size, col, font = G, weight = 900) => { c.fillStyle = col; c.font = `${weight} ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); };
+const poly = (col, p) => { c.fillStyle = col; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
+const disc = (col, x, y, r) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+
+// のぼり（0.6m × 1.8m が3枚）。長音は縦書きの形にする
+function flag(x, bg, band, ink, word, size, font) {
+  rect(bg, x, 0, 200, 600); rect(band, x, 0, 200, 34); rect(band, x, 566, 200, 34); rect(band, x, 40, 200, 5); rect(band, x, 555, 200, 5);
+  const n = word.length, gap = 490 / n;
+  [...word].forEach((ch, i) => {
+    const y = 55 + gap * (i + .5);
+    c.save(); c.translate(x + 100, y); if (ch === 'ー') { c.rotate(Math.PI / 2); c.scale(1, -1); }
+    c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = band; c.font = `900 ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText(ch, 0, 0); c.fillStyle = ink; c.fillText(ch, 0, 0); c.restore();
+  });
+}
+flag(0, '#c3231c', '#5e0c0a', '#fff6dc', 'ラーメン', 118, G);
+flag(200, '#1f5fa8', '#0d2f5c', '#ffffff', 'いらっしゃいませ', 62, R);
+flag(400, '#f0b21c', '#7a3b06', '#c3231c', '営業中', 140, G);
+
+// 立て看板（黒板）
+rect('#23322b', 600, 0, 424, 600);
+for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(255,255,255,${Math.random() * .035})`; c.fillRect(600 + Math.random() * 424, Math.random() * 600, 30 + Math.random() * 90, 1 + Math.random() * 3); }
+const chalk = '#f1efe4';
+text('本日のおすすめ', 812, 74, 48, '#f6d565', R, 800);
+c.strokeStyle = chalk; c.lineWidth = 3; c.setLineDash([12, 7]); c.beginPath(); c.moveTo(640, 118); c.lineTo(984, 118); c.stroke(); c.setLineDash([]);
+[['日替わりランチ', '850円'], ['ホットコーヒー', '400円'], ['自家製プリン', '380円']].forEach(([a, b], i) => {
+  c.font = `600 34px ${R}`; c.textBaseline = 'middle'; c.fillStyle = chalk; c.textAlign = 'left'; c.fillText(a, 636, 172 + i * 62); c.textAlign = 'right'; c.fillStyle = '#f4b8b0'; c.fillText(b, 988, 172 + i * 62);
+});
+c.strokeStyle = chalk; c.lineWidth = 6; c.lineCap = 'round'; // 湯気の立つカップ
+c.beginPath(); c.moveTo(745, 420); c.lineTo(757, 505); c.quadraticCurveTo(762, 525, 785, 525); c.lineTo(830, 525); c.quadraticCurveTo(853, 525, 858, 505); c.lineTo(870, 420); c.closePath(); c.stroke();
+c.beginPath(); c.arc(873, 460, 24, -1.3, 1.6); c.stroke(); c.beginPath(); c.moveTo(715, 545); c.lineTo(905, 545); c.stroke();
+for (const x of [780, 808, 836]) { c.beginPath(); c.moveTo(x, 402); c.bezierCurveTo(x - 14, 388, x + 14, 376, x, 360); c.stroke(); }
+
+// 止まれ・最高速度・横断歩道（0.6m〜0.8m角）
+const T = (k) => { const x = 150, y = 712, r = 172 * k; return [[x - r * .866, y - r * .5], [x + r * .866, y - r * .5], [x, y + r]]; };
+rect('#b3121a', 0, 600, 300, 300); poly('#ffffff', T(.93)); poly('#b9141c', T(.86)); text('止まれ', 150, 677, 60, '#fff');
+rect('#ffffff', 300, 600, 300, 300); disc('#b9141c', 450, 750, 142); disc('#ffffff', 450, 750, 101); text('30', 450, 756, 134, '#17479e', 'Helvetica Neue, Arial', 800);
+rect('#17479e', 600, 600, 300, 300);
+poly('#ffffff', [[750, 640], [880, 868], [620, 868]]);
+{ // 歩く人と横断歩道
+  const k = '#101820'; disc(k, 752, 706, 13);
+  c.strokeStyle = k; c.lineCap = c.lineJoin = 'round';
+  const line = (w, ...p) => { c.lineWidth = w; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+  line(22, [752, 734], [748, 772]); line(9, [750, 730], [728, 748], [720, 768]); line(9, [754, 730], [774, 750], [788, 760]);
+  line(12, [745, 778], [730, 806], [712, 832]); line(12, [751, 778], [770, 802], [778, 832]);
+  for (let i = 0; i < 6; i++) poly(k, [[652 + i * 35, 842], [668 + i * 35, 842], [664 + i * 37, 858], [644 + i * 37, 858]]);
+}
+// 注意の札・駐輪場・ポスト・段ボールの印刷
+rect('#f2b705', 900, 600, 124, 300); rect('#14181c', 908, 608, 108, 4); rect('#14181c', 908, 888, 108, 4); text('注', 962, 690, 92, '#14181c'); text('意', 962, 810, 92, '#14181c');
+rect('#1d6b45', 0, 900, 400, 124); rect('#ffffff', 8, 908, 384, 3); rect('#ffffff', 8, 1013, 384, 3); text('駐輪場', 200, 965, 82, '#fff');
+rect('#a5120f', 400, 900, 300, 124); text('POST', 550, 940, 46, '#fff', 'Helvetica Neue, Arial', 800); text('郵便', 550, 990, 40, '#fff');
+rect('#bb986d', 700, 900, 324, 124); // 段ボール
+c.strokeStyle = '#7d2b22'; c.lineWidth = 5; c.strokeRect(716, 916, 190, 92); text('取扱注意', 811, 963, 42, '#7d2b22');
+for (const x of [938, 982]) { poly('#4a3522', [[x, 916], [x + 19, 946], [x + 8, 946], [x + 8, 990], [x - 8, 990], [x - 8, 946], [x - 19, 946]]); } rect('#4a3522', 918, 998, 86, 7);
+</script></html>

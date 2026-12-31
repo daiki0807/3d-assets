@@ -209,6 +209,35 @@ export function buildLayout(meta) {
   park('sedan', 45, -26.4, W, CURB, 4);
   park('kei', 30.5, 21.4, W, CURB, 6);
 
+  // --- 道ばたの小物。人の通り道（縁石から1〜2.9m）をあけて、車道ぎわか店の前に置く ---
+  const e = ROAD_HALF + .45, rail = ROAD_HALF + .32;
+  const bike = (x, z, rot, color, y = CURB) => { put('bicycle', x, z, rot, y).color = color; };
+  // 駐輪場と自転車。前輪を台にさす
+  put('cycle_shelter', -18, 10.4, N);
+  [-1.55, -.93, .31, 1.55].forEach((x, i) => { placed.push({ asset: 'bicycle', x: -18 - x, y: CURB + .012, z: 10.4 - .2, rot: S, s: 1, color: i }); });
+  [[18.5, -9.5, N, 4], [19.1, -9.6, N, 1], [41.05, 9.7, S, 2], [13.45, 9.8, S, 3], [21.9, 9.8, S, 0], [-26.9, -40.4, S, 5], [36.7, 40.2, N, 2]].forEach((b) => bike(...b));
+  [[18.4, -e - .1, N], [14.6, e + .1, S], [-26.5, -50 + e + .1, S]].forEach(([x, z, r]) => put('postbox', x, z, r));
+  // 標識は、左側を走る車から見える向き
+  [[-e, -39.4, S], [50, -e, W], [e, 39.4, N], [-50, e, E]].forEach(([x, z, r]) => put('sign_stop', x, z, r));
+  [[16, -e, W], [-44, -e, W], [44, e, E], [-14, e, E], [e, 15, N], [-e, -16, S]].forEach(([x, z, r]) => put('sign_speed30', x, z, r));
+  [[-9, -50 - e, W], [9, 50 + e, E], [60 + e, -9, N], [-60 - e, 9, S]].forEach(([x, z, r]) => put('sign_crosswalk', x, z, r));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put('curve_mirror', sx * (60 + e + .3), sz * (50 + e + .3), Math.atan2(-sx, -sz));
+  [12.3, 16.3, 27, 31].forEach((x) => put('guardrail', x, 50 - rail, S)); // 小学校の前
+  [14.5, 18.5, 31, 35].forEach((z) => put('guardrail', -rail, z, E)); // 公園のわき
+  [21, 25, 29].forEach((z) => put('guardrail', rail, z, W));
+  // 店先
+  [['nobori_ramen', 20.35, -7.95, S], ['nobori_ramen', -13.95, -42.05, S], ['nobori_ramen', 46.1, 42.05, S], ['nobori_welcome', 43.2, -7.95, S], ['nobori_welcome', 31.2, 7.98, S], ['nobori_open', 40.6, 7.98, S], ['nobori_open', -15.2, -42.05, S]].forEach(([n, x, z, r]) => put(n, x, z, r));
+  [[15.6, 8.1, N], [24.1, 8.1, N], [42.9, 41.9, S], [38.8, -41.9, N]].forEach(([x, z, r]) => put('shop_board', x, z, r));
+  // 攻撃で飛ぶコーンと段ボール { asset, x, y, z, rot }
+  const loose = [];
+  const cone = (x, z, y = groundY(x, z)) => loose.push({ asset: 'traffic_cone', x, y, z, rot: x * 3.7 + z });
+  const crate = (x, z, rot = 0, up = 0) => loose.push({ asset: 'cardboard_box', x, y: groundY(x, z) + up * .3, z, rot });
+  for (let i = 0; i < 6; i++) cone(16 + i * 1.7, 4.05); // 道路わきの工事
+  [[-50.6, -4.95], [-42.4, -4.95], [-27.8, 11.4], [-23.9, 11.4], [18.9, 45.9], [24.3, 45.9], [-36.3, 41.9], [-32.3, 41.9]].forEach(([x, z]) => cone(x, z));
+  [[23.2, 8.3, .2], [23.2, 8.3, .32, 1], [-7.85, -31.2, 1.5], [-7.85, -30.6, 1.62], [-7.85, -30.9, 1.5, 1], [-7.9, -28, 1.3], [7.9, -26, 1.5], [7.9, -25.4, 1.7], [7.9, -25.7, 1.6, 1]].forEach((c) => crate(...c));
+  // 公園の芝生に積んだ段ボールの山
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 4 - row; i++) crate(-34.3 + (i - (3 - row) / 2) * .49, 40.4, (i % 2 - .5) * .05, row);
+
   // --- さがしもの ---
   const treasures = [
     { id: 'gohei', name: '御幣（ごへい）', hint: '山の神社の、社殿の前', x: 0, z: -98.4, y: T.y },
@@ -217,7 +246,7 @@ export function buildLayout(meta) {
     { id: 'hitodama', name: '霊火（ひとだま）', hint: 'さくら公園の竹やぶのそば', x: -44, z: 25.6, y: CURB },
   ];
 
-  return { placed, boxes, lamps, wires, signals, parked, benches, pond, treasures, rooms };
+  return { placed, boxes, loose, lamps, wires, signals, parked, benches, pond, treasures, rooms };
 }
 
 // 足もとの高さ

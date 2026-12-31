@@ -1,6 +1,6 @@
 # 3d-assets
 
-Blender + Three.js で制作した **3Dアセット統合コレクション（全40種）**。
+Blender + Three.js で制作した **3Dアセット統合コレクション（全54種）**。
 すべてのアセットが **`1 unit = 1 m`** 基準・PBR マテリアルで構成されており、Unity / Blender / Three.js へ `.glb`（glTF 2.0 バイナリ）としてそのまま持ち込めます。
 
 公開ページ: https://city-building-assets.vercel.app
@@ -11,7 +11,7 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 
 ```text
 3d-assets/
-├── index.html          # 統合ポータル（8カテゴリのビューア、GRAVIS、3Dの街へ移動）
+├── index.html          # 統合ポータル（9カテゴリのビューア、GRAVIS、3Dの街へ移動）
 ├── gravis/             # GRAVIS 05（操作版・GLB・音付き動画）
 ├── kagero/             # KAGERO（刀を持つヒーロー・GLB・.blend）
 ├── city/               # 1. 街並み・建物アセット（全14種・.glb / .blend）
@@ -22,6 +22,7 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 ├── itako-ritual/       # 6. 東北イタコ 祭具アセット（全4種・Three.js GLB Exporter）
 ├── people/             # 7. 一般人・通行人アセット（全4体・Blender 4.0 .glb / .blend）
 ├── vehicles/           # 8. 車アセット（全3種・Blender 5.3 .glb / .blend）
+├── street/             # 9. 道ばたの小物アセット（全14種・Blender 5.3 .glb / .blend）
 └── town/               # 上のアセットを並べた、歩いて探索できる3Dの街
 ```
 
@@ -31,7 +32,7 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 
 ## 収録パック一覧
 
-ファイル名や寸法などの詳細は、各フォルダの README（[city](city/README.md) / [nature](nature/README.md) / [mountain](mountain/README.md) / [rocks](rocks/README.md) / [river](river/README.md) / [itako-ritual](itako-ritual/README.md) / [vehicles](vehicles/README.md)）にあります。
+ファイル名や寸法などの詳細は、各フォルダの README（[city](city/README.md) / [nature](nature/README.md) / [mountain](mountain/README.md) / [rocks](rocks/README.md) / [river](river/README.md) / [itako-ritual](itako-ritual/README.md) / [vehicles](vehicles/README.md) / [street](street/README.md)）にあります。
 
 ### 1. `city/` — 街並み・建物アセット（全14種・Blender 4.0 製、銭湯・小学校・消防署は 5.3 製）
 - オフィスビル（8F）、雑居ビル（5F）、マンション（5F）、コンビニ（1F）、町家カフェ（2F）
@@ -64,6 +65,10 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 - セダン、SUV、軽ハイトワゴン（実在の車種ではないオリジナルデザイン）
 - ライト内部・ホイール・簡易な室内付き。4輪は別ノードで回転可能＋`.blend` 原データ同梱
 
+### 9. `street/` — 道ばたの小物アセット（全14種・Blender 5.3 製）
+- 自転車、駐輪場、郵便ポスト、標識（止まれ・最高速度30・横断歩道）、カーブミラー、ガードレール
+- 立て看板、のぼり旗3種、三角コーン、段ボール箱。塗装・金属の質感画像とかげり付き＋`.blend` 原データ同梱
+
 ## ローカル起動方法
 
 ```bash
@@ -94,10 +99,11 @@ blender --background --python city/blender/build_fire_station.py
 blender --background --python nature/blender/build_plants.py
 ```
 
-`vehicles/` は出力先が自動で決まるため、パスの書き換えは不要です。
+`vehicles/` と `street/` は出力先が自動で決まるため、パスの書き換えは不要です。
 
 ```bash
 blender --background --python vehicles/blender/build_vehicles.py
+blender --background --factory-startup --python street/blender/build_street.py
 ```
 
 `itako-ritual/` は Three.js のコードで形を作っているため、この手順は不要です。
