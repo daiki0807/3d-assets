@@ -1,6 +1,6 @@
 # 3d-assets
 
-Blender + Three.js で制作した **3Dアセット統合コレクション（全29種）**。  
+Blender + Three.js で制作した **3Dアセット統合コレクション（全31種）**。  
 すべてのアセットが **`1 unit = 1 m`** 基準・PBR マテリアルで構成されており、Unity / Blender / Three.js へ `.glb`（glTF 2.0 バイナリ）としてそのまま持ち込めます。
 
 公開ページ: https://city-building-assets.vercel.app
@@ -12,8 +12,8 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 ```text
 3d-assets/
 ├── index.html          # 統合ポータル（6カテゴリのビューアと3Dの街へ移動）
-├── city/               # 1. 街並み・建物アセット（全11種・Blender 4.0 .glb / .blend）
-├── nature/             # 2. 自然・樹木アセット（全6種・Blender 4.0 .glb / .blend）
+├── city/               # 1. 街並み・建物アセット（全12種・.glb / .blend）
+├── nature/             # 2. 自然・樹木アセット（全7種・Blender 5.3 .glb / .blend）
 ├── mountain/           # 3. 山岳・自然ジオラマ（全1セット・Blender 4.0 .glb / .blend）
 ├── itako-ritual/       # 4. 東北イタコ 祭具アセット（全4種・Three.js GLB Exporter）
 ├── people/             # 5. 一般人・通行人アセット（全4体・Blender 4.0 .glb / .blend）
@@ -25,14 +25,14 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 
 ファイル名や寸法などの詳細は、各フォルダの README（[city](city/README.md) / [nature](nature/README.md) / [mountain](mountain/README.md) / [itako-ritual](itako-ritual/README.md) / [vehicles](vehicles/README.md)）にあります。
 
-### 1. `city/` — 街並み・建物アセット（全11種・Blender 4.0 製）
+### 1. `city/` — 街並み・建物アセット（全12種・Blender 4.0 製、銭湯のみ 5.3 製）
 - オフィスビル（8F）、雑居ビル（5F）、マンション（5F）、コンビニ（1F）、町家カフェ（2F）
-- 交番、ラーメン屋、立体駐車場（3F）、電柱＆街灯、交差点信号機、バス停＆自販機
+- 交番、ラーメン屋、立体駐車場（3F）、銭湯、電柱＆街灯、交差点信号機、バス停＆自販機
 - 建築用 512px PBR テクスチャ（打ちっぱなしコンクリート・雨だれタイル・波型瓦・反射ガラス・各種看板）＋ベベル面取り＋`.blend` 原データ同梱
 
-### 2. `nature/` — 自然・樹木アセット（全6種・Blender 4.0 製）
-- クスノキ・広葉樹、日本の杉（針葉樹）、満開の桜、竹林クラスター、苔むした巨石群、紫陽花と草むら
-- 512px アルファ抜き植物葉/花びら・樹皮・青竹・花崗岩＆苔テクスチャ＆法線マップ＋`.blend` 原データ同梱
+### 2. `nature/` — 自然・樹木アセット（全7種・Blender 5.3 製）
+- クスノキ・広葉樹、日本の杉（針葉樹）、満開の桜、竹林、苔むした石、紫陽花、草の株
+- 立体で作った葉や花を画像にして枝先に付けた樹木。樹皮・岩は法線マップ付き＋`.blend` 原データ同梱
 
 ### 3. `mountain/` — 山岳・自然ジオラマ（全1セット・Blender 4.0 製）
 - 日本アルプス風の冠雪岩峰セット（`mountain_japanese_peak.glb` / 約 60m × 60m × H 28m）
@@ -58,16 +58,18 @@ python3 -m http.server 8080
 
 ## モデルの再生成（`city/`・`nature/`）
 
-リポジトリのルートで、テクスチャ、モデルの順に実行してください。`city/` は出力先が自動で決まります。`nature/` はスクリプト内の出力先が制作環境の絶対パスになっているため、`OUT_DIR` を自分の環境の `nature/`、`TEX_DIR` をその中の `blender/textures/` のパスに書き換えてから実行してください。テクスチャ生成には NumPy と Pillow が必要です。
+リポジトリのルートで、テクスチャ、モデルの順に実行してください。出力先は自動で決まります。`city/` のテクスチャ生成には NumPy と Pillow が必要です。
 
 ```bash
 # 街並み
 python3 city/blender/generate_city_textures.py
 blender --background --python city/blender/build_city_assets.py
 
-# 自然
-python3 nature/blender/generate_botanical_textures.py
-blender --background --python nature/blender/build_nature_assets.py
+# 銭湯
+blender --background --python city/blender/build_sento.py
+
+# 自然（テクスチャも一緒に作成）
+blender --background --python nature/blender/build_plants.py
 ```
 
 `vehicles/` は出力先が自動で決まるため、パスの書き換えは不要です。

@@ -18,8 +18,11 @@ from mathutils import Matrix, Vector
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "town", "models")
 CITY = ["office_tower", "commercial_building", "apartment_building", "convenience_store", "townhouse_shop",
-        "police_box", "ramen_shop", "parking_tower", "utility_pole", "traffic_light", "bus_stop_corner"]
-NATURE = ["bamboo_grove", "broadleaf_tree", "cedar_tree", "hydrangea_bush", "mossy_boulder", "sakura_tree"]
+        "police_box", "ramen_shop", "parking_tower", "utility_pole", "traffic_light", "bus_stop_corner", "public_bath"]
+# 玄関の下に入れる建物は、当たり判定の箱を手で決める（glTF の x0, z0, x1, z1）
+BOXES = {"public_bath": [[-5.1, -6.1, 5.1, 4.7], [-2.24, 6.72, -1.81, 7.14], [1.81, 6.72, 2.24, 7.14], [-2.0, 4.7, -1.6, 6.47], [1.6, 4.7, 2.0, 6.47],
+                         [-1.65, -8.3, 2.05, -6], [2.15, -8.7, 4.05, -6.8], [-4.65, -7.5, -1.9, -6.8], [-4.65, 5.25, -3.05, 5.65], [2.77, 6.3, 3.23, 6.8], [3.3, 4.7, 4.95, 5.65]]}
+NATURE = ["bamboo_grove", "broadleaf_tree", "cedar_tree", "hydrangea_bush", "mossy_boulder", "sakura_tree", "grass_tuft"]
 PEOPLE = ["salaryman", "casual_woman", "hoodie_youth", "coat_woman"]
 VEHICLES = ["sedan", "suv", "kei"]
 CAR_BODY_TRIS, CAR_WHEEL_TRIS = 17000, 1300
@@ -125,9 +128,9 @@ def main():
     for n in CITY:
         objs = load("city", f"city/models/city_{n}.glb")
         lo, hi = gl_bounds(objs)
-        meta[n] = {"min": lo, "max": hi, "boxes": solid_boxes(objs)}
+        meta[n] = {"min": lo, "max": hi, "boxes": BOXES.get(n) or solid_boxes(objs)}
         join(objs, n)
-    trunk = {"broadleaf_tree": .55, "cedar_tree": .5, "sakura_tree": .45, "hydrangea_bush": .8, "mossy_boulder": 1.35, "bamboo_grove": 1.7}
+    trunk = {"broadleaf_tree": .55, "cedar_tree": .5, "sakura_tree": .45, "hydrangea_bush": .8, "mossy_boulder": 1.35, "bamboo_grove": 1.7, "grass_tuft": 0}
     for n in NATURE:
         objs = load("nature", f"nature/models/nature_{n}.glb")
         lo, hi = gl_bounds(objs)
@@ -190,7 +193,9 @@ def main():
         print(f"[TOWN] {o.name:32} tris {tris(o):6} mats {len(o.data.materials)}")
     path = os.path.join(OUT, "town_assets.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_image_format="WEBP",
-                              export_image_quality=82, export_animations=False, export_tangents=False)
+                              export_image_quality=82, export_animations=False, export_tangents=False,
+                              export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6, export_draco_position_quantization=15,
+                              export_draco_normal_quantization=10, export_draco_texcoord_quantization=14, export_draco_color_quantization=10)
     with open(os.path.join(OUT, "town_assets.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
     print(f"[TOWN] {path} {os.path.getsize(path) / 1e6:.1f} MB")

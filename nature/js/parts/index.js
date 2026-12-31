@@ -99,6 +99,16 @@ export const NATURE_DEFINITIONS = [
     build: createHydrangeaBush,
   },
   {
+    id: 'grassTuft',
+    label: '草の株',
+    subtitle: 'Grass Tuft',
+    fileName: 'nature_grass_tuft.glb',
+    originNote: '株の底面中心 (0, 0, 0)',
+    usageHint: '芝生・木や石の根元にたくさん並べる用（とても軽い）',
+    cameraPos: [0.55, 0.4, 0.7],
+    cameraTarget: [0, 0.1, 0],
+  },
+  {
     id: 'natureDiorama',
     label: '森の6種並べ',
     subtitle: 'Nature Pack Lineup (6 Assets)',

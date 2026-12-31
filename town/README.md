@@ -5,7 +5,7 @@
 公開ページ: https://city-building-assets.vercel.app/town/
 
 ## できること
-- 商店街・オフィス街・さくら公園・住宅街・山の神社を歩く（うしろから見る／自分の目で見る の切り替え）
+- 銭湯のある商店街・オフィス街・さくら公園・住宅街・山の神社を歩く（うしろから見る／自分の目で見る の切り替え）
 - 信号で止まる車と、歩道を歩く通行人（車は人の前で止まります）
 - 街のどこかにある4つのさがしもの（祭具アセット）を見つける
 - 昼・夕方・夜の切り替え、地図からの移動、歩く人の選択
@@ -33,7 +33,7 @@
 | `models/town_assets.glb` / `.json` | 街用に軽くまとめたモデルと、寸法・当たり判定のデータ |
 | `blender/build_town_models.py` | 上の2つを各フォルダの `.glb` から作るスクリプト |
 
-山（`mountain/`）、祭具（`itako-ritual/`）、地面の模様（`city/blender/textures/`）は、元のフォルダのファイルを直接読み込みます。
+山（`mountain/`）、祭具（`itako-ritual/`）、地面の模様（`city/blender/textures/`）、芝生と遠くの木（`nature/blender/textures/` の `lawn.jpg`・`far_trees.png`）は、元のフォルダのファイルを直接読み込みます。
 
 ## 街用モデルの作り直し
 

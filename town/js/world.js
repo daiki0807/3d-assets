@@ -1,23 +1,25 @@
 // 街の見た目を組み立てる。同じ形はまとめて描く（InstancedMesh）ので、建物や木が多くても軽い。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ROAD_X, ROAD_Z, ROAD_HALF, LOT, CURB, BLOCKS, TERRACE } from './layout.js';
+import { ROAD_X, ROAD_Z, ROAD_HALF, LOT, CURB, BLOCKS, TERRACE, PATHS } from './layout.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export const matrixOf = (p) => M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.rot), SC.setScalar(p.s ?? 1));
 
 const texLoader = new THREE.TextureLoader();
 function tex(name, color = true) {
-  const t = texLoader.load(`../city/blender/textures/${name}.png`);
+  const t = texLoader.load(name.includes('/') ? name : `../city/blender/textures/${name}.png`);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
+const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
 export function loadGLB(url, onProgress) {
-  return new Promise((ok, ng) => new GLTFLoader().load(url, ok, onProgress, ng));
+  return new Promise((ok, ng) => new GLTFLoader().setDRACOLoader(draco).load(url, ok, onProgress, ng));
 }
 
 export function primitives(root, name) {
@@ -49,13 +51,15 @@ function block(w, h, d, x, y, z, ry = 0, rx = 0) {
   return new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateY(ry).translate(x, y, z);
 }
 
+const LAWN = '../nature/blender/textures/lawn.jpg';
+
 export function buildGround(scene) {
   const asphaltT = tex('asphalt_albedo'), paveT = tex('concrete_albedo');
   const asphalt = new THREE.MeshStandardMaterial({ map: asphaltT, color: new THREE.Color(1.9, 1.9, 1.95), roughness: .95 });
   const lotMat = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: .95 });
   const pave = new THREE.MeshStandardMaterial({ map: paveT, color: 0xd9d3c8, roughness: .9 });
   const curb = new THREE.MeshStandardMaterial({ color: 0xb9b7b0, roughness: .85 });
-  const grass = new THREE.MeshStandardMaterial({ color: 0x7f9660, roughness: 1 });
+  const grass = new THREE.MeshStandardMaterial({ map: tex(LAWN), color: 0xd8d8d0, roughness: 1 });
   const sand = new THREE.MeshStandardMaterial({ color: 0xcdb78c, roughness: 1 });
   const paint = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const add = (geos, mat) => {
@@ -90,8 +94,8 @@ export function buildGround(scene) {
   lots.push(sheet(-90, -78, -3.2, -50 - LOT, y, 6), sheet(3.2, -78, 90, -50 - LOT, y, 6), sheet(-90, 50 + LOT, 90, 76, y, 6), sheet(-90, -50 - LOT, -60 - LOT, 50 + LOT, y, 6), sheet(60 + LOT, -50 - LOT, 90, 50 + LOT, y, 6));
   add(lots, lotMat);
   const pk = BLOCKS.find((b) => b.id === 'park');
-  add([sheet(pk.x0 + inset, pk.z0 + inset, pk.x1 - inset, pk.z1 - inset, y, 6)], grass);
-  add([sheet(-31.6, 32.4, -28.4, pk.z1 - inset, y + .015, 4), sheet(-42, 32.4, -17, 35.6, y + .012, 4), sheet(-42, 16, -17, 18.6, y + .012, 4), sheet(-44.6, 16, -42, 35.6, y + .014, 4), sheet(-17, 16, -14.6, 35.6, y + .014, 4), sheet(-27, pk.z0 + inset + 2.7, -24.6, 16, y + .014, 4), sheet(-14.7, 24.6, pk.x1 - inset, 27, y + .012, 4)], sand);
+  add([sheet(pk.x0 + inset, pk.z0 + inset, pk.x1 - inset, pk.z1 - inset, y, 5)], grass);
+  add(PATHS.map((r, i) => sheet(...r, y + .012 + i * .0006, 4)), sand);
 
   // 白線・横断歩道・停止線
   const lines = [], ly = .012, L = (x0, z0, x1, z1) => lines.push(sheet(x0, z0, x1, z1, ly, 1));
@@ -137,29 +141,82 @@ export function buildHills(scene) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
     p.setY(i, height(x, z));
-    c.setHSL(.25 + .05 * noise(x / 30, z / 30), .24, .31 + .1 * noise(x / 12, z / 12), THREE.SRGBColorSpace).toArray(col, i * 3);
+    c.setHSL(.24 + .06 * noise(x / 30, z / 30), .16, .58 + .2 * noise(x / 12, z / 12), THREE.SRGBColorSpace).toArray(col, i * 3);
   }
   // 街の下は板で隠れるので下げておく
   for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 86 && p.getZ(i) > -75 && p.getZ(i) < 73) p.setY(i, -1);
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
-  const hills = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const ground = tex(LAWN);
+  ground.repeat.set(110, 110);
+  const hills = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map: ground, roughness: 1 }));
   hills.receiveShadow = true;
   scene.add(hills);
 
-  const cone = mergeGeometries([new THREE.ConeGeometry(2.6, 6, 7, 1, true).translate(0, 4.4, 0), new THREE.ConeGeometry(1.9, 5, 7, 1, true).translate(0, 7.4, 0)]);
-  const n = 1500, trees = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), n);
-  let k = 0;
-  for (let i = 0; k < n && i < 20000; i++) {
-    const a = hash(i, 1) * Math.PI * 2, r = 105 + 190 * Math.sqrt(hash(i, 2)), x = Math.cos(a) * r, z = Math.sin(a) * r;
+  // 遠くの木は、木の写真を貼った板を十字に組む（左半分が杉、右半分がクスノキ）
+  const sheetTex = texLoader.load('../nature/blender/textures/far_trees.png');
+  sheetTex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({ map: sheetTex, color: new THREE.Color(1.8, 1.8, 1.7), alphaTest: .45, roughness: 1 });
+  const cross = (u0, size) => {
+    const q = [];
+    for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const p = new THREE.PlaneGeometry(size, size).translate(0, size / 2, 0).rotateY(r), uv = p.attributes.uv, no = p.attributes.normal;
+      for (let i = 0; i < 4; i++) { uv.setX(i, u0 + (.004 + uv.getX(i) * .992) / 2); no.setXYZ(i, 0, 1, 0); }
+      q.push(p);
+    }
+    return mergeGeometries(q);
+  };
+  const n = 2600, sets = [[cross(0, 12), n], [cross(.5, 9.5), n]].map(([geo, m]) => Object.assign(new THREE.InstancedMesh(geo, mat, m), { count: 0, receiveShadow: false }));
+  for (let i = 0; sets[0].count + sets[1].count < n && i < 30000; i++) {
+    const a = hash(i, 1) * Math.PI * 2, r = 105 + 200 * Math.sqrt(hash(i, 2)), x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 97 && z > -92 && z < 86) continue;
     if (Math.abs(x) < 17 && z > -114 && z < 0) continue;
-    const s = .75 + .8 * hash(i, 3);
-    trees.setMatrixAt(k, M.compose(V.set(x, height(x, z) - .5, z), Q.setFromAxisAngle(UP, i), SC.set(s, s * (.9 + .4 * hash(i, 4)), s)));
-    trees.setColorAt(k++, c.setHSL(.27 + .1 * hash(i, 5), .26, .2 + .12 * hash(i, 6), THREE.SRGBColorSpace));
+    const m = sets[noise(x / 45 + 3, z / 45) + .25 * hash(i, 7) > .72 ? 1 : 0], s = .8 + .6 * hash(i, 3);
+    m.setMatrixAt(m.count, M.compose(V.set(x, height(x, z) - .4, z), Q.setFromAxisAngle(UP, i), SC.set(s, s * (.9 + .3 * hash(i, 4)), s)));
+    const b = .75 + .5 * hash(i, 5);
+    m.setColorAt(m.count++, m === sets[0] ? c.setRGB(b * .72, b * 1.12, b * .8) : c.setRGB(b * (.8 + .25 * hash(i, 6)), b, b * .85));
   }
-  trees.count = k;
-  scene.add(trees);
+  scene.add(...sets);
+}
+
+// 草。近くの区画だけを描く（戻り値の関数に、見ている場所を渡す）
+export function buildGrass(scene, root, layout) {
+  const prims = primitives(root, 'grass_tuft'), cells = new Map(), rnd = (i) => { const s = Math.sin(i * 91.7 + 13.1) * 43758.5453; return s - Math.floor(s); };
+  let id = 0;
+  const plant = (x, z, y, s) => {
+    const k = `${Math.floor(x / 9)},${Math.floor(z / 9)}`;
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push([x, y, z, s, id++ * 2.4]);
+  };
+  const inside = (x, z, r, pad) => x > r[0] - pad && x < r[2] + pad && z > r[1] - pad && z < r[3] + pad;
+  const pk = BLOCKS.find((b) => b.id === 'park'), d = LOT - ROAD_HALF, { pond } = layout;
+  const x0 = pk.x0 + d + .25, x1 = pk.x1 - d - .25, z0 = pk.z0 + d + .25, z1 = pk.z1 - d - .25;
+  for (let i = 0; i < 4200; i++) {
+    const x = x0 + (x1 - x0) * rnd(i), z = z0 + (z1 - z0) * rnd(i + .37);
+    if (PATHS.some((r) => inside(x, z, r, .12)) || Math.hypot((x - pond.x) / (pond.rx + .75), (z - pond.z) / (pond.rz + .75)) < 1) continue;
+    const patch = Math.sin(x * .55 + 1) * Math.sin(z * .47) + Math.sin(x * .21 - z * .3); // 草の濃いところと薄いところ
+    if (patch < -.55 && rnd(i + .71) < .75) continue;
+    plant(x, z, CURB + .012, .6 + .55 * rnd(i + .53) + .18 * Math.max(0, patch));
+  }
+  // 木や石の根元・池のふち・砂の道のふちは、背の高い草で地面となじませる
+  for (const p of layout.placed) {
+    if (p.far || !/tree|bamboo|boulder|hydrangea/.test(p.asset)) continue;
+    if (!inside(p.x, p.z, [x0, z0, x1, z1], 0) && p.y < 1) continue;
+    const r = { bamboo_grove: 1.5, mossy_boulder: 1.6, hydrangea_bush: .75 }[p.asset] ?? .5;
+    for (let i = 0; i < 9; i++) { const a = i * .7 + p.x, q = r * p.s * (.85 + .4 * rnd(i + p.z)); plant(p.x + Math.cos(a) * q, p.z + Math.sin(a) * q, p.y + .01, 1 + .7 * rnd(i + p.x)); }
+  }
+  for (let i = 0; i < 110; i++) { const a = i / 110 * Math.PI * 2; if (rnd(i + .2) < .7) plant(pond.x + Math.cos(a) * (pond.rx + .7), pond.z + Math.sin(a) * (pond.rz + .7), CURB + .01, 1.1 + .9 * rnd(i)); }
+  const T = TERRACE;
+  for (let i = 0; i < 420; i++) { const x = (rnd(i + 5.1) * 2 - 1) * (T.x - .4), z = T.z0 + .6 + (T.z1 - T.z0 - 1.4) * rnd(i + 7.7); if (Math.abs(x) > 3.3 || z < -107) plant(x, z, T.y, .7 + .7 * rnd(i)); }
+
+  const list = [];
+  for (const items of cells.values()) {
+    const ms = instanced(prims, items.length, { cast: false }), at = new THREE.Vector3();
+    items.forEach(([x, y, z, s, r], i) => { at.x += x / items.length; at.z += z / items.length; ms.forEach((m) => m.setMatrixAt(i, M.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, r), SC.setScalar(s)))); });
+    scene.add(...ms);
+    list.push({ ms, at });
+  }
+  return (p, far) => { for (const { ms, at } of list) { const on = Math.hypot(at.x - p.x, at.z - p.z) < far; for (const m of ms) m.visible = on; } };
 }
 
 // 神社・公園の池とベンチ・電線（アセットにない部分は簡単な形で補う）
@@ -173,7 +230,7 @@ export function buildExtras(scene, layout, mats) {
   };
   const stone = mats['city:Mat_DarkGranite'], cedar = mats['city:Mat_Cedar_Timber'], kawara = mats['city:Mat_Kawara_Roof'];
   const step = new THREE.MeshStandardMaterial({ color: 0x9d9b93, roughness: .95 });
-  const moss = new THREE.MeshStandardMaterial({ color: 0x7c8f58, roughness: 1 });
+  const moss = new THREE.MeshStandardMaterial({ map: tex(LAWN), color: 0xb8c4a4, roughness: 1 });
   const red = new THREE.MeshStandardMaterial({ color: 0xc23a22, roughness: .55 });
   const black = new THREE.MeshStandardMaterial({ color: 0x1d1c1e, roughness: .6 });
   const white = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: .8, side: THREE.DoubleSide });
@@ -190,7 +247,8 @@ export function buildExtras(scene, layout, mats) {
   const wall = [];
   for (const s of [-1, 1]) for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) wall.push(block(w / 6 - .04, T.y / 4 - .03, .5, s * (T.stairX + w * (i + .5 + (r % 2 ? .12 : 0)) / 6.12), T.y * (r + .5) / 4, T.z1 + .05));
   add(wall, step);
-  add([block(T.x * 2, T.y, dz - .1, 0, T.y / 2 - .005, zc)], moss);
+  add([block(T.x * 2, T.y, dz - .1, 0, T.y / 2 - .01, zc)], step);
+  add([sheet(-T.x, T.z0, T.x, T.z1 - .1, T.y, 5)], moss);
   const path = [];
   for (let z = T.z1 - .7; z > -100; z -= 1.15) path.push(block(2.5, .05, 1.06, 0, T.y + .012, z));
   for (let z = -51 - LOT + .5; z > T.stairZ; z -= 1.15) path.push(block(3, .05, 1.06, 0, CURB + .012, z));

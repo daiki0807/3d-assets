@@ -235,7 +235,7 @@ function updateInfoPanel(def, group) {
     }
   });
 
-  infoTitle.textContent = `${def.label}（Blender 4.0 製）`;
+  infoTitle.textContent = `${def.label}（Blender ${def.blender ?? '4.0'} 製）`;
   infoOrigin.textContent = def.originNote;
   infoSize.textContent = `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
   infoStats.textContent = `${meshCount} meshes / ${Math.round(triCount).toLocaleString()} tris`;

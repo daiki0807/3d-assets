@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildLayout, groundY, inBounds, AREAS, SPOTS, ROAD_X, ROAD_Z, ROAD_HALF, BLOCKS, TERRACE, CURB } from './layout.js';
-import { loadGLB, primitives, instanced, matrixOf, buildGround, buildHills, buildExtras, buildSky, MOODS } from './world.js';
+import { loadGLB, primitives, instanced, matrixOf, buildGround, buildHills, buildGrass, buildExtras, buildSky, MOODS } from './world.js';
 import { createSignals, createCars, createPeople, createAvatar } from './traffic.js';
 import { createInput } from './controls.js';
 import { PART_DEFINITIONS } from '../../itako-ritual/js/parts/index.js';
@@ -35,7 +35,7 @@ function resize() {
   camera.fov = camera.aspect < 1 ? 72 : 60;
   camera.updateProjectionMatrix();
 }
-let lite = false, quality = 1;
+let lite = false, quality = 1, showGrass = null;
 addEventListener('resize', resize);
 resize();
 
@@ -69,7 +69,7 @@ async function load() {
   metaData = await (await fetch('./models/town_assets.json')).json();
   layout = buildLayout(metaData);
   const gltf = await loadGLB('./models/town_assets.glb', (e) => {
-    const p = Math.min(1, e.loaded / (e.total || 9.4e6));
+    const p = Math.min(1, e.loaded / (e.total || 6007484));
     $('bar').style.width = `${p * 100}%`;
     $('status').textContent = p < 1 ? `街を読み込んでいます… ${Math.round(p * 100)}%` : '建物を並べています…';
   });
@@ -81,6 +81,8 @@ async function load() {
   buildGround(scene);
   buildHills(scene);
   buildExtras(scene, layout, mats);
+  showGrass = buildGrass(scene, rootNode, layout);
+  for (const m of Object.values(mats)) if (m.alphaTest > 0) { m.alphaToCoverage = true; if (m.map) m.map.anisotropy = 4; } // 葉のふちをなめらかに
 
   const groups = new Map();
   for (const p of layout.placed) { const tree = /tree|bamboo|hydrangea|boulder/.test(p.asset), k = p.asset + (p.far ? '|far' : '|') + (tree ? (Math.abs(p.x) > Math.abs(p.z) ? (p.x > 0 ? 'E' : 'W') : p.z > 0 ? 'S' : 'N') : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
@@ -326,6 +328,7 @@ function update(dt) {
     const near = layout.lamps.map((l) => [l, (l[0] - cx) ** 2 + (l[2] - cz) ** 2]).sort((a, b) => a[1] - b[1]);
     lampLights.forEach((L, i) => { L.position.set(...near[i][0]); L.intensity = 60 * m.lamp * THREE.MathUtils.clamp(1.6 - near[i][1] / 1100, 0, 1); });
   }
+  showGrass(camera.position, lite ? 16 : 42);
   sky.dome.position.set(camera.position.x, 0, camera.position.z);
   sky.clouds.rotation.y = clock * .002;
 

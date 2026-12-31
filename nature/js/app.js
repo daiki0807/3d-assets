@@ -204,7 +204,7 @@ function updateInfoPanel(def, group) {
     }
   });
 
-  infoTitle.textContent = `${def.label}（Blender 4.0 製）`;
+  infoTitle.textContent = `${def.label}（Blender 5.3 製）`;
   infoOrigin.textContent = def.originNote;
   infoSize.textContent = `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} m`;
   infoStats.textContent = `${meshCount} meshes / ${Math.round(triCount).toLocaleString()} tris`;
@@ -225,7 +225,6 @@ async function loadBlenderPart(def) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       mats.forEach((m) => {
         if (m) {
-          m.side = THREE.DoubleSide;
           if (m.alphaTest > 0 || m.transparent) {
             m.alphaTest = 0.42;
             m.transparent = false;

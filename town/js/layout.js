@@ -35,11 +35,18 @@ export const AREAS = [
 export const SPOTS = [
   { name: '中央交差点', x: 12, z: 6.5, yaw: 1.42 },
   { name: '商店街', x: 20, z: -6.4, yaw: -1.5 },
+  { name: '銭湯「松の湯」', x: 33.6, z: -1.4, yaw: -.1 },
   { name: 'オフィス街', x: -15, z: -6.4, yaw: 1.5 },
   { name: 'さくら公園', x: -30, z: 38, yaw: 0 },
   { name: '住宅街', x: 30, z: 25, yaw: 1.57 },
   { name: '山の神社', x: 0, z: -72, yaw: 0 },
 ];
+
+// 建物の玄関など、一段高い床 { x0, z0, x1, z1, y }
+const floors = [];
+
+// 公園の砂の道 [x0, z0, x1, z1]
+export const PATHS = [[-31.6, 32.4, -28.4, 42.3], [-42, 32.4, -17, 35.6], [-42, 16, -17, 18.6], [-44.6, 16, -42, 35.6], [-17, 16, -14.6, 35.6], [-27, 10.4, -24.6, 16], [-14.7, 24.6, -7.7, 27]];
 
 export function buildLayout(meta) {
   const placed = []; // { asset, x, y, z, rot, s }
@@ -83,13 +90,18 @@ export function buildLayout(meta) {
   }
 
   const office = 'office_tower', comm = 'commercial_building', apt = 'apartment_building', konbini = 'convenience_store';
-  const town = 'townhouse_shop', koban = 'police_box', ramen = 'ramen_shop', parking = 'parking_tower';
+  const town = 'townhouse_shop', koban = 'police_box', ramen = 'ramen_shop', parking = 'parking_tower', bath = 'public_bath';
 
   // --- 4つの街区 ---
   const inX = 60 - LOT, inZ = 50 - LOT;
   row(S, -LOT, -inX, -LOT, [parking, office, comm, town]);
   row(N, -inZ, -inX, -LOT, [apt, comm, konbini, ramen]);
-  row(S, -LOT, LOT, inX, [konbini, ramen, town, town, comm]);
+  row(S, -LOT, LOT, inX, [konbini, ramen, bath, comm]);
+  {
+    const b = placed.find((p) => p.asset === bath);
+    floors.length = 0;
+    floors.push({ x0: b.x - 2.25, z0: b.z + 4.6, x1: b.x + 2.25, z1: b.z + 6.8, y: b.y + .31 }, { x0: b.x - 2.75, z0: b.z + 4.6, x1: b.x + 2.75, z1: b.z + 7.25, y: b.y + .16 });
+  }
   row(N, -inZ, LOT, inX, [office, apt, town, ramen]);
   row(N, LOT, LOT, inX, [koban, town, town, comm, konbini]);
   row(S, inZ, LOT, inX, [apt, apt, town, ramen]);
@@ -123,7 +135,7 @@ export function buildLayout(meta) {
   // --- 路地の木 ---
   [[-46, -25, 0], [-12, -25.5, 2]].forEach(([x, z, r]) => put('broadleaf_tree', x, z, r, CURB, .75));
   [[24, 26, 1], [47, 25, 3]].forEach(([x, z, r]) => put('sakura_tree', x, z, r, CURB, .8));
-  put('broadleaf_tree', 36, -25, 1, CURB, .75);
+  put('broadleaf_tree', 23.5, -28.6, 1, CURB, .7);
   [[12, 21, 0], [14, 21.6, 2], [38, 27.5, 1], [-30, -22.6, 2], [20, -26, 1]].forEach(([x, z, r]) => put('hydrangea_bush', x, z, r, CURB, .9));
 
   // --- 外周の並木（街の端の目かくし） ---
@@ -200,6 +212,7 @@ export function buildLayout(meta) {
 
 // 足もとの高さ
 export function groundY(x, z) {
+  for (const f of floors) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return f.y;
   const T = TERRACE;
   if (Math.abs(x) < T.x && z < T.z1 && z > T.z0) return T.y;
   if (Math.abs(x) < T.stairX && z <= T.stairZ && z >= T.z1) return CURB + (T.y - CURB) * (T.stairZ - z) / (T.stairZ - T.z1);

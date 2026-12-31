@@ -144,6 +144,17 @@ export const BUILDING_DEFINITIONS = [
     build: createParkingTower,
   },
   {
+    id: 'publicBath',
+    label: '銭湯「松の湯」',
+    subtitle: 'Public Bath House',
+    fileName: 'city_public_bath.glb',
+    originNote: '建物本体の底面中心付近 (0, 0, 0) / +Z道路側',
+    usageHint: '商店街・下町のランドマーク向け',
+    cameraPos: [13, 6.5, 21],
+    cameraTarget: [0, 5.4, 0],
+    blender: '5.3',
+  },
+  {
     id: 'utilityPole',
     label: '電柱＆街灯',
     subtitle: 'Utility Pole & Streetlamp',
