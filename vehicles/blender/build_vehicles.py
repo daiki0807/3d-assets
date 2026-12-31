@@ -666,7 +666,7 @@ def stage():
     return cam
 def shot(cam, eye, tgt, path, res=(1100, 620), lens=60, spp=48):
     sc = bpy.context.scene; cam.location = eye; cam.rotation_euler = (Vector(tgt) - Vector(eye)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens
-    sc.render.resolution_x, sc.render.resolution_y = res; sc.cycles.samples = spp; sc.render.filepath = path; sc.render.image_settings.file_format = "PNG"; bpy.ops.render.render(write_still=True)
+    sc.render.resolution_x, sc.render.resolution_y = res; sc.cycles.samples = spp; sc.render.filepath = path; sc.render.use_stamp_filename = False; sc.render.image_settings.file_format = "PNG"; bpy.ops.render.render(write_still=True)
 
 def main():
     global FONT

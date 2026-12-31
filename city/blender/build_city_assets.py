@@ -666,6 +666,7 @@ def setup_cycles_city_showcase(all_groups, mats):
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
     scene.render.filepath = RENDER_PATH
+    scene.render.use_stamp_filename = False  # 画像にパソコンのフォルダ名を残さない
     scene.render.image_settings.file_format = "PNG"
     scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
     scene.view_settings.exposure = -2.4
@@ -726,7 +727,13 @@ def main():
     )
 
     setup_cycles_city_showcase(all_groups, mats)
-    bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
+    bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH, compress=False)
+    # ファイルに残るパソコンのユーザー名を伏せる（公開リポジトリのため）
+    user = os.path.basename(os.path.expanduser("~")).encode()
+    with open(BLEND_PATH, "rb") as f:
+        data = f.read()
+    with open(BLEND_PATH, "wb") as f:
+        f.write(data.replace(b"/" + user, b"/" + b"x" * len(user)))
     print(f"[SAVED] {BLEND_PATH}")
 
     bpy.ops.render.render(write_still=True)
