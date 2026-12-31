@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sprintClip, STRIDE } from './sprint.js';
 import { powers } from '../../gravis/src/effects.js';
 import { loadGLB } from './world.js';
 
@@ -22,7 +23,7 @@ export async function createGravis() {
   for (let i = 1; i < root.values.length; i += 3) root.values[i] = Math.min(.96, root.values[i]);
   const mixer = new THREE.AnimationMixer(body);
   const actions = names.map((name, i) => {
-    const action = mixer.clipAction(THREE.AnimationClip.findByName(animations, name));
+    const action = mixer.clipAction(i === 2 ? sprintClip() : THREE.AnimationClip.findByName(animations, name));
     if (i >= 6 || i === 3) {
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true;
@@ -33,6 +34,7 @@ export async function createGravis() {
   fx.visible = false;
   const sounds = names.slice(6).map(name => new Audio('../gravis/src/' + name + '.wav'));
   let mode = 0, flying = false, sound = false, dash = 0, jumpTime = 0;
+  let stridePhase = 0;
   const weights = actions.map((a, i) => i === 0 ? 1 : 0);
   let from = weights.slice(), fade = 1;
   actions[0].play();
@@ -55,6 +57,7 @@ export async function createGravis() {
 
   function reset() {
     flying = false;
+    stridePhase = 0;
     switchTo(0, true);
     body.position.set(0, 0, 0);
     dash = 0;
@@ -91,7 +94,9 @@ export async function createGravis() {
     advance(dt, speed, air, moveDash) {
       if (this.busy && actions[mode].paused) reset();
       if (!this.busy) {
-        const next = flying ? (speed > .12 ? 5 : 4) : air ? 3 : speed < .11 ? 0 : speed < 2.2 ? 1 : 2;
+        // Separate entry and exit speeds to avoid retriggering a clip at the threshold.
+        const running = speed > (mode === 2 ? 2.05 : 2.44);
+        const next = flying ? (speed > .12 ? 5 : 4) : air ? 3 : speed < .11 ? 0 : running ? 2 : 1;
         switchTo(next);
       }
       fade = Math.min(1, fade + dt / (mode >= 6 ? .115 : .17));
@@ -101,8 +106,15 @@ export async function createGravis() {
         action.setEffectiveWeight(weights[i]);
         if (!weights[i] && i !== mode && action.isScheduled()) action.stop();
       });
-      actions[1].timeScale = Math.max(.35, speed / 1.14);
-      actions[2].timeScale = Math.max(.35, speed / 2.835);
+      // Sample both gaits at the same foot phase, driven by distance on the map.
+      if (mode === 1 || mode === 2) {
+        const stride = 1.14 + (STRIDE - 1.14) * (weights[2] / (weights[1] + weights[2] || 1));
+        stridePhase = (stridePhase + dt * Math.min(2.12, speed / stride)) % 1;
+      }
+      for (const i of [1, 2]) {
+        actions[i].timeScale = 0;
+        actions[i].time = stridePhase * actions[i].getClip().duration;
+      }
       if (mode === 3) {
         // The town already integrates jump height. Sample just the airborne poses.
         jumpTime += dt;

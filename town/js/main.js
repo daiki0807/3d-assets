@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildLayout, groundY, inBounds, AREAS, SPOTS, ROAD_X, ROAD_Z, ROAD_HALF, BLOCKS, TERRACE, CURB } from './layout.js';
 import { loadGLB, primitives, instanced, matrixOf, buildGround, buildHills, buildGrass, buildExtras, buildSky, MOODS } from './world.js';
 import { createSignals, createCars, createPeople, createAvatar } from './traffic.js';
+import { createVisibility } from './visibility.js';
 import { createInput } from './controls.js';
 import { PART_DEFINITIONS } from '../../itako-ritual/js/parts/index.js';
 import { createMaterialLibrary } from '../../itako-ritual/js/materials.js';
@@ -11,7 +12,8 @@ const $ = (id) => document.getElementById(id);
 const touchDevice = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touchDevice);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const visibility = createVisibility();
+const renderer = new THREE.WebGLRenderer({ antialias: !touchDevice, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -22,7 +24,7 @@ const camera = new THREE.PerspectiveCamera(60, 1, .1, 1600);
 const hemi = new THREE.HemisphereLight();
 const sun = new THREE.DirectionalLight();
 sun.castShadow = true;
-const R = 48;
+const R = touchDevice ? 28 : 48;
 Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 260 });
 sun.shadow.mapSize.setScalar(touchDevice ? 1024 : 2048);
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
@@ -30,7 +32,7 @@ scene.add(hemi, sun, sun.target);
 const lampLights = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xffdca8, 0, 22, 1.6); scene.add(l); return l; });
 
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1 : 1.75) * quality);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1 : touchDevice ? 1.3 : 1.75) * quality);
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 72 : 60;
@@ -93,7 +95,9 @@ async function load() {
   for (const p of layout.placed) { const tree = /tree|bamboo|hydrangea|boulder/.test(p.asset), k = p.asset + (p.far ? '|far' : '|') + (tree ? (Math.abs(p.x) > Math.abs(p.z) ? (p.x > 0 ? 'E' : 'W') : p.z > 0 ? 'S' : 'N') : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
   for (const [k, list] of groups) {
     const ms = instanced(primitives(rootNode, k.split('|')[0]), list.length, { cast: !k.includes('|far') });
-    list.forEach((p, i) => { ms.forEach((m) => m.setMatrixAt(i, matrixOf(p))); });
+    const matrices = list.map(p => matrixOf(p).clone());
+    matrices.forEach((matrix, i) => ms.forEach(m => m.setMatrixAt(i, matrix)));
+    if (list.length > 1) visibility.register(ms, matrices);
     scene.add(...ms);
   }
   signals = createSignals(scene, rootNode, layout.signals);
@@ -285,15 +289,16 @@ function move(dt) {
     player.y = groundY(player.x, player.z);
     return;
   }
-  const speed = len * (hero ? (hero.flying ? 9 : input.run ? 4.8 : 1.9) : input.run ? 7.6 : 3.3);
-  player.speed += (speed - player.speed) * Math.min(1, dt * 12);
+  const pace = input.stickLength > .05 ? THREE.MathUtils.smoothstep(input.stickLength, .72, .99) : Number(input.run);
+  const speed = len * (hero ? (hero.flying ? 9 : 1.9 + pace * 2.9) : input.run ? 7.6 : 3.3);
+  player.speed = THREE.MathUtils.damp(player.speed, speed, 12, dt);
   const px = player.x, pz = player.z;
   if (len > .05) {
     const dx = (-s * input.mz + c * input.mx) / len, dz = (-c * input.mz - s * input.mx) / len;
     const n = Math.ceil(player.speed * dt / .2);
     for (let i = 0; i < n; i++) step(player.x + dx * player.speed * dt / n, player.z + dz * player.speed * dt / n);
     const want = Math.atan2(dx, dz), diff = Math.atan2(Math.sin(want - player.rot), Math.cos(want - player.rot));
-    player.rot += diff * Math.min(1, dt * 12);
+    player.rot += diff * (1 - Math.exp(-14 * dt));
   } else step(player.x, player.z);
   player.real = Math.hypot(player.x - px, player.z - pz) / Math.max(dt, 1e-3);
   const g = groundY(player.x, player.z);
@@ -303,7 +308,7 @@ function move(dt) {
     player.vy -= 12.5 * dt; player.y += player.vy * dt;
     if (player.y <= g) { player.y = g; player.air = false; player.vy = 0; }
   } else if (player.y - g > .5) player.air = true;
-  else player.y += (g - player.y) * Math.min(1, dt * 16);
+  else player.y = THREE.MathUtils.damp(player.y, g, 16, dt);
 }
 
 // Keep the dash inside the same walls and street boundaries as walking.
@@ -317,7 +322,7 @@ function moveDash(distance) {
 
 // --- カメラ ---
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let camPos = null;
+let camPos = null, cameraFloor = 0;
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 function blockedAt(x, y, z) {
   if (y < groundY(x, z) + .25) return true;
@@ -327,13 +332,15 @@ function blockedAt(x, y, z) {
 function moveCamera(dt) {
   const cp = Math.cos(input.pitch), f = new THREE.Vector3(-Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp);
   const lift = hero?.lift || 0;
-  look.set(player.x, player.y + 1.55 + lift * (first ? 1 : .72), player.z);
+  cameraFloor = camPos === null || player.air || hero?.busy
+    ? player.y : THREE.MathUtils.damp(cameraFloor, player.y, 13, dt);
+  look.set(player.x, cameraFloor + 1.55 + lift * (first ? 1 : .72), player.z);
   if (first) { camera.position.copy(look); camera.lookAt(look.add(f)); return; }
   let d = .4;
   const portrait = hero && touchDevice && camera.aspect < 1;
   const distance = input.zoom + lift * .56 + (portrait ? .56 : 0);
   while (d < distance) { want.copy(look).addScaledVector(f, -d - .15); if (blockedAt(want.x, want.y, want.z)) break; d += .15; }
-  camPos = camPos === null || d < camPos ? d : camPos + (d - camPos) * Math.min(1, dt * 5);
+  camPos = camPos === null || d < camPos ? d : THREE.MathUtils.damp(camPos, d, 5, dt);
   camera.position.copy(look).addScaledVector(f, -camPos);
   camera.position.y += .12 * camPos;
   look.addScaledVector(f, 6);
@@ -342,9 +349,14 @@ function moveCamera(dt) {
   if (hero && !reduceMotion.matches) camera.rotateX(hero.shake * .24);
 }
 
-let last = 0, hud = 0;
+let last = 0, hud = 0, pendingTime = 0;
+document.addEventListener('visibilitychange', () => { last = 0; pendingTime = 0; });
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || 0);
+  // Spread short stalls across frames without accumulating a long catch-up.
+  const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
+  pendingTime = Math.min(.085, pendingTime + elapsed);
+  const dt = Math.min(.05, pendingTime, .018 + Math.max(0, pendingTime - .018) * .5);
+  pendingTime -= dt;
   last = now; clock += dt;
   update(dt);
   renderer.render(scene, camera);
@@ -356,15 +368,13 @@ function watchSpeed(now) {
   const ms = now - prev; prev = now;
   if (!started || document.hidden || ms > 250 || lite) return;
   seen++; if (ms > 27) slow++;
-  if (seen < 90) return;
-  if (slow > 55) { if (quality > .6) { quality -= .2; resize(); } else setLite(); }
+  if (seen < 36) return;
+  if (slow > 19) { if (quality > .72) { quality = Math.max(.72, quality - .14); resize(); } else setLite(); }
   seen = slow = 0;
 }
 function update(dt) {
   signals.update(clock);
   move(dt);
-  crowd.update(dt, player);
-  cars.update(dt, [player]);
   if (hero) {
     hero.advance(dt, Math.min(player.speed, player.real || 0), player.air, moveDash);
     updatePowers();
@@ -385,6 +395,9 @@ function update(dt) {
     camera.position.set(Math.sin(a) * 62, 34, Math.cos(a) * 62 - 6);
     camera.lookAt(0, 4, -8);
   }
+  visibility.update(camera, player, lite ? 0 : touchDevice ? 13 : 23);
+  crowd.update(dt, player, visibility.visible);
+  cars.update(dt, [player], visibility.visible);
   // 影と街灯は、今いる場所のまわりだけ
   const m = MOODS[mood], cx = started ? player.x : 0, cz = started ? player.z : 0, snap = 2 * R / sun.shadow.mapSize.x * 8;
   sun.target.position.set(Math.round(cx / snap) * snap, 0, Math.round(cz / snap) * snap);
@@ -393,7 +406,7 @@ function update(dt) {
     const near = layout.lamps.map((l) => [l, (l[0] - cx) ** 2 + (l[2] - cz) ** 2]).sort((a, b) => a[1] - b[1]);
     lampLights.forEach((L, i) => { L.position.set(...near[i][0]); L.intensity = 60 * m.lamp * THREE.MathUtils.clamp(1.6 - near[i][1] / 1100, 0, 1); });
   }
-  showGrass(camera.position, lite ? 16 : 42);
+  showGrass(camera.position, lite ? 16 : touchDevice ? 27 : 42);
   sky.dome.position.set(camera.position.x, 0, camera.position.z);
   sky.clouds.rotation.y = clock * .002;
 

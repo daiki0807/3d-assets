@@ -73,14 +73,17 @@ export function createCars(scene, root, meta, parked, signals) {
       return { ...p, material };
     }), list.length, { dynamic: true });
     const wheel = instanced(primitives(root, `${name}__Wheel`), list.length * 4, { dynamic: true, cast: false });
-    body.filter((b) => /_paint/.test(b.material.name)).forEach((b) => list.forEach((c, i) => b.setColorAt(i, new THREE.Color(PAINTS[c.color % PAINTS.length]))));
+    for (const c of list) c.paint = new THREE.Color(PAINTS[c.color % PAINTS.length]);
     scene.add(...body, ...wheel);
     sets[name] = { list, body, wheel, wheels: Object.entries(meta[name].wheels), radius: meta[name].radius, half: meta[name].max[2] };
   }
 
   function place(c, i, set) {
     m1.compose(v.set(c.x, c.y, c.z), q.setFromAxisAngle(UP, c.rot), ONE);
-    for (const b of set.body) b.setMatrixAt(i, m1);
+    for (const b of set.body) {
+      b.setMatrixAt(i, m1);
+      if (/_paint/.test(b.material.name)) b.setColorAt(i, c.paint);
+    }
     set.wheels.forEach(([id, p], k) => {
       // 右側の車輪は左の部品を半回転して使う
       const right = id[1] === 'R';
@@ -93,7 +96,7 @@ export function createCars(scene, root, meta, parked, signals) {
   const moving = cars.filter((c) => c.moving);
   return {
     moving, loops,
-    update(dt, obstacles) {
+    update(dt, obstacles, visible) {
       for (const c of moving) {
         const { loop } = c, half = sets[c.model].half, len = loop.length;
         let room = 40;
@@ -119,8 +122,14 @@ export function createCars(scene, root, meta, parked, signals) {
         c.spin += c.v * dt / sets[c.model].radius;
       }
       for (const set of Object.values(sets)) {
-        set.list.forEach((c, i) => { if (c.moving) place(c, i, set); });
-        for (const b of [...set.body, ...set.wheel]) b.instanceMatrix.needsUpdate = true;
+        let count = 0;
+        for (const c of set.list) if (visible(c.x, c.y + 1, c.z, 3.5)) place(c, count++, set);
+        for (const b of set.body) {
+          b.count = count;
+          b.instanceMatrix.needsUpdate = true;
+          if (b.instanceColor) b.instanceColor.needsUpdate = true;
+        }
+        for (const w of set.wheel) { w.count = count * 4; w.instanceMatrix.needsUpdate = true; }
       }
     },
     half: (c) => sets[c.model].half,
@@ -187,7 +196,7 @@ export function createPeople(scene, root, meta) {
   });
   return {
     people,
-    update(dt, player) {
+    update(dt, player, visible) {
       for (const p of people) {
         if (!p.loop) { p.phase += dt * 1.4; continue; }
         const at = p.loop.at(p.s), sx = -at.dz * p.lane, sz = at.dx * p.lane;
@@ -200,7 +209,10 @@ export function createPeople(scene, root, meta) {
         if (!blocked) { p.s += p.dir * p.speed * dt; p.phase += dt * p.speed * 5.4; }
       }
       for (const { list, parts } of sets) {
-        list.forEach((p, i) => {
+        let count = 0;
+        for (const p of list) {
+          if (!visible(p.x, p.y + 1, p.z, 1.6)) continue;
+          const i = count++;
           m1.compose(v.set(p.x, p.y + Math.abs(Math.cos(p.phase)) * .02 * p.amount, p.z), q.setFromAxisAngle(UP, p.rot), ONE);
           for (const part of parts) {
             const idle = p.loop ? 0 : Math.sin(p.phase) * .03;
@@ -208,8 +220,11 @@ export function createPeople(scene, root, meta) {
             m2.compose(v.set(...part.piv), q.setFromEuler(e.set(a, 0, 0)), ONE).premultiply(m1);
             for (const k of part.meshes) k.setMatrixAt(i, m2);
           }
-        });
-        for (const part of parts) for (const k of part.meshes) k.instanceMatrix.needsUpdate = true;
+        }
+        for (const part of parts) for (const k of part.meshes) {
+          k.count = count;
+          k.instanceMatrix.needsUpdate = true;
+        }
       }
     },
   };

@@ -47,6 +47,7 @@ export function createInput(el, stick, knob) {
   stick.addEventListener('pointercancel', drop);
 
   input.poll = (dt) => {
+    input.stickLength = Math.hypot(...touch);
     const k = (...c) => c.some((x) => keys.has(x)) ? 1 : 0;
     if (!input.enabled) { input.mx = input.mz = 0; input.run = input.jump = false; return; }
     input.yaw += (k('ArrowLeft') - k('ArrowRight')) * 2 * dt;
@@ -54,7 +55,7 @@ export function createInput(el, stick, knob) {
     input.mz = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - touch[1];
     const d = Math.hypot(input.mx, input.mz);
     if (d > 1) { input.mx /= d; input.mz /= d; }
-    input.run = !!k('ShiftLeft', 'ShiftRight') || Math.hypot(...touch) > .93;
+    input.run = !!k('ShiftLeft', 'ShiftRight') || input.stickLength > .93;
   };
   return input;
 }
