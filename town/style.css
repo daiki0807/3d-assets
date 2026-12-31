@@ -69,3 +69,35 @@ kbd { font: 600 12px ui-monospace, Menlo, monospace; border: 1px solid var(--lin
   .wide .choices { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+[data-avatar="gravis"] { grid-column: 1 / -1; background: #142941; color: white; border-color: #142941; }
+[data-avatar="gravis"] strong { color: #7cfcff; letter-spacing: .08em; font-style: italic; }
+[data-avatar="gravis"][aria-pressed="true"] { background: #103749; box-shadow: inset 0 0 0 2px #63eafa; }
+#powers {
+  position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: 76px;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+}
+#powers button {
+  color: white; background: rgba(12,31,53,.91); padding: 8px; font-size: 13px;
+  border: 1px solid #8dc9e5; min-height: 42px; font-weight: 650;
+}
+#powers kbd { background: transparent; border: none; padding: 0; color: #7deff7; margin-right: 6px; }
+#powers button[aria-pressed="true"], #powers button.on { background: #87f1fb; color: #122c41; }
+#powers button.on kbd, #powers [aria-pressed="true"] kbd { color: inherit; }
+#powers button:disabled:not(.on) { opacity: .62; }
+.touch #powers kbd { display: none; }
+.touch #powers { bottom: 140px; }
+.touch #powers button { padding: 5px; font-size: 12px; min-width: 76px; }
+.touch #powers:not([hidden]) + #jump { right: 14px; bottom: 74px; width: 158px; height: 54px; border-radius: 24px; }
+@media (max-width: 370px) {
+  .touch.playing:has(#powers:not([hidden])) #stick { left: 10px; width: 108px; height: 108px; }
+  .bar button { padding: 8px 5px; font-size: 11px; }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #powers { bottom: 136px; right: 10px; gap: 4px; }
+  #powers button { min-height: 35px; font-size: 11px; padding: 4px; }
+  .touch #powers { bottom: 118px; }
+  .touch #powers:not([hidden]) + #jump { height: 40px; bottom: 72px; right: 10px; }
+  #mini { width: 76px; height: 76px; }
+  .top-right { top: 6px; }
+}

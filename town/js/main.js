@@ -6,6 +6,7 @@ import { createInput } from './controls.js';
 import { PART_DEFINITIONS } from '../../itako-ritual/js/parts/index.js';
 import { createMaterialLibrary } from '../../itako-ritual/js/materials.js';
 
+let hero = null, heroLoad, selected = 'hoodie_youth';
 const $ = (id) => document.getElementById(id);
 const touchDevice = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touchDevice);
@@ -105,11 +106,14 @@ async function load() {
   });
   buildTreasures();
   setMood('day');
-  pickAvatar('hoodie_youth');
+  if (selected === 'gravis') {
+    // Keep rendering the overview while the optional character downloads.
+    avatar = createAvatar(rootNode, metaData, 'hoodie_youth');
+    scene.add(avatar);
+  }
+  pickAvatar(selected);
   buildMap();
-  $('status').textContent = '準備ができました';
   $('loading').hidden = true;
-  $('start').disabled = false;
   renderer.setAnimationLoop(frame);
 
   // 山は遠景なので、街を表示してから読み込む
@@ -120,11 +124,32 @@ async function load() {
   }).catch((e) => console.warn('山を読み込めませんでした', e));
 }
 
-function pickAvatar(name) {
+async function pickAvatar(name) {
+  selected = name;
+  document.querySelectorAll('[data-avatar]').forEach(b => b.setAttribute('aria-pressed', b.dataset.avatar === name));
+  if (!rootNode) return;
+  if (name === 'gravis') {
+    $('start').disabled = true;
+    $('status').textContent = 'GRAVISを読み込んでいます…';
+    try {
+      heroLoad ??= import('./gravis.js').then(m => m.createGravis());
+      const loaded = await heroLoad;
+      if (selected !== name) return;
+      hero = loaded;
+    } catch (err) {
+      heroLoad = null;
+      if (selected !== name) return;
+      console.error(err);
+      pickAvatar('hoodie_youth');
+      $('status').textContent = 'GRAVISを読み込めませんでした。もう一度選んでください。';
+      return;
+    }
+  } else hero = null;
   if (avatar) scene.remove(avatar);
-  avatar = createAvatar(rootNode, metaData, name);
+  avatar = hero ? hero.avatar : createAvatar(rootNode, metaData, name);
   scene.add(avatar);
-  document.querySelectorAll('[data-avatar]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.avatar === name));
+  $('start').disabled = false;
+  $('status').textContent = hero ? '4つの技と低空飛行が使えます' : '準備ができました';
 }
 
 // --- さがしもの ---
@@ -214,6 +239,8 @@ function toggleMap(on = $('map').hidden) {
   if (on) drawMap($('bigmap'), MAP.w);
 }
 function teleport(s) {
+  hero?.reset();
+  player.speed = player.real = 0;
   Object.assign(player, { x: s.x, z: s.z, y: groundY(s.x, s.z), vy: 0, rot: s.yaw + Math.PI, air: false });
   input.yaw = s.yaw; input.pitch = -.12; camPos = null;
 }
@@ -251,7 +278,14 @@ function step(x, z) {
 function move(dt) {
   input.poll(dt);
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw), len = Math.hypot(input.mx, input.mz);
-  const speed = len * (input.run ? 7.6 : 3.3);
+  if (hero?.busy) {
+    player.speed = player.real = 0;
+    input.jump = false;
+    step(player.x, player.z);
+    player.y = groundY(player.x, player.z);
+    return;
+  }
+  const speed = len * (hero ? (hero.flying ? 9 : input.run ? 4.8 : 1.9) : input.run ? 7.6 : 3.3);
   player.speed += (speed - player.speed) * Math.min(1, dt * 12);
   const px = player.x, pz = player.z;
   if (len > .05) {
@@ -263,7 +297,7 @@ function move(dt) {
   } else step(player.x, player.z);
   player.real = Math.hypot(player.x - px, player.z - pz) / Math.max(dt, 1e-3);
   const g = groundY(player.x, player.z);
-  if (input.jump && !player.air) { player.vy = 4.6; player.air = true; }
+  if (input.jump && !player.air && !hero?.flying) { player.vy = 4.6; player.air = true; }
   input.jump = false;
   if (player.air) {
     player.vy -= 12.5 * dt; player.y += player.vy * dt;
@@ -272,7 +306,17 @@ function move(dt) {
   else player.y += (g - player.y) * Math.min(1, dt * 16);
 }
 
+// Keep the dash inside the same walls and street boundaries as walking.
+function moveDash(distance) {
+  const count = Math.ceil(distance / .09);
+  for (let i = 0; i < count; i++) {
+    step(player.x + Math.sin(player.rot) * distance / count, player.z + Math.cos(player.rot) * distance / count);
+  }
+  player.y = groundY(player.x, player.z);
+}
+
 // --- カメラ ---
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let camPos = null;
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 function blockedAt(x, y, z) {
@@ -282,15 +326,20 @@ function blockedAt(x, y, z) {
 }
 function moveCamera(dt) {
   const cp = Math.cos(input.pitch), f = new THREE.Vector3(-Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp);
-  look.set(player.x, player.y + 1.55, player.z);
+  const lift = hero?.lift || 0;
+  look.set(player.x, player.y + 1.55 + lift * (first ? 1 : .72), player.z);
   if (first) { camera.position.copy(look); camera.lookAt(look.add(f)); return; }
   let d = .4;
-  while (d < input.zoom) { want.copy(look).addScaledVector(f, -d - .15); if (blockedAt(want.x, want.y, want.z)) break; d += .15; }
+  const portrait = hero && touchDevice && camera.aspect < 1;
+  const distance = input.zoom + lift * .56 + (portrait ? .56 : 0);
+  while (d < distance) { want.copy(look).addScaledVector(f, -d - .15); if (blockedAt(want.x, want.y, want.z)) break; d += .15; }
   camPos = camPos === null || d < camPos ? d : camPos + (d - camPos) * Math.min(1, dt * 5);
   camera.position.copy(look).addScaledVector(f, -camPos);
   camera.position.y += .12 * camPos;
   look.addScaledVector(f, 6);
   camera.lookAt(look);
+  if (portrait) camera.rotateX(-.177);
+  if (hero && !reduceMotion.matches) camera.rotateX(hero.shake * .24);
 }
 
 let last = 0, hud = 0;
@@ -316,10 +365,20 @@ function update(dt) {
   move(dt);
   crowd.update(dt, player);
   cars.update(dt, [player]);
+  if (hero) {
+    hero.advance(dt, Math.min(player.speed, player.real || 0), player.air, moveDash);
+    updatePowers();
+  }
   avatar.position.set(player.x, player.y, player.z);
   avatar.rotation.y = player.rot;
-  avatar.visible = !first && camPos !== null ? camPos > .8 : !first;
-  avatar.animate(dt, Math.min(player.speed, player.real + .5), player.air && player.y - groundY(player.x, player.z) > .08);
+  const visible = !first && (camPos === null || camPos > .8);
+  if (hero) {
+    hero.body.visible = visible;
+    hero.renderEffects();
+  } else {
+    avatar.visible = visible;
+    avatar.animate(dt, Math.min(player.speed, player.real + .5), player.air && player.y - groundY(player.x, player.z) > .08);
+  }
   if (started) moveCamera(dt);
   else {
     const a = clock * .05 + .6;
@@ -360,13 +419,45 @@ function update(dt) {
 // --- 画面のボタン ---
 $('start').onclick = () => {
   started = true; input.enabled = true;
+  $('powers').hidden = !hero;
+  if (hero) updatePowers();
   teleport(SPOTS[0]);
   document.body.classList.add('playing');
   $('intro').hidden = true; $('hud').hidden = false;
   document.activeElement?.blur();
-  toast('道を歩いて、4つのさがしものを見つけよう', 4000);
+  toast(hero ? 'GRAVIS　地上で技を使えます' : '道を歩いて、4つのさがしものを見つけよう', 3000);
 };
-document.querySelectorAll('[data-avatar]').forEach((b) => { b.onclick = () => rootNode && pickAvatar(b.dataset.avatar); });
+document.querySelectorAll('[data-avatar]').forEach(b => { b.onclick = () => pickAvatar(b.dataset.avatar); });
+if (new URLSearchParams(location.search).get('avatar') === 'gravis') pickAvatar('gravis');
+
+const powerButtons = [...document.querySelectorAll('[data-power]')];
+let lastPowerState = '';
+function updatePowers() {
+  const state = [hero.mode, hero.flying, hero.sound, player.air].join('/');
+  if (state === lastPowerState) return;
+  lastPowerState = state;
+  for (const b of powerButtons) {
+    b.classList.toggle('on', Number(b.dataset.power) === hero.mode);
+    b.disabled = hero.busy || player.air || hero.flying;
+  }
+  $('fly').disabled = hero.busy || player.air;
+  $('fly').setAttribute('aria-pressed', hero.flying);
+  $('sound').setAttribute('aria-pressed', hero.sound);
+  $('sound').textContent = hero.sound ? '音 ON' : '音 OFF';
+  $('jump').disabled = hero.busy || hero.flying;
+}
+function activate(id) {
+  if (!hero || !input.enabled || hero.busy || player.air) return;
+  if (id === 'fly') hero.fly();
+  else if (!hero.flying) {
+    if (first) player.rot = input.yaw + Math.PI;
+    hero.cast(id);
+  } else toast('低空飛行を解除すると技が使えます', 1500);
+  updatePowers();
+}
+powerButtons.forEach(b => { b.onclick = () => activate(Number(b.dataset.power)); });
+$('fly').onclick = () => activate('fly');
+$('sound').onclick = () => { hero.audio(); updatePowers(); };
 document.querySelectorAll('[data-mood]').forEach((b) => { b.onclick = () => { if (sky) setMood(b.dataset.mood); b.blur(); }; });
 const setView = () => { first = !first; camPos = null; $('viewbtn').textContent = first ? 'うしろから見る' : '自分の目で見る'; $('viewbtn').blur(); };
 const setLite = () => {
@@ -380,12 +471,16 @@ $('mapclose').onclick = () => toggleMap(false);
 $('jump').onpointerdown = (e) => { e.preventDefault(); input.jump = true; };
 addEventListener('keydown', (e) => {
   if (!started || e.repeat || e.metaKey || e.ctrlKey) return;
+  if (hero && input.enabled) {
+    const id = { Digit7: 6, Digit8: 7, Digit9: 8, Digit0: 9, KeyF: 'fly' }[e.code];
+    if (id !== undefined) activate(id);
+  }
   if (e.code === 'KeyV') setView();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'Escape' && !$('map').hidden) toggleMap(false);
 });
 
 // 動作確認用
-window.__town = { player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
+window.__town = { get hero() { return hero; }, player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
 
 load().catch((e) => { console.error(e); $('status').textContent = '読み込みに失敗しました。ページを再読み込みしてください。'; $('loading').hidden = false; });

@@ -65,7 +65,7 @@ export function powers(scene,hero){
   hero.updateMatrixWorld(true)
   palms.forEach((p,i)=>{
    const h=hand[i];h.visible=active&&!land&&(!dash||!!i)
-   h.position.copy(p.localToWorld(vec.set(0,-.01,-.082)))
+   h.position.copy(scene.worldToLocal(p.localToWorld(vec.set(0,-.01,-.082))))
    h.material.color.set(cyan);h.material.opacity=charge*.88+field*.84+fast*.51
    h.scale.setScalar(.23+.69*charge+.49*field+.3*fast)
   })
@@ -80,7 +80,7 @@ export function powers(scene,hero){
    origin.copy(fixed);origin.z-=rebase
   }
   if(dash&&t>=126/288){
-   const boot=hero.getObjectByName('BootR').getWorldPosition(vec)
+   const boot=scene.worldToLocal(hero.getObjectByName('BootR').getWorldPosition(vec))
    dust(9,(t-126/288)*.87,boot,particles,0,travel)
   }else dust(mode,age,origin,particles,fast,travel)
   trails(t*1.2,fast)

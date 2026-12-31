@@ -101,7 +101,7 @@ export function wake(scene,hero){
   for(const {bone,p,ribbon,track} of paths){
    ribbon.visible=power>0
    if(!ribbon.visible){track.length=0;continue}
-   if(!track.length||time>track[0].time)track.unshift({time,v:bone.getWorldPosition(new T.Vector3())})
+   if(!track.length||time>track[0].time)track.unshift({time,v:scene.worldToLocal(bone.getWorldPosition(new T.Vector3()))})
    while(track.length>2&&time-track[track.length-2].time>.18)track.pop()
    let k=0
    for(let j=0;j<=30;j++){
