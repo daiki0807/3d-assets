@@ -1,0 +1,382 @@
+import * as THREE from 'three';
+import { buildLayout, groundY, inBounds, AREAS, SPOTS, ROAD_X, ROAD_Z, ROAD_HALF, BLOCKS, TERRACE, CURB } from './layout.js';
+import { loadGLB, primitives, instanced, matrixOf, buildGround, buildHills, buildExtras, buildSky, MOODS } from './world.js';
+import { createSignals, createCars, createPeople, createAvatar } from './traffic.js';
+import { createInput } from './controls.js';
+import { PART_DEFINITIONS } from '../../itako-ritual/js/parts/index.js';
+import { createMaterialLibrary } from '../../itako-ritual/js/materials.js';
+
+const $ = (id) => document.getElementById(id);
+const touchDevice = matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('touch', touchDevice);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('view').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, .1, 1600);
+const hemi = new THREE.HemisphereLight();
+const sun = new THREE.DirectionalLight();
+sun.castShadow = true;
+const R = 48;
+Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 260 });
+sun.shadow.mapSize.setScalar(touchDevice ? 1024 : 2048);
+sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
+scene.add(hemi, sun, sun.target);
+const lampLights = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xffdca8, 0, 22, 1.6); scene.add(l); return l; });
+
+function resize() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1 : 1.75) * quality);
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 72 : 60;
+  camera.updateProjectionMatrix();
+}
+let lite = false, quality = 1;
+addEventListener('resize', resize);
+resize();
+
+const input = createInput(renderer.domElement, $('stick'), $('knob'));
+const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, air: false };
+let layout, signals, cars, crowd, avatar, sky, rootNode, metaData, treasures = [], first = false, mood = 'day', started = false, area = '', clock = 0;
+
+// --- 時間帯 ---
+const pmrem = new THREE.PMREMGenerator(renderer);
+const glowing = new Map();
+function setMood(name) {
+  mood = name;
+  const m = MOODS[name];
+  sky.set(m);
+  lampLights.forEach((L) => { L.visible = m.lamp > 0; });
+  scene.fog = new THREE.Fog(m.fog, 90, name === 'night' ? 480 : 760);
+  sun.color.set(m.sun); sun.intensity = m.sunI;
+  hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2];
+  renderer.toneMappingExposure = m.exp;
+  const env = new THREE.Scene();
+  env.add(sky.dome.clone(), new THREE.Mesh(new THREE.CircleGeometry(690, 24).rotateX(-Math.PI / 2).translate(0, -4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(m.fog).multiplyScalar(.45), fog: false })));
+  scene.environment?.dispose();
+  scene.environment = pmrem.fromScene(env, 0, 1, 900).texture;
+  scene.environmentIntensity = m.env;
+  for (const [mat, base] of glowing) mat.emissiveIntensity = base * m.glow;
+  document.querySelectorAll('[data-mood]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mood === name));
+}
+
+// --- 読み込み ---
+async function load() {
+  metaData = await (await fetch('./models/town_assets.json')).json();
+  layout = buildLayout(metaData);
+  const gltf = await loadGLB('./models/town_assets.glb', (e) => {
+    const p = Math.min(1, e.loaded / (e.total || 9.4e6));
+    $('bar').style.width = `${p * 100}%`;
+    $('status').textContent = p < 1 ? `街を読み込んでいます… ${Math.round(p * 100)}%` : '建物を並べています…';
+  });
+  rootNode = gltf.scene;
+  const mats = {};
+  rootNode.traverse((o) => { if (o.isMesh) mats[o.material.name] = o.material; });
+
+  sky = buildSky(scene);
+  buildGround(scene);
+  buildHills(scene);
+  buildExtras(scene, layout, mats);
+
+  const groups = new Map();
+  for (const p of layout.placed) { const tree = /tree|bamboo|hydrangea|boulder/.test(p.asset), k = p.asset + (p.far ? '|far' : '|') + (tree ? (Math.abs(p.x) > Math.abs(p.z) ? (p.x > 0 ? 'E' : 'W') : p.z > 0 ? 'S' : 'N') : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+  for (const [k, list] of groups) {
+    const ms = instanced(primitives(rootNode, k.split('|')[0]), list.length, { cast: !k.includes('|far') });
+    list.forEach((p, i) => { ms.forEach((m) => m.setMatrixAt(i, matrixOf(p))); });
+    scene.add(...ms);
+  }
+  signals = createSignals(scene, rootNode, layout.signals);
+  cars = createCars(scene, rootNode, metaData, layout.parked, signals);
+  crowd = createPeople(scene, rootNode, metaData);
+  scene.traverse((o) => {
+    const m = o.material;
+    if (!m || Array.isArray(m) || !m.emissive || glowing.has(m)) return;
+    if (m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0 && !/Signal_/.test(m.name)) glowing.set(m, m.emissiveIntensity);
+  });
+  buildTreasures();
+  setMood('day');
+  pickAvatar('hoodie_youth');
+  buildMap();
+  $('status').textContent = '準備ができました';
+  $('loading').hidden = true;
+  $('start').disabled = false;
+  renderer.setAnimationLoop(frame);
+
+  // 山は遠景なので、街を表示してから読み込む
+  loadGLB('../mountain/models/mountain_japanese_peak.glb').then((g) => {
+    g.scene.scale.setScalar(4.6);
+    g.scene.position.set(-25, -6, -370);
+    scene.add(g.scene);
+  }).catch((e) => console.warn('山を読み込めませんでした', e));
+}
+
+function pickAvatar(name) {
+  if (avatar) scene.remove(avatar);
+  avatar = createAvatar(rootNode, metaData, name);
+  scene.add(avatar);
+  document.querySelectorAll('[data-avatar]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.avatar === name));
+}
+
+// --- さがしもの ---
+function buildTreasures() {
+  const lib = createMaterialLibrary();
+  const ringGeo = new THREE.RingGeometry(.55, .68, 40).rotateX(-Math.PI / 2);
+  treasures = layout.treasures.map((t) => {
+    const g = new THREE.Group(), item = PART_DEFINITIONS.find((p) => p.id === t.id).build(lib);
+    const box = new THREE.Box3().setFromObject(item), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+    const holder = new THREE.Group();
+    item.position.sub(mid); holder.add(item);
+    holder.scale.setScalar(.85 / Math.max(size.x, size.y, size.z));
+    holder.position.y = 1.15;
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: .9 }));
+    ring.position.y = .04;
+    g.add(holder, ring);
+    g.position.set(t.x, t.y, t.z);
+    scene.add(g);
+    return { ...t, g, holder, ring, item, found: false };
+  });
+  drawQuest();
+}
+function drawQuest() {
+  const n = treasures.filter((t) => t.found).length;
+  $('quest-count').textContent = `${n} / ${treasures.length}`;
+  $('quest-list').replaceChildren(...treasures.map((t) => {
+    const li = document.createElement('li');
+    li.className = t.found ? 'done' : '';
+    li.textContent = t.found ? t.name : `ヒント：${t.hint}`;
+    return li;
+  }));
+}
+let toastTimer;
+function toast(text, ms = 2600) {
+  $('toast').textContent = text; $('toast').classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
+}
+
+// --- 地図 ---
+const mapBase = document.createElement('canvas');
+const MAP = { x0: -92, z0: -114, w: 184, h: 192, k: 4 };
+function buildMap() {
+  mapBase.width = MAP.w * MAP.k; mapBase.height = MAP.h * MAP.k;
+  const c = mapBase.getContext('2d');
+  c.scale(MAP.k, MAP.k); c.translate(-MAP.x0, -MAP.z0);
+  const rect = (col, x0, z0, x1, z1) => { c.fillStyle = col; c.fillRect(x0, z0, x1 - x0, z1 - z0); };
+  rect('#a9c39a', MAP.x0, MAP.z0, 92, 78); rect('#e9e4da', -90, -78, 90, 76);
+  rect('#ffffff', -60 - ROAD_HALF, -50 - ROAD_HALF, 60 + ROAD_HALF, 50 + ROAD_HALF);
+  for (const b of BLOCKS) rect(b.id === 'park' ? '#b7d7a0' : '#e9e4da', b.x0, b.z0, b.x1, b.z1);
+  rect('#c5cfae', -TERRACE.x, TERRACE.z0, TERRACE.x, TERRACE.z1); rect('#d8d2c4', -1.5, -100, 1.5, -57);
+  c.fillStyle = '#8fc0d6'; c.beginPath(); c.ellipse(layout.pond.x, layout.pond.z, layout.pond.rx, layout.pond.rz, 0, 0, 7); c.fill();
+  for (const p of layout.placed) {
+    const m = metaData[p.asset];
+    if (/tree|bamboo|hydrangea/.test(p.asset)) { c.fillStyle = /sakura/.test(p.asset) ? '#f0b7c8' : '#7fa86c'; c.beginPath(); c.arc(p.x, p.z, /hydra/.test(p.asset) ? .9 : 2.6, 0, 7); c.fill(); continue; }
+    if (!/office|commercial|apartment|convenience|townhouse|police|ramen|parking/.test(p.asset)) continue;
+    c.save(); c.translate(p.x, p.z); c.rotate(-p.rot);
+    c.fillStyle = { convenience_store: '#6fae8e', ramen_shop: '#d98a5b', police_box: '#4f78b8', townhouse_shop: '#c9a37a' }[p.asset] || '#aeb4c0';
+    c.fillRect(m.min[0], m.min[2], m.max[0] - m.min[0], m.max[2] - m.min[2]); c.restore();
+  }
+  rect('#b5543f', -2.7, -105.2, 2.7, -100.6);
+  $('spots').replaceChildren(...SPOTS.map((s) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = s.name;
+    b.onclick = () => { teleport(s); toggleMap(false); };
+    return b;
+  }));
+}
+function drawMap(cv, span) {
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, k = W / span;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#a9c39a'; c.fillRect(0, 0, W, H);
+  const full = span >= MAP.w, cx = full ? MAP.x0 + MAP.w / 2 : player.x, cz = full ? MAP.z0 + MAP.h / 2 : player.z;
+  c.translate(W / 2, H / 2); c.scale(k, k); c.translate(-cx, -cz);
+  c.drawImage(mapBase, MAP.x0, MAP.z0, MAP.w, MAP.h);
+  if (full) {
+    c.textAlign = 'center'; c.font = '700 5.6px "Hiragino Sans","Noto Sans JP",sans-serif'; c.lineWidth = 1.6; c.lineJoin = 'round';
+    for (const s of AREAS.slice(1, 6)) { const x = (s.x0 + s.x1) / 2, z = s.name === '山の神社' ? -93 : (s.z0 + s.z1) / 2; c.strokeStyle = '#fff'; c.strokeText(s.name, x, z + 2); c.fillStyle = '#26313d'; c.fillText(s.name, x, z + 2); }
+  }
+  c.translate(player.x, player.z); c.rotate(-input.yaw); c.scale(1 / k, 1 / k);
+  const r = W / (full ? 60 : 20);
+  c.fillStyle = '#d6402b'; c.strokeStyle = '#fff'; c.lineWidth = r * .3;
+  c.beginPath(); c.moveTo(0, -r); c.lineTo(r * .72, r * .8); c.lineTo(0, r * .4); c.lineTo(-r * .72, r * .8); c.closePath(); c.stroke(); c.fill();
+}
+function toggleMap(on = $('map').hidden) {
+  $('map').hidden = !on;
+  input.enabled = started && !on;
+  if (on) drawMap($('bigmap'), MAP.w);
+}
+function teleport(s) {
+  Object.assign(player, { x: s.x, z: s.z, y: groundY(s.x, s.z), vy: 0, rot: s.yaw + Math.PI, air: false });
+  input.yaw = s.yaw; input.pitch = -.12; camPos = null;
+}
+
+// --- 移動と当たり判定 ---
+const RAD = .34;
+function pushOut(x, z) {
+  for (let k = 0; k < 2; k++) for (const b of layout.boxes) {
+    if (x < b.x0 - RAD || x > b.x1 + RAD || z < b.z0 - RAD || z > b.z1 + RAD) continue;
+    const nx = Math.max(b.x0, Math.min(x, b.x1)), nz = Math.max(b.z0, Math.min(z, b.z1));
+    let dx = x - nx, dz = z - nz, d = Math.hypot(dx, dz);
+    if (d >= RAD) continue;
+    if (d > 1e-5) { x = nx + dx / d * RAD; z = nz + dz / d * RAD; continue; }
+    const o = [[x - b.x0, -1, 0], [b.x1 - x, 1, 0], [z - b.z0, 0, -1], [b.z1 - z, 0, 1]].sort((a, c) => a[0] - c[0])[0];
+    if (o[1]) x = o[1] < 0 ? b.x0 - RAD : b.x1 + RAD; else z = o[2] < 0 ? b.z0 - RAD : b.z1 + RAD;
+  }
+  return [x, z];
+}
+function pushFromCars(x, z) {
+  for (const c of cars.moving) {
+    if (c.dx === undefined) continue;
+    const dx = x - c.x, dz = z - c.z, f = dx * c.dx + dz * c.dz, s = dx * -c.dz + dz * c.dx, hf = cars.half(c) + RAD, hs = .98 + RAD;
+    if (Math.abs(f) >= hf || Math.abs(s) >= hs) continue;
+    const k = Math.sign(s || 1) * hs - s;
+    x += -c.dz * k; z += c.dx * k;
+  }
+  return [x, z];
+}
+const canStand = (x, z) => inBounds(x, z) && groundY(x, z) - player.y < .45;
+function step(x, z) {
+  [x, z] = pushOut(...pushFromCars(x, z));
+  if (canStand(x, z)) { player.x = x; player.z = z; return; }
+  if (canStand(x, player.z)) player.x = x; else if (canStand(player.x, z)) player.z = z;
+}
+function move(dt) {
+  input.poll(dt);
+  const s = Math.sin(input.yaw), c = Math.cos(input.yaw), len = Math.hypot(input.mx, input.mz);
+  const speed = len * (input.run ? 7.6 : 3.3);
+  player.speed += (speed - player.speed) * Math.min(1, dt * 12);
+  const px = player.x, pz = player.z;
+  if (len > .05) {
+    const dx = (-s * input.mz + c * input.mx) / len, dz = (-c * input.mz - s * input.mx) / len;
+    const n = Math.ceil(player.speed * dt / .2);
+    for (let i = 0; i < n; i++) step(player.x + dx * player.speed * dt / n, player.z + dz * player.speed * dt / n);
+    const want = Math.atan2(dx, dz), diff = Math.atan2(Math.sin(want - player.rot), Math.cos(want - player.rot));
+    player.rot += diff * Math.min(1, dt * 12);
+  } else step(player.x, player.z);
+  player.real = Math.hypot(player.x - px, player.z - pz) / Math.max(dt, 1e-3);
+  const g = groundY(player.x, player.z);
+  if (input.jump && !player.air) { player.vy = 4.6; player.air = true; }
+  input.jump = false;
+  if (player.air) {
+    player.vy -= 12.5 * dt; player.y += player.vy * dt;
+    if (player.y <= g) { player.y = g; player.air = false; player.vy = 0; }
+  } else if (player.y - g > .5) player.air = true;
+  else player.y += (g - player.y) * Math.min(1, dt * 16);
+}
+
+// --- カメラ ---
+let camPos = null;
+const look = new THREE.Vector3(), want = new THREE.Vector3();
+function blockedAt(x, y, z) {
+  if (y < groundY(x, z) + .25) return true;
+  return layout.boxes.some((b) => b.tall && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3);
+}
+function moveCamera(dt) {
+  const cp = Math.cos(input.pitch), f = new THREE.Vector3(-Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp);
+  look.set(player.x, player.y + 1.55, player.z);
+  if (first) { camera.position.copy(look); camera.lookAt(look.add(f)); return; }
+  let d = .4;
+  while (d < input.zoom) { want.copy(look).addScaledVector(f, -d - .15); if (blockedAt(want.x, want.y, want.z)) break; d += .15; }
+  camPos = camPos === null || d < camPos ? d : camPos + (d - camPos) * Math.min(1, dt * 5);
+  camera.position.copy(look).addScaledVector(f, -camPos);
+  camera.position.y += .12 * camPos;
+  look.addScaledVector(f, 6);
+  camera.lookAt(look);
+}
+
+let last = 0, hud = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0);
+  last = now; clock += dt;
+  update(dt);
+  renderer.render(scene, camera);
+  watchSpeed(now);
+}
+// 遅い端末では、画質を少しずつ下げ、それでも遅ければ影を消す
+let slow = 0, seen = 0, prev = 0;
+function watchSpeed(now) {
+  const ms = now - prev; prev = now;
+  if (!started || document.hidden || ms > 250 || lite) return;
+  seen++; if (ms > 27) slow++;
+  if (seen < 90) return;
+  if (slow > 55) { if (quality > .6) { quality -= .2; resize(); } else setLite(); }
+  seen = slow = 0;
+}
+function update(dt) {
+  signals.update(clock);
+  move(dt);
+  crowd.update(dt, player);
+  cars.update(dt, [player]);
+  avatar.position.set(player.x, player.y, player.z);
+  avatar.rotation.y = player.rot;
+  avatar.visible = !first && camPos !== null ? camPos > .8 : !first;
+  avatar.animate(dt, Math.min(player.speed, player.real + .5), player.air && player.y - groundY(player.x, player.z) > .08);
+  if (started) moveCamera(dt);
+  else {
+    const a = clock * .05 + .6;
+    camera.position.set(Math.sin(a) * 62, 34, Math.cos(a) * 62 - 6);
+    camera.lookAt(0, 4, -8);
+  }
+  // 影と街灯は、今いる場所のまわりだけ
+  const m = MOODS[mood], cx = started ? player.x : 0, cz = started ? player.z : 0, snap = 2 * R / sun.shadow.mapSize.x * 8;
+  sun.target.position.set(Math.round(cx / snap) * snap, 0, Math.round(cz / snap) * snap);
+  sun.position.copy(sun.target.position).add(want.set(...m.sunPos).setLength(110));
+  if (m.lamp) {
+    const near = layout.lamps.map((l) => [l, (l[0] - cx) ** 2 + (l[2] - cz) ** 2]).sort((a, b) => a[1] - b[1]);
+    lampLights.forEach((L, i) => { L.position.set(...near[i][0]); L.intensity = 60 * m.lamp * THREE.MathUtils.clamp(1.6 - near[i][1] / 1100, 0, 1); });
+  }
+  sky.dome.position.set(camera.position.x, 0, camera.position.z);
+  sky.clouds.rotation.y = clock * .002;
+
+  for (const t of treasures) {
+    if (t.found) continue;
+    t.holder.rotation.y = clock * 1.1; t.holder.position.y = 1.15 + Math.sin(clock * 2) * .07;
+    t.ring.scale.setScalar(1 + .12 * Math.sin(clock * 3));
+    t.item.userData.update?.(clock);
+    if (started && Math.hypot(t.x - player.x, t.z - player.z) < 1.3 && Math.abs(t.y - player.y) < 1.5) {
+      t.found = true; scene.remove(t.g); drawQuest();
+      toast(treasures.every((k) => k.found) ? `「${t.name}」を見つけた！　4つ全部そろいました` : `「${t.name}」を見つけた！`, 4200);
+    }
+  }
+  hud += dt;
+  if (started && hud > .12) {
+    hud = 0;
+    drawMap($('mini'), 74);
+    const a = AREAS.find((k) => player.x >= k.x0 && player.x <= k.x1 && player.z >= k.z0 && player.z <= k.z1);
+    if (a && a.name !== area) { area = a.name; $('area').textContent = area; }
+  }
+}
+
+// --- 画面のボタン ---
+$('start').onclick = () => {
+  started = true; input.enabled = true;
+  teleport(SPOTS[0]);
+  document.body.classList.add('playing');
+  $('intro').hidden = true; $('hud').hidden = false;
+  document.activeElement?.blur();
+  toast('道を歩いて、4つのさがしものを見つけよう', 4000);
+};
+document.querySelectorAll('[data-avatar]').forEach((b) => { b.onclick = () => rootNode && pickAvatar(b.dataset.avatar); });
+document.querySelectorAll('[data-mood]').forEach((b) => { b.onclick = () => { if (sky) setMood(b.dataset.mood); b.blur(); }; });
+const setView = () => { first = !first; camPos = null; $('viewbtn').textContent = first ? 'うしろから見る' : '自分の目で見る'; $('viewbtn').blur(); };
+const setLite = () => {
+  lite = !lite; sun.castShadow = !lite; resize();
+  $('litebtn').setAttribute('aria-pressed', lite); $('litebtn').blur();
+};
+$('viewbtn').onclick = setView;
+$('litebtn').onclick = setLite;
+$('mini').onclick = () => toggleMap(true);
+$('mapclose').onclick = () => toggleMap(false);
+$('jump').onpointerdown = (e) => { e.preventDefault(); input.jump = true; };
+addEventListener('keydown', (e) => {
+  if (!started || e.repeat || e.metaKey || e.ctrlKey) return;
+  if (e.code === 'KeyV') setView();
+  if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'Escape' && !$('map').hidden) toggleMap(false);
+});
+
+// 動作確認用
+window.__town = { player, input, camera, renderer, scene, get layout() { return layout; }, get cars() { return cars; }, get crowd() { return crowd; }, get treasures() { return treasures; }, signals: () => signals.state, teleport, setMood, step, update(dt) { clock += dt; update(dt); }, render: () => renderer.render(scene, camera) };
+
+load().catch((e) => { console.error(e); $('status').textContent = '読み込みに失敗しました。ページを再読み込みしてください。'; $('loading').hidden = false; });

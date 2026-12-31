@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3Dの街をあるく — 3D Assets</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="view" aria-label="3Dの街"></div>
+
+  <section id="intro">
+    <div class="sheet">
+      <h1>3Dの街をあるく</h1>
+      <p class="lead">商店街、オフィス街、さくら公園、山の神社。街のどこかにある4つのさがしものを見つけよう。</p>
+      <h2>歩く人</h2>
+      <div class="choices" role="group" aria-label="歩く人を選ぶ">
+        <button type="button" data-avatar="hoodie_youth" aria-pressed="true">パーカーの若者</button>
+        <button type="button" data-avatar="casual_woman" aria-pressed="false">カーディガンの人</button>
+        <button type="button" data-avatar="salaryman" aria-pressed="false">スーツの会社員</button>
+        <button type="button" data-avatar="coat_woman" aria-pressed="false">コートの人</button>
+      </div>
+      <h2>動かし方</h2>
+      <dl class="keys for-mouse">
+        <div><dt>歩く</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd></div>
+        <div><dt>見回す</dt><dd>マウスでドラッグ、または <kbd>←</kbd><kbd>→</kbd></dd></div>
+        <div><dt>走る</dt><dd><kbd>Shift</kbd> を押しながら</dd></div>
+        <div><dt>ジャンプ</dt><dd><kbd>Space</kbd></dd></div>
+      </dl>
+      <dl class="keys for-touch">
+        <div><dt>歩く</dt><dd>左下の丸を動かす（端まで倒すと走る）</dd></div>
+        <div><dt>見回す</dt><dd>画面をなぞる</dd></div>
+      </dl>
+      <button type="button" id="start" disabled>街へ出る</button>
+      <div id="loading"><div class="track"><div id="bar"></div></div></div>
+      <p id="status" role="status">街を読み込んでいます…</p>
+      <a class="back" href="../">アセット一覧へ戻る</a>
+    </div>
+  </section>
+
+  <div id="hud" hidden>
+    <div class="top-left">
+      <p id="area"></p>
+      <details id="quest">
+        <summary>さがしもの <b id="quest-count"></b></summary>
+        <ul id="quest-list"></ul>
+      </details>
+    </div>
+    <div class="top-right">
+      <canvas id="mini" width="300" height="300" role="button" aria-label="地図を開く" title="地図を開く（M）"></canvas>
+    </div>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="時間帯">
+        <button type="button" data-mood="day" aria-pressed="true">昼</button>
+        <button type="button" data-mood="golden" aria-pressed="false">夕方</button>
+        <button type="button" data-mood="night" aria-pressed="false">夜</button>
+      </div>
+      <button type="button" id="viewbtn">自分の目で見る</button>
+      <button type="button" id="litebtn" aria-pressed="false" title="影を消して動きを軽くします">軽くする</button>
+    </div>
+    <button type="button" id="jump">ジャンプ</button>
+  </div>
+  <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+  <p id="toast" role="status"></p>
+
+  <section id="map" hidden aria-label="街の地図">
+    <div class="sheet wide">
+      <div class="maphead"><h2>街の地図</h2><button type="button" id="mapclose">とじる</button></div>
+      <canvas id="bigmap" width="920" height="960"></canvas>
+      <p class="lead">行きたい場所を選ぶと、そこへ移動します。</p>
+      <div id="spots" class="choices"></div>
+    </div>
+  </section>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

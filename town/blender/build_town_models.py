@@ -1,0 +1,200 @@
+"""街あるき用の軽量モデルを作る。
+
+各フォルダの .glb を読み込み、次の処理をして town/models/ に1つにまとめる。元の .glb は変更しない。
+  - アセットごとに1メッシュへ結合し、同じ材質と画像は共有する
+  - 車はポリゴンを減らし、人は手足を分けて歩けるようにする
+  - 当たり判定に使う箱と寸法を town_assets.json に書き出す
+
+使い方（リポジトリのどこからでも可）:
+  blender --background --python town/blender/build_town_models.py
+"""
+import json
+import os
+import re
+
+import bpy
+from mathutils import Matrix, Vector
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "town", "models")
+CITY = ["office_tower", "commercial_building", "apartment_building", "convenience_store", "townhouse_shop",
+        "police_box", "ramen_shop", "parking_tower", "utility_pole", "traffic_light", "bus_stop_corner"]
+NATURE = ["bamboo_grove", "broadleaf_tree", "cedar_tree", "hydrangea_bush", "mossy_boulder", "sakura_tree"]
+PEOPLE = ["salaryman", "casual_woman", "hoodie_youth", "coat_woman"]
+VEHICLES = ["sedan", "suv", "kei"]
+CAR_BODY_TRIS, CAR_WHEEL_TRIS = 17000, 1300
+LIMB = re.compile(r"_(Arm|Hand|Leg|Jeans|Trouser|Shoe|Sole|BootTop)_([LR])(?:_|$)")
+BAG = re.compile(r"_(Briefcase|Tote|Handbag)_")
+
+meta, images, materials = {}, {}, {}
+
+
+def base(name):
+    return re.sub(r"\.\d{3}$", "", name)
+
+
+def share_materials(pack, objs):
+    """読み込みのたびに増える同名の材質と画像を1つにまとめる"""
+    for o in objs:
+        for slot in o.material_slots:
+            m = slot.material
+            key = (pack, base(m.name))
+            if key in materials:
+                slot.material = materials[key]
+                continue
+            materials[key] = m
+            for n in m.node_tree.nodes:
+                if n.type == "TEX_IMAGE" and n.image:
+                    k = (pack, base(n.image.name))
+                    n.image = images.setdefault(k, n.image)
+
+
+def load(pack, rel):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, rel))
+    new = [o for o in bpy.data.objects if o not in before]
+    bpy.context.view_layer.update()
+    meshes = [o for o in new if o.type == "MESH"]
+    for o in meshes:
+        world = o.matrix_world.copy()
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        o.parent = None
+        o.data.transform(world)
+        if world.determinant() < 0:
+            o.data.flip_normals()
+        o.matrix_world = Matrix()
+    for o in new:
+        if o.type != "MESH":
+            bpy.data.objects.remove(o)
+    share_materials(pack, meshes)
+    return meshes
+
+
+def gl_bounds(objs):
+    """glTF の座標（Y が上、+Z が正面）での範囲"""
+    pts = [(v.co.x, v.co.z, -v.co.y) for o in objs for v in o.data.vertices]
+    return [round(min(p[i] for p in pts), 3) for i in range(3)], [round(max(p[i] for p in pts), 3) for i in range(3)]
+
+
+def join(objs, name, pivot=(0, 0, 0)):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = name
+    p = Vector((pivot[0], -pivot[2], pivot[1]))
+    o.data.transform(Matrix.Translation(-p))
+    return o
+
+
+def tris(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def reduce(o, target):
+    n = tris(o)
+    if n > target:
+        mod = o.modifiers.new("d", "DECIMATE")
+        mod.ratio = target / n
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier="d")
+
+
+def solid_boxes(objs):
+    """歩く高さ（0.35〜1.7m）にある部品の箱。ほかの箱に含まれるものは省く"""
+    boxes = []
+    for o in objs:
+        lo, hi = gl_bounds([o])
+        if hi[1] > 0.35 and lo[1] < 1.7:
+            boxes.append([lo[0], lo[2], hi[0], hi[2]])
+    boxes.sort(key=lambda b: -(b[2] - b[0]) * (b[3] - b[1]))
+    keep = []
+    for b in boxes:
+        if not any(k[0] - .02 <= b[0] and k[1] - .02 <= b[1] and k[2] + .02 >= b[2] and k[3] + .02 >= b[3] for k in keep):
+            keep.append(b)
+    return keep
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    os.makedirs(OUT, exist_ok=True)
+    for n in CITY:
+        objs = load("city", f"city/models/city_{n}.glb")
+        lo, hi = gl_bounds(objs)
+        meta[n] = {"min": lo, "max": hi, "boxes": solid_boxes(objs)}
+        join(objs, n)
+    trunk = {"broadleaf_tree": .55, "cedar_tree": .5, "sakura_tree": .45, "hydrangea_bush": .8, "mossy_boulder": 1.35, "bamboo_grove": 1.7}
+    for n in NATURE:
+        objs = load("nature", f"nature/models/nature_{n}.glb")
+        lo, hi = gl_bounds(objs)
+        r = trunk[n]
+        meta[n] = {"min": lo, "max": hi, "boxes": [[-r, -r, r, r]]}
+        join(objs, n)
+    for n in PEOPLE:
+        objs = load("people", f"people/models/people_{n}.glb")
+        lo, hi = gl_bounds(objs)
+        groups = {}
+        for o in objs:
+            m = LIMB.search(base(o.name))
+            if m:
+                part = ("Arm_" if m[1] in ("Arm", "Hand") else "Leg_") + m[2]
+            elif BAG.search(o.name):
+                a, b = gl_bounds([o])
+                part = "Arm_L" if a[0] + b[0] < 0 else "Arm_R"
+            else:
+                part = "Body"
+            groups.setdefault(part, []).append(o)
+        pivots = {}
+        for part, g in groups.items():
+            piv = [0, 0, 0]
+            if part != "Body":
+                a, b = gl_bounds(g)
+                top = [v for o in g for v in o.data.vertices if v.co.z > b[1] - .06]
+                piv = [round(sum(v.co.x for v in top) / len(top), 3), round(b[1] - .05, 3), 0]
+            pivots[part] = piv
+            join(g, f"{n}__{part}", piv)
+        meta[n] = {"min": lo, "max": hi, "pivots": pivots}
+    for n in VEHICLES:
+        objs = load("vehicles", f"vehicles/models/vehicle_{n}.glb")
+        lo, hi = gl_bounds(objs)
+        body = next(o for o in objs if "Body" in o.name)
+        wheels = {}
+        for o in objs:
+            m = re.search(r"_Wheel_(..)", o.name)
+            if m:
+                a, b = gl_bounds([o])
+                wheels[m[1]] = [round((a[i] + b[i]) / 2, 3) for i in range(3)]
+                radius = round((b[1] - a[1]) / 2, 3)
+                if m[1] == "FL":
+                    fl = o
+        for o in objs:
+            if o not in (body, fl):
+                bpy.data.objects.remove(o)
+        reduce(join([body], f"{n}__Body"), CAR_BODY_TRIS)
+        reduce(join([fl], f"{n}__Wheel", wheels["FL"]), CAR_WHEEL_TRIS)
+        meta[n] = {"min": lo, "max": hi, "wheels": wheels, "radius": radius}
+
+    # 人の画像は遠目に見るだけなので半分の大きさにする
+    for (pack, _), im in images.items():
+        if pack == "people" and max(im.size) > 512:
+            im.scale(im.size[0] // 2, im.size[1] // 2)
+    for (pack, name), m in materials.items():
+        m.name = f"{pack}:{name}"
+
+    objs = [o for o in bpy.data.objects if o.type == "MESH"]
+    for o in sorted(objs, key=lambda o: o.name):
+        print(f"[TOWN] {o.name:32} tris {tris(o):6} mats {len(o.data.materials)}")
+    path = os.path.join(OUT, "town_assets.glb")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_image_format="WEBP",
+                              export_image_quality=82, export_animations=False, export_tangents=False)
+    with open(os.path.join(OUT, "town_assets.json"), "w") as f:
+        json.dump(meta, f, separators=(",", ":"))
+    print(f"[TOWN] {path} {os.path.getsize(path) / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()

@@ -5,17 +5,20 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 
 公開ページ: https://city-building-assets.vercel.app
 
+**歩いて探索できる3Dの街**（[`town/`](town/README.md)）もあります: https://city-building-assets.vercel.app/town/
+
 ## フォルダ構成
 
 ```text
 3d-assets/
-├── index.html          # 統合ポータル（6カテゴリのビューアへ移動）
+├── index.html          # 統合ポータル（6カテゴリのビューアと3Dの街へ移動）
 ├── city/               # 1. 街並み・建物アセット（全11種・Blender 4.0 .glb / .blend）
 ├── nature/             # 2. 自然・樹木アセット（全6種・Blender 4.0 .glb / .blend）
 ├── mountain/           # 3. 山岳・自然ジオラマ（全1セット・Blender 4.0 .glb / .blend）
 ├── itako-ritual/       # 4. 東北イタコ 祭具アセット（全4種・Three.js GLB Exporter）
 ├── people/             # 5. 一般人・通行人アセット（全4体・Blender 4.0 .glb / .blend）
-└── vehicles/           # 6. 車アセット（全3種・Blender 5.3 .glb / .blend）
+├── vehicles/           # 6. 車アセット（全3種・Blender 5.3 .glb / .blend）
+└── town/               # 上のアセットを並べた、歩いて探索できる3Dの街
 ```
 
 ## 収録パック一覧
