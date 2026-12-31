@@ -69,7 +69,7 @@ async function load() {
   metaData = await (await fetch('./models/town_assets.json')).json();
   layout = buildLayout(metaData);
   const gltf = await loadGLB('./models/town_assets.glb', (e) => {
-    const p = Math.min(1, e.loaded / (e.total || 10640152));
+    const p = Math.min(1, e.loaded / (e.total || 11039120));
     $('bar').style.width = `${p * 100}%`;
     $('status').textContent = p < 1 ? `街を読み込んでいます… ${Math.round(p * 100)}%` : '建物を並べています…';
   });
