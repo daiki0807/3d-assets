@@ -155,6 +155,17 @@ export const BUILDING_DEFINITIONS = [
     blender: '5.3',
   },
   {
+    id: 'elementarySchool',
+    label: '木造の小学校',
+    subtitle: 'Wooden Elementary School (2F)',
+    fileName: 'city_elementary_school.glb',
+    originNote: '校舎の正面の壁の中央 (0, 0, 0) / +Z道路側（前庭つき）',
+    usageHint: '住宅街・里山の町のシンボル向け',
+    cameraPos: [22, 11, 38],
+    cameraTarget: [0, 5, 0],
+    blender: '5.3',
+  },
+  {
     id: 'utilityPole',
     label: '電柱＆街灯',
     subtitle: 'Utility Pole & Streetlamp',

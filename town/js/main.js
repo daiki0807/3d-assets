@@ -69,7 +69,7 @@ async function load() {
   metaData = await (await fetch('./models/town_assets.json')).json();
   layout = buildLayout(metaData);
   const gltf = await loadGLB('./models/town_assets.glb', (e) => {
-    const p = Math.min(1, e.loaded / (e.total || 6007484));
+    const p = Math.min(1, e.loaded / (e.total || 6795456));
     $('bar').style.width = `${p * 100}%`;
     $('status').textContent = p < 1 ? `街を読み込んでいます… ${Math.round(p * 100)}%` : '建物を並べています…';
   });
@@ -175,10 +175,11 @@ function buildMap() {
   for (const p of layout.placed) {
     const m = metaData[p.asset];
     if (/tree|bamboo|hydrangea/.test(p.asset)) { c.fillStyle = /sakura/.test(p.asset) ? '#f0b7c8' : '#7fa86c'; c.beginPath(); c.arc(p.x, p.z, /hydra/.test(p.asset) ? .9 : 2.6, 0, 7); c.fill(); continue; }
-    if (!/office|commercial|apartment|convenience|townhouse|police|ramen|parking/.test(p.asset)) continue;
+    if (!/office|commercial|apartment|convenience|townhouse|police|ramen|parking|bath|school/.test(p.asset)) continue;
     c.save(); c.translate(p.x, p.z); c.rotate(-p.rot);
-    c.fillStyle = { convenience_store: '#6fae8e', ramen_shop: '#d98a5b', police_box: '#4f78b8', townhouse_shop: '#c9a37a' }[p.asset] || '#aeb4c0';
-    c.fillRect(m.min[0], m.min[2], m.max[0] - m.min[0], m.max[2] - m.min[2]); c.restore();
+    c.fillStyle = { convenience_store: '#6fae8e', ramen_shop: '#d98a5b', police_box: '#4f78b8', townhouse_shop: '#c9a37a', public_bath: '#5f86b5', elementary_school: '#b5654f' }[p.asset] || '#aeb4c0';
+    const [x0, z0, x1, z1] = /bath|school/.test(p.asset) ? m.boxes[0] : [m.min[0], m.min[2], m.max[0], m.max[2]]; // 前庭や煙突は除く
+    c.fillRect(x0, z0, x1 - x0, z1 - z0); c.restore();
   }
   rect('#b5543f', -2.7, -105.2, 2.7, -100.6);
   $('spots').replaceChildren(...SPOTS.map((s) => {

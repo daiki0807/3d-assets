@@ -18,10 +18,13 @@ from mathutils import Matrix, Vector
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "town", "models")
 CITY = ["office_tower", "commercial_building", "apartment_building", "convenience_store", "townhouse_shop",
-        "police_box", "ramen_shop", "parking_tower", "utility_pole", "traffic_light", "bus_stop_corner", "public_bath"]
+        "police_box", "ramen_shop", "parking_tower", "utility_pole", "traffic_light", "bus_stop_corner", "public_bath", "elementary_school"]
 # 玄関の下に入れる建物は、当たり判定の箱を手で決める（glTF の x0, z0, x1, z1）
 BOXES = {"public_bath": [[-5.1, -6.1, 5.1, 4.7], [-2.24, 6.72, -1.81, 7.14], [1.81, 6.72, 2.24, 7.14], [-2.0, 4.7, -1.6, 6.47], [1.6, 4.7, 2.0, 6.47],
-                         [-1.65, -8.3, 2.05, -6], [2.15, -8.7, 4.05, -6.8], [-4.65, -7.5, -1.9, -6.8], [-4.65, 5.25, -3.05, 5.65], [2.77, 6.3, 3.23, 6.8], [3.3, 4.7, 4.95, 5.65]]}
+                         [-1.65, -8.3, 2.05, -6], [2.15, -8.7, 4.05, -6.8], [-4.65, -7.5, -1.9, -6.8], [-4.65, 5.25, -3.05, 5.65], [2.77, 6.3, 3.23, 6.8], [3.3, 4.7, 4.95, 5.65]],
+         "elementary_school": [[-13.1, -7.7, 13.1, .1], [-3.2, 0, 3.2, 2.35], [-2.55, 4.35, -1.8, 4.75], [1.8, 4.35, 2.55, 4.75], [-2.62, 6.7, -2.0, 7.3], [2.0, 6.7, 2.62, 7.3],
+                               [-13.5, 6.83, -2.6, 7.17], [2.6, 6.83, 13.5, 7.17], [-2.05, 5.0, -1.92, 6.7], [1.92, 5.0, 2.05, 6.7], [-12.75, .3, -3.55, 1.45], [3.55, .3, 12.75, 1.45],
+                               [-12.6, 1.85, -9.1, 2.25], [-10.75, 4.15, -10.05, 4.85], [6.15, 4.33, 10.75, 4.47], [4.1, 2.65, 5.9, 3.35], [-5.26, 4.74, -4.14, 5.06], [-2.55, 2.35, -2.15, 3.2]]}
 NATURE = ["bamboo_grove", "broadleaf_tree", "cedar_tree", "hydrangea_bush", "mossy_boulder", "sakura_tree", "grass_tuft"]
 PEOPLE = ["salaryman", "casual_woman", "hoodie_youth", "coat_woman"]
 VEHICLES = ["sedan", "suv", "kei"]

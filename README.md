@@ -1,6 +1,6 @@
 # 3d-assets
 
-Blender + Three.js で制作した **3Dアセット統合コレクション（全36種）**。  
+Blender + Three.js で制作した **3Dアセット統合コレクション（全37種）**。  
 すべてのアセットが **`1 unit = 1 m`** 基準・PBR マテリアルで構成されており、Unity / Blender / Three.js へ `.glb`（glTF 2.0 バイナリ）としてそのまま持ち込めます。
 
 公開ページ: https://city-building-assets.vercel.app
@@ -12,7 +12,7 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 ```text
 3d-assets/
 ├── index.html          # 統合ポータル（7カテゴリのビューアと3Dの街へ移動）
-├── city/               # 1. 街並み・建物アセット（全12種・.glb / .blend）
+├── city/               # 1. 街並み・建物アセット（全13種・.glb / .blend）
 ├── nature/             # 2. 自然・樹木アセット（全7種・Blender 5.3 .glb / .blend）
 ├── mountain/           # 3. 山岳・自然ジオラマ（全1セット・Blender 4.0 .glb / .blend）
 ├── rocks/              # 4. 岩・岩壁アセット（全5種・Blender 4.0 .glb / .blend）
@@ -26,9 +26,9 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 
 ファイル名や寸法などの詳細は、各フォルダの README（[city](city/README.md) / [nature](nature/README.md) / [mountain](mountain/README.md) / [rocks](rocks/README.md) / [itako-ritual](itako-ritual/README.md) / [vehicles](vehicles/README.md)）にあります。
 
-### 1. `city/` — 街並み・建物アセット（全12種・Blender 4.0 製、銭湯のみ 5.3 製）
+### 1. `city/` — 街並み・建物アセット（全13種・Blender 4.0 製、銭湯と小学校は 5.3 製）
 - オフィスビル（8F）、雑居ビル（5F）、マンション（5F）、コンビニ（1F）、町家カフェ（2F）
-- 交番、ラーメン屋、立体駐車場（3F）、銭湯、電柱＆街灯、交差点信号機、バス停＆自販機
+- 交番、ラーメン屋、立体駐車場（3F）、銭湯、木造の小学校、電柱＆街灯、交差点信号機、バス停＆自販機
 - 建築用 512px PBR テクスチャ（打ちっぱなしコンクリート・雨だれタイル・波型瓦・反射ガラス・各種看板）＋ベベル面取り＋`.blend` 原データ同梱
 
 ### 2. `nature/` — 自然・樹木アセット（全7種・Blender 5.3 製）
@@ -72,6 +72,9 @@ blender --background --python city/blender/build_city_assets.py
 
 # 銭湯
 blender --background --python city/blender/build_sento.py
+
+# 小学校
+blender --background --python city/blender/build_school.py
 
 # 自然（テクスチャも一緒に作成）
 blender --background --python nature/blender/build_plants.py

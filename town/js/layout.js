@@ -38,6 +38,7 @@ export const SPOTS = [
   { name: '銭湯「松の湯」', x: 33.6, z: -1.4, yaw: -.1 },
   { name: 'オフィス街', x: -15, z: -6.4, yaw: 1.5 },
   { name: 'さくら公園', x: -30, z: 38, yaw: 0 },
+  { name: 'さくら小学校', x: 21.6, z: 51.5, yaw: 0 },
   { name: '住宅街', x: 30, z: 25, yaw: 1.57 },
   { name: '山の神社', x: 0, z: -72, yaw: 0 },
 ];
@@ -90,7 +91,7 @@ export function buildLayout(meta) {
   }
 
   const office = 'office_tower', comm = 'commercial_building', apt = 'apartment_building', konbini = 'convenience_store';
-  const town = 'townhouse_shop', koban = 'police_box', ramen = 'ramen_shop', parking = 'parking_tower', bath = 'public_bath';
+  const town = 'townhouse_shop', koban = 'police_box', ramen = 'ramen_shop', parking = 'parking_tower', bath = 'public_bath', school = 'elementary_school';
 
   // --- 4つの街区 ---
   const inX = 60 - LOT, inZ = 50 - LOT;
@@ -104,7 +105,12 @@ export function buildLayout(meta) {
   }
   row(N, -inZ, LOT, inX, [office, apt, town, ramen]);
   row(N, LOT, LOT, inX, [koban, town, town, comm, konbini]);
-  row(S, inZ, LOT, inX, [apt, apt, town, ramen]);
+  row(S, inZ, LOT, inX, [school, town, ramen]);
+  {
+    const b = placed.find((p) => p.asset === school);
+    for (const [w, d, y] of [[2.75, 4.83, .5], [2.91, 5.15, .34], [3.07, 5.47, .17]]) floors.push({ x0: b.x - w, z0: b.z + 2.2, x1: b.x + w, z1: b.z + d, y: b.y + y });
+    put('sakura_tree', b.x + 12.1, b.z + 5.5, 1, CURB, .6);
+  }
 
   // --- 外周の通り ---
   const oz = 50 + LOT, ox = 60 + LOT;
@@ -134,7 +140,7 @@ export function buildLayout(meta) {
 
   // --- 路地の木 ---
   [[-46, -25, 0], [-12, -25.5, 2]].forEach(([x, z, r]) => put('broadleaf_tree', x, z, r, CURB, .75));
-  [[24, 26, 1], [47, 25, 3]].forEach(([x, z, r]) => put('sakura_tree', x, z, r, CURB, .8));
+  [[47, 25, 3]].forEach(([x, z, r]) => put('sakura_tree', x, z, r, CURB, .8));
   put('broadleaf_tree', 23.5, -28.6, 1, CURB, .7);
   [[12, 21, 0], [14, 21.6, 2], [38, 27.5, 1], [-30, -22.6, 2], [20, -26, 1]].forEach(([x, z, r]) => put('hydrangea_bush', x, z, r, CURB, .9));
 
