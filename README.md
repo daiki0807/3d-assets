@@ -50,7 +50,7 @@ python3 -m http.server 8080
 
 ## モデルの再生成（`city/`・`nature/`）
 
-スクリプト内の出力先（`OUT_DIR`・`TEX_DIR`）は制作環境の絶対パスになっています。`OUT_DIR` は自分の環境の `city/` または `nature/`、`TEX_DIR` はその中の `blender/textures/` のパスに書き換えてから、テクスチャ、モデルの順に実行してください。テクスチャ生成には NumPy と Pillow が必要です。
+リポジトリのルートで、テクスチャ、モデルの順に実行してください。`city/` は出力先が自動で決まります。`nature/` はスクリプト内の出力先が制作環境の絶対パスになっているため、`OUT_DIR` を自分の環境の `nature/`、`TEX_DIR` をその中の `blender/textures/` のパスに書き換えてから実行してください。テクスチャ生成には NumPy と Pillow が必要です。
 
 ```bash
 # 街並み

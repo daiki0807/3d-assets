@@ -4,7 +4,7 @@ import math
 import os
 from mathutils import Vector, Matrix, Euler
 
-OUT_DIR = "/home/antigravity/city-building-assets"
+OUT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # city/
 MODEL_DIR = os.path.join(OUT_DIR, "models")
 TEX_DIR = os.path.join(OUT_DIR, "blender", "textures")
 BLEND_PATH = os.path.join(OUT_DIR, "blender", "city_assets_pack.blend")
@@ -108,6 +108,12 @@ def create_materials():
         "white_panel": make_arch_material("Mat_White_Panel", None, "concrete_normal.png", base_color=(0.88, 0.89, 0.91), roughness=0.48, metallic=0.06, normal_strength=0.32),
         "dark_plaster": make_arch_material("Mat_Dark_Plaster", None, "concrete_normal.png", base_color=(0.16, 0.15, 0.17), roughness=0.88, normal_strength=0.45),
         "cream_plaster": make_arch_material("Mat_Cream_Plaster", None, "concrete_normal.png", base_color=(0.84, 0.78, 0.69), roughness=0.86, normal_strength=0.40),
+        # 屋上・床・看板の側面用（窓・レンガ・看板の絵が水平面や裏面に出ないようにする）
+        "roof": make_arch_material("Mat_Roof_Waterproof", base_color=(0.27, 0.31, 0.29), roughness=0.82),
+        "deck": make_arch_material("Mat_Plain_Deck", base_color=(0.40, 0.40, 0.39), roughness=0.88),
+        "sign_navy": make_arch_material("Mat_Sign_Navy", base_color=(0.018, 0.035, 0.10), roughness=0.35),
+        "sign_white": make_arch_material("Mat_Sign_White", base_color=(0.80, 0.78, 0.73), roughness=0.40),
+        "vending_body": make_arch_material("Mat_Vending_Body", base_color=(0.60, 0.035, 0.03), roughness=0.30, metallic=0.1),
         "dark_metal": make_arch_material("Mat_Dark_Metal", base_color=(0.12, 0.14, 0.17), roughness=0.30, metallic=0.84),
         "light_metal": make_arch_material("Mat_Light_Metal", base_color=(0.64, 0.68, 0.73), roughness=0.34, metallic=0.76),
         "gold": make_arch_material("Mat_Gold_Brass", base_color=(0.88, 0.70, 0.28), roughness=0.22, metallic=0.90),
@@ -184,6 +190,30 @@ def apply_box_uv(mesh, tile_size_m=4.0, stretch_unit=False):
     bm.free()
 
 
+def apply_facade_uv(mesh, row_h, col_w, tex_rows, tex_cols):
+    """窓つきの壁用UV。1階=1段、面の幅=整数列にそろえ、窓が階の境や角で切れないようにする"""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    uv = bm.loops.layers.uv.verify()
+    lo = [min(v.co[i] for v in bm.verts) for i in range(3)]
+    hi = [max(v.co[i] for v in bm.verts) for i in range(3)]
+    for f in bm.faces:
+        n = f.normal
+        if abs(n.z) > max(abs(n.x), abs(n.y)):
+            continue
+        i = 0 if abs(n.y) >= abs(n.x) else 1
+        cols = max(1, round((hi[i] - lo[i]) / col_w))
+        flip = (n.y > 0) if i == 0 else (n.x < 0)
+        shift = {(0, False): 0, (0, True): 2, (1, False): 1, (1, True): 3}[(i, flip)]
+        for loop in f.loops:
+            c = loop.vert.co
+            s = (c[i] - lo[i]) / (hi[i] - lo[i])
+            s = 1.0 - s if flip else s
+            loop[uv].uv = ((s * cols + shift) / tex_cols, (c.z - lo[2]) / row_h / tex_rows)
+    bm.to_mesh(mesh)
+    bm.free()
+
+
 class CityBuilder:
     """Helper using glTF coordinates (gx=right, gy=up, gz=front+Z) mapped cleanly to Blender Z-up."""
     def __init__(self, col):
@@ -193,7 +223,8 @@ class CityBuilder:
     def _to_bl(self, gx, gy, gz):
         return Vector((gx, -gz, gy))
 
-    def box(self, name, w, h, d, gx, gy, gz, mat, rot_x=0.0, rot_y=0.0, rot_z=0.0, bevel=0.025, uv_scale=4.0, fit_uv=False):
+    def box(self, name, w, h, d, gx, gy, gz, mat, rot_x=0.0, rot_y=0.0, rot_z=0.0, bevel=0.025, uv_scale=4.0, fit_uv=False, top=None, art=None, edge=None, facade=None):
+        """top: 上下面の材質 / art: 絵を出す面(front,left,right)と edge: それ以外の面の材質 / facade: 窓割り"""
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1.0)
         bmesh.ops.scale(bm, vec=(w, d, h), verts=bm.verts)
@@ -210,6 +241,19 @@ class CityBuilder:
         # Map glTF rotations to Blender Z-up
         obj.rotation_euler = Euler((rot_x, -rot_z, rot_y), "XYZ")
         obj.data.materials.append(mat)
+        if facade:
+            apply_facade_uv(mesh, *facade)
+        if top:
+            obj.data.materials.append(top)
+            for p in mesh.polygons:
+                if abs(p.normal.z) > 0.6:
+                    p.material_index = 1
+        if art:
+            axes = [{"front": Vector((0, -1, 0)), "left": Vector((-1, 0, 0)), "right": Vector((1, 0, 0))}[a] for a in art]
+            obj.data.materials.append(edge)
+            for p in mesh.polygons:
+                if max(p.normal.dot(a) for a in axes) < 0.95:
+                    p.material_index = 1
         self.col.objects.link(obj)
         self.objs.append(obj)
         return obj
@@ -263,7 +307,7 @@ def build_office_tower(m, col):
     b.box("Office_PillarL", 0.28, 3.2, 0.28, -2.7, 1.6, 6.1, m["dark_metal"], bevel=0.02)
     b.box("Office_PillarR", 0.28, 3.2, 0.28, 2.7, 1.6, 6.1, m["dark_metal"], bevel=0.02)
 
-    b.box("Office_TowerBody", 11.6, 22.0, 9.6, 0, 15.0, 0, m["office"], bevel=0.04, uv_scale=7.5)
+    b.box("Office_TowerBody", 11.6, 22.0, 9.6, 0, 15.0, 0, m["office"], bevel=0.04, uv_scale=4.0, top=m["roof"], facade=(2.75, 1.93, 4, 4))
     for idx, (cx, cz) in enumerate([(-5.85, -4.85), (5.85, -4.85), (-5.85, 4.85), (5.85, 4.85)]):
         b.box(f"Office_CornerFin_{idx+1}", 0.48, 22.6, 0.48, cx, 15.0, cz, m["concrete"], bevel=0.03, uv_scale=4.0)
     for f in range(1, 8):
@@ -271,9 +315,9 @@ def build_office_tower(m, col):
 
     b.box("Office_ParapetF", 12.1, 1.1, 0.4, 0, 26.55, 4.85, m["concrete"], bevel=0.03)
     b.box("Office_ParapetB", 12.1, 1.1, 0.4, 0, 26.55, -4.85, m["concrete"], bevel=0.03)
-    b.box("Office_ParapetL", 0.4, 1.1, 9.7, -5.85, 26.55, 0, m["concrete"], bevel=0.03)
-    b.box("Office_ParapetR", 0.4, 1.1, 9.7, 5.85, 26.55, 0, m["concrete"], bevel=0.03)
-    b.box("Office_Penthouse", 4.6, 2.6, 4.0, -1.8, 27.3, -1.0, m["concrete"], bevel=0.04)
+    b.box("Office_ParapetL", 0.4, 1.1, 9.3, -5.85, 26.55, 0, m["concrete"], bevel=0.03)
+    b.box("Office_ParapetR", 0.4, 1.1, 9.3, 5.85, 26.55, 0, m["concrete"], bevel=0.03)
+    b.box("Office_Penthouse", 4.6, 2.6, 4.0, -1.8, 27.3, -1.0, m["concrete"], bevel=0.04, top=m["roof"])
     b.box("Office_HVAC1", 2.2, 1.3, 1.8, 2.8, 26.65, -1.5, m["light_metal"], bevel=0.03)
     b.box("Office_HVAC2", 2.2, 1.3, 1.8, 2.8, 26.65, 1.0, m["light_metal"], bevel=0.03)
     b.cyl("Office_Antenna", 0.06, 0.14, 3.2, -1.8, 30.2, -1.0, m["light_metal"], segs=10)
@@ -288,7 +332,7 @@ def build_commercial_building(m, col):
     b.box("Comm_Entry", 1.6, 2.5, 0.2, 2.5, 1.35, 3.98, m["dark_metal"], bevel=0.02)
     b.box("Comm_Awning", 5.2, 0.16, 1.25, -1.0, 2.95, 4.45, m["awning_red"], rot_x=0.28, bevel=0.02)
 
-    b.box("Comm_Upper", 8.0, 12.4, 8.0, 0, 9.8, 0, m["commercial"], bevel=0.04, uv_scale=6.2)
+    b.box("Comm_Upper", 8.0, 12.4, 8.0, 0, 9.8, 0, m["commercial"], bevel=0.04, uv_scale=4.0, top=m["roof"], facade=(3.1, 2.0, 3, 3))
     for idx, y in enumerate([6.7, 9.8, 12.9, 16.0]):
         b.box(f"Comm_Ledge_{idx+1}", 8.28, 0.28, 0.44, 0, y, 4.08, m["concrete"], bevel=0.02)
     for idx, y in enumerate([7.15, 10.25, 13.35]):
@@ -296,12 +340,14 @@ def build_commercial_building(m, col):
         b.box(f"Comm_ACFan_{idx+1}", 0.36, 0.36, 0.04, -2.75, y, 4.37, m["dark_metal"], bevel=0.0)
     b.cyl("Comm_Pipe", 0.08, 0.08, 15.8, 3.85, 8.0, 4.08, m["dark_metal"], segs=8)
 
-    b.box("Comm_SignRed", 0.28, 5.4, 1.05, 4.55, 10.6, 3.3, m["sign_red"], bevel=0.02, fit_uv=True)
-    b.box("Comm_SignBlue", 0.28, 4.6, 0.95, -4.5, 12.0, 3.3, m["sign_blue"], bevel=0.02, fit_uv=True)
+    b.box("Comm_SignRed", 0.28, 5.4, 1.05, 4.55, 10.6, 3.3, m["sign_red"], bevel=0.02, fit_uv=True, art=("left", "right"), edge=m["dark_metal"])
+    for idx, (sx, sy) in enumerate([(4.2, 8.7), (4.2, 12.5), (-4.2, 10.4), (-4.2, 13.6)]):
+        b.box(f"Comm_SignBracket_{idx+1}", 0.5, 0.07, 0.07, sx, sy, 3.3, m["dark_metal"], bevel=0.0)
+    b.box("Comm_SignBlue", 0.28, 4.6, 0.95, -4.5, 12.0, 3.3, m["sign_blue"], bevel=0.02, fit_uv=True, art=("left", "right"), edge=m["dark_metal"])
     b.box("Comm_ParapetF", 8.2, 0.85, 0.3, 0, 16.42, 3.9, m["concrete"], bevel=0.02)
     b.box("Comm_ParapetB", 8.2, 0.85, 0.3, 0, 16.42, -3.9, m["concrete"], bevel=0.02)
-    b.box("Comm_ParapetL", 0.3, 0.85, 7.8, -3.95, 16.42, 0, m["concrete"], bevel=0.02)
-    b.box("Comm_ParapetR", 0.3, 0.85, 7.8, 3.95, 16.42, 0, m["concrete"], bevel=0.02)
+    b.box("Comm_ParapetL", 0.3, 0.85, 7.5, -3.95, 16.42, 0, m["concrete"], bevel=0.02)
+    b.box("Comm_ParapetR", 0.3, 0.85, 7.5, 3.95, 16.42, 0, m["concrete"], bevel=0.02)
     b.box("Comm_WaterTank", 1.8, 1.5, 1.8, -1.8, 17.55, -1.6, m["light_metal"], bevel=0.04)
     b.box("Comm_TankStand", 1.6, 0.8, 1.6, -1.8, 16.4, -1.6, m["dark_metal"], bevel=0.02)
     return b.objs
@@ -309,7 +355,7 @@ def build_commercial_building(m, col):
 
 def build_apartment_building(m, col):
     b = CityBuilder(col)
-    b.box("Mansion_Body", 14.0, 15.0, 8.8, 0, 7.5, -0.4, m["mansion"], bevel=0.05, uv_scale=3.8)
+    b.box("Mansion_Body", 14.0, 15.0, 8.8, 0, 7.5, -0.4, m["mansion"], bevel=0.05, uv_scale=3.8, top=m["roof"])
     b.box("Mansion_EntryFrame", 4.4, 3.0, 1.5, 0, 1.5, 4.4, m["stone"], bevel=0.04)
     b.box("Mansion_LobbyGlass", 3.2, 2.4, 0.2, 0, 1.25, 5.1, m["warm_glass"], bevel=0.01)
     b.box("Mansion_Canopy", 4.8, 0.26, 2.0, 0, 3.05, 4.65, m["concrete"], bevel=0.03)
@@ -321,18 +367,21 @@ def build_apartment_building(m, col):
         b.box(f"Mansion_Slab_{f}F", 14.2, 0.22, 1.4, 0, fy + 0.11, 4.65, m["concrete"], bevel=0.02)
         b.box(f"Mansion_RailGlass_{f}F", 14.1, 1.05, 0.08, 0, fy + 0.72, 5.3, m["frosted_glass"], bevel=0.0)
         b.box(f"Mansion_RailTop_{f}F", 14.2, 0.08, 0.12, 0, fy + 1.26, 5.3, m["dark_metal"], bevel=0.01)
+        for sIdx, sx in enumerate([-7.02, 7.02]):  # バルコニーの両端（開いたままだった）
+            b.box(f"Mansion_RailSide_{f}F_{sIdx}", 0.06, 1.05, 1.26, sx, fy + 0.72, 4.63, m["frosted_glass"], bevel=0.0)
+            b.box(f"Mansion_RailSideTop_{f}F_{sIdx}", 0.12, 0.08, 1.24, sx, fy + 1.26, 4.62, m["dark_metal"], bevel=0.0)
         for pIdx, px in enumerate([-2.2, 2.2]):
             b.box(f"Mansion_Div_{f}F_{pIdx}", 0.1, 2.4, 1.25, px, fy + 1.35, 4.62, m["concrete"], bevel=0.01)
         for uIdx, ux in enumerate([-4.4, 0.0, 4.4]):
             b.box(f"Mansion_Door_{f}F_{uIdx}", 2.9, 2.15, 0.15, ux, fy + 1.25, 4.02, m["warm_glass"], bevel=0.01)
-            b.box(f"Mansion_Mullion_{f}F_{uIdx}", 0.08, 2.15, 0.18, ux, fy + 1.25, 4.03, m["dark_metal"], bevel=0.0)
+            b.box(f"Mansion_Mullion_{f}F_{uIdx}", 0.08, 2.17, 0.18, ux, fy + 1.25, 4.03, m["dark_metal"], bevel=0.0)
 
     b.box("Mansion_ParapetF", 14.2, 0.9, 0.35, 0, 15.45, 3.9, m["concrete"], bevel=0.03)
     b.box("Mansion_ParapetB", 14.2, 0.9, 0.35, 0, 15.45, -4.65, m["concrete"], bevel=0.03)
-    b.box("Mansion_ParapetL", 0.35, 0.9, 8.9, -6.95, 15.45, -0.4, m["concrete"], bevel=0.03)
-    b.box("Mansion_ParapetR", 0.35, 0.9, 8.9, 6.95, 15.45, -0.4, m["concrete"], bevel=0.03)
-    b.box("Mansion_Penthouse", 3.6, 2.2, 3.2, 0, 16.1, -1.6, m["mansion"], bevel=0.04, uv_scale=3.8)
-    b.box("Mansion_PentRoof", 3.8, 0.2, 3.4, 0, 17.25, -1.6, m["concrete"], bevel=0.02)
+    b.box("Mansion_ParapetL", 0.35, 0.9, 8.2, -6.95, 15.45, -0.375, m["concrete"], bevel=0.03)
+    b.box("Mansion_ParapetR", 0.35, 0.9, 8.2, 6.95, 15.45, -0.375, m["concrete"], bevel=0.03)
+    b.box("Mansion_Penthouse", 3.6, 2.2, 3.2, 0, 16.1, -1.6, m["mansion"], bevel=0.04, uv_scale=3.8, top=m["roof"])
+    b.box("Mansion_PentRoof", 3.8, 0.2, 3.4, 0, 17.25, -1.6, m["concrete"], bevel=0.02, top=m["roof"])
     return b.objs
 
 
@@ -340,17 +389,17 @@ def build_convenience_store(m, col):
     b = CityBuilder(col)
     b.box("Konbini_Body", 10.0, 3.8, 7.0, 0, 1.9, 0, m["white_panel"], bevel=0.04)
     b.box("Konbini_Base", 10.1, 0.35, 7.1, 0, 0.175, 0, m["stone"], bevel=0.02)
-    b.box("Konbini_FasciaF", 10.35, 0.95, 0.35, 0, 3.35, 3.6, m["konbini_sign"], bevel=0.02, fit_uv=True)
-    b.box("Konbini_FasciaL", 0.25, 0.95, 7.25, -5.08, 3.35, 0.08, m["konbini_sign"], bevel=0.01, fit_uv=True)
-    b.box("Konbini_FasciaR", 0.25, 0.95, 7.25, 5.08, 3.35, 0.08, m["konbini_sign"], bevel=0.01, fit_uv=True)
+    b.box("Konbini_FasciaF", 10.35, 0.95, 0.35, 0, 3.35, 3.6, m["konbini_sign"], bevel=0.02, fit_uv=True, art=("front",), edge=m["sign_white"])
+    b.box("Konbini_FasciaL", 0.25, 0.95, 6.97, -5.08, 3.35, -0.06, m["konbini_sign"], bevel=0.01, fit_uv=True, art=("left",), edge=m["sign_white"])
+    b.box("Konbini_FasciaR", 0.25, 0.95, 6.97, 5.08, 3.35, -0.06, m["konbini_sign"], bevel=0.01, fit_uv=True, art=("right",), edge=m["sign_white"])
     b.box("Konbini_Canopy", 10.45, 0.16, 0.95, 0, 2.86, 3.88, m["dark_metal"], bevel=0.02)
     b.box("Konbini_WinL", 3.6, 2.35, 0.16, -2.8, 1.48, 3.5, m["bright_glass"], bevel=0.01)
     b.box("Konbini_WinR", 2.6, 2.35, 0.16, 3.2, 1.48, 3.5, m["bright_glass"], bevel=0.01)
     b.box("Konbini_Doors", 2.2, 2.35, 0.18, 0.4, 1.48, 3.51, m["bright_glass"], bevel=0.01)
-    b.box("Konbini_DoorFrame", 0.08, 2.35, 0.22, 0.4, 1.48, 3.53, m["dark_metal"], bevel=0.0)
+    b.box("Konbini_DoorFrame", 0.08, 2.39, 0.22, 0.4, 1.48, 3.53, m["dark_metal"], bevel=0.0)
     for idx, mx in enumerate([-4.6, -1.0, 1.85, 4.5]):
         b.box(f"Konbini_Mullion_{idx+1}", 0.1, 2.4, 0.2, mx, 1.48, 3.52, m["dark_metal"], bevel=0.01)
-    b.box("Konbini_Vending", 0.95, 1.85, 0.65, -4.3, 0.925, 3.85, m["vending_front"], bevel=0.02, fit_uv=True)
+    b.box("Konbini_Vending", 0.95, 1.85, 0.65, -4.3, 0.925, 3.85, m["vending_front"], bevel=0.02, fit_uv=True, art=("front",), edge=m["vending_body"])
     b.box("Konbini_Trash", 0.75, 0.85, 0.5, 4.35, 0.425, 3.8, m["light_metal"], bevel=0.02)
     for idx, bx in enumerate([-2.6, -0.9, 1.9, 3.3]):
         b.cyl(f"Konbini_Bollard_{idx+1}", 0.065, 0.065, 0.72, bx, 0.36, 4.25, m["light_metal"], segs=10)
@@ -374,11 +423,12 @@ def build_townhouse_shop(m, col):
     for idx, nx in enumerate([-1.9, -1.1, -0.3]):
         b.box(f"Town_Noren_{idx+1}", 0.68, 0.72, 0.05, nx, 2.52, 4.45, m["awning_navy"], bevel=0.01)
     b.sphere("Town_Lantern", 0.18, 2.75, 2.38, 4.32, m["warm_glass"], scale=(0.85, 1.35, 0.85))
+    b.cyl("Town_LanternCord", 0.012, 0.012, 0.36, 2.75, 2.77, 4.32, m["dark_metal"], segs=6)
     b.box("Town_2FWin", 4.2, 1.5, 0.16, 0, 4.65, 3.9, m["warm_glass"], bevel=0.01)
     for i in range(-7, 8):
         b.box(f"Town_Koshi_{i+8}", 0.07, 1.56, 0.12, i * 0.28, 4.65, 4.02, m["cedar"], bevel=0.0, uv_scale=2.0)
     b.box("Town_RoofF", 7.1, 0.22, 5.1, 0, 6.88, 2.2, m["kawara"], rot_x=0.42, bevel=0.03, uv_scale=2.4)
-    b.box("Town_RoofB", 7.1, 0.22, 5.1, 0, 6.88, -2.2, m["kawara"], rot_x=-0.42, bevel=0.03, uv_scale=2.4)
+    b.box("Town_RoofB", 7.08, 0.22, 5.1, 0, 6.88, -2.2, m["kawara"], rot_x=-0.42, bevel=0.03, uv_scale=2.4)
     b.box("Town_Ridge", 7.2, 0.34, 0.42, 0, 7.95, 0, m["kawara"], bevel=0.03, uv_scale=2.0)
     # Gable triangular fill wall
     bm = bmesh.new()
@@ -409,11 +459,12 @@ def build_police_box(m, col):
     b.box("Koban_PilR", 0.28, 3.35, 0.32, 2.38, 1.89, 1.95, m["stone"], bevel=0.02)
     b.box("Koban_Win", 2.2, 1.8, 0.18, -0.95, 1.7, 1.98, m["bright_glass"], bevel=0.01)
     b.box("Koban_Door", 1.2, 2.35, 0.18, 1.15, 1.38, 1.98, m["bright_glass"], bevel=0.01)
-    b.box("Koban_Roof", 5.3, 0.36, 4.7, 0, 3.68, 0.25, m["stone"], bevel=0.04)
-    b.box("Koban_Sign", 3.1, 0.62, 0.18, 0, 3.68, 2.62, m["koban_sign"], bevel=0.02, fit_uv=True)
+    b.box("Koban_Roof", 5.3, 0.36, 4.7, 0, 3.68, 0.25, m["stone"], bevel=0.04, top=m["roof"])
+    b.box("Koban_Sign", 3.1, 0.62, 0.18, 0, 3.68, 2.62, m["koban_sign"], bevel=0.02, fit_uv=True, art=("front",), edge=m["sign_navy"])
     b.cyl("Koban_Crest", 0.24, 0.24, 0.08, 0, 2.95, 2.05, m["gold"], segs=16, rot_x=math.pi / 2)
     b.sphere("Koban_RedLamp", 0.17, 2.05, 2.92, 2.24, m["beacon_red"])
-    b.box("Koban_AC", 1.1, 0.55, 0.75, -1.2, 4.18, -0.8, m["light_metal"], bevel=0.02)
+    b.box("Koban_LampBase", 0.12, 0.12, 0.16, 2.05, 2.92, 2.06, m["dark_metal"], bevel=0.0)
+    b.box("Koban_AC", 1.1, 0.55, 0.75, -1.2, 4.13, -0.8, m["light_metal"], bevel=0.02)
     return b.objs
 
 
@@ -434,8 +485,9 @@ def build_ramen_shop(m, col):
         b.box(f"Ramen_Noren_{idx+1}", 0.52, 0.76, 0.05, nx, 2.52, 3.42, m["awning_red"], bevel=0.01)
     for idx, lx in enumerate([-2.35, 2.35]):
         b.sphere(f"Ramen_Lantern_{idx+1}", 0.24, lx, 2.48, 3.42, m["red_lantern"], scale=(0.85, 1.45, 0.85))
-    b.box("Ramen_Sign", 4.4, 0.95, 0.22, 0, 4.18, 2.96, m["ramen_sign"], bevel=0.02, fit_uv=True)
-    b.box("Ramen_Roof", 6.0, 0.55, 6.0, 0, 4.02, 0, m["concrete"], bevel=0.03)
+        b.cyl(f"Ramen_LanternCord_{idx+1}", 0.012, 0.012, 0.28, lx, 2.94, 3.42, m["dark_metal"], segs=6)
+    b.box("Ramen_Sign", 4.4, 0.95, 0.22, 0, 4.18, 2.96, m["ramen_sign"], bevel=0.02, fit_uv=True, art=("front",), edge=m["sign_white"])
+    b.box("Ramen_Roof", 6.0, 0.55, 6.0, 0, 4.02, 0, m["concrete"], bevel=0.03, top=m["roof"])
     b.cyl("Ramen_Duct", 0.26, 0.26, 1.45, -1.9, 4.65, -1.6, m["light_metal"], segs=12)
     b.box("Ramen_Hood", 0.72, 0.55, 0.72, -1.9, 5.25, -1.6, m["light_metal"], bevel=0.02)
     return b.objs
@@ -451,17 +503,23 @@ def build_parking_tower(m, col):
             b.box(f"Park_Col_{ix}_{iz}", 0.52, 9.9, 0.52, cx, 4.95, cz, m["concrete"], bevel=0.03)
     for lv in range(1, 4):
         yd = lv * 3.1
-        b.box(f"Park_Slab_{lv}F", 11.0, 0.34, 9.0, 0, yd, 0, m["concrete"], bevel=0.03)
+        b.box(f"Park_Slab_{lv}F", 11.0, 0.34, 9.0, 0, yd, 0, m["concrete"], bevel=0.03, top=m["deck"])
         b.box(f"Park_PF_{lv}F", 11.1, 1.05, 0.28, 0, yd + 0.68, 4.36, m["concrete"], bevel=0.02)
         b.box(f"Park_PB_{lv}F", 11.1, 1.05, 0.28, 0, yd + 0.68, -4.36, m["concrete"], bevel=0.02)
-        b.box(f"Park_PL_{lv}F", 0.28, 1.05, 9.0, -5.36, yd + 0.68, 0, m["concrete"], bevel=0.02)
-        b.box(f"Park_PR_{lv}F", 0.28, 1.05, 9.0, 5.36, yd + 0.68, 0, m["concrete"], bevel=0.02)
+        b.box(f"Park_PL_{lv}F", 0.28, 1.05, 8.44, -5.36, yd + 0.68, 0, m["concrete"], bevel=0.02)
+        b.box(f"Park_PR_{lv}F", 0.28, 1.05, 8.44, 5.36, yd + 0.68, 0, m["concrete"], bevel=0.02)
         b.box(f"Park_Rail_{lv}F", 11.0, 0.08, 0.08, 0, yd + 1.48, 4.36, m["dark_metal"], bevel=0.0)
-    b.box("Park_Core", 2.8, 11.1, 3.2, -3.6, 5.55, -2.4, m["stone"], bevel=0.04)
+        for pi in range(7):
+            b.box(f"Park_RailPost_{lv}F_{pi+1}", 0.06, 0.26, 0.06, -5.34 + pi * 1.78, yd + 1.32, 4.36, m["dark_metal"], bevel=0.0)
+    b.box("Park_Core", 2.8, 11.1, 3.2, -3.6, 5.55, -2.4, m["stone"], bevel=0.04, top=m["roof"])
     b.box("Park_HeightBar", 7.6, 0.36, 0.24, 0.8, 2.65, 4.35, m["hazard"], bevel=0.01, fit_uv=True)
+    for idx, hx in enumerate([-2.4, 4.0]):
+        b.cyl(f"Park_BarHanger_{idx+1}", 0.02, 0.02, 0.18, hx, 2.88, 4.35, m["dark_metal"], segs=8)
     b.box("Park_Ticket", 0.45, 1.05, 0.45, -2.4, 0.58, 4.2, m["light_metal"], bevel=0.02)
     b.box("Park_Gate", 3.2, 0.09, 0.09, -0.65, 0.92, 4.2, m["hazard"], bevel=0.0, fit_uv=True)
-    b.box("Park_BlueSign", 0.28, 2.2, 2.2, 5.75, 7.2, 3.4, m["parking_sign"], bevel=0.02, fit_uv=True)
+    b.box("Park_BlueSign", 0.28, 2.2, 2.2, 5.75, 7.2, 3.4, m["parking_sign"], bevel=0.02, fit_uv=True, art=("left", "right"), edge=m["light_metal"])
+    for idx, bz in enumerate([3.0, 3.8]):
+        b.box(f"Park_SignBracket_{idx+1}", 0.18, 0.1, 0.1, 5.55, 6.9, bz, m["dark_metal"], bevel=0.0)
     return b.objs
 
 
@@ -498,7 +556,7 @@ def build_traffic_light(m, col):
 
 def build_bus_stop_corner(m, col):
     b = CityBuilder(col)
-    b.box("Bus_Pad", 5.4, 0.12, 2.2, 0, 0.06, 0, m["concrete"], bevel=0.02)
+    b.box("Bus_Pad", 5.4, 0.12, 2.2, 0, 0.06, 0, m["concrete"], bevel=0.02, top=m["deck"])
     for idx, px in enumerate([-2.2, -0.7, 0.8]):
         b.box(f"Bus_Post_{idx+1}", 0.1, 2.45, 0.1, px, 1.34, -0.75, m["dark_metal"], bevel=0.01)
     b.box("Bus_Roof", 3.35, 0.12, 1.75, -0.7, 2.6, 0.02, m["dark_metal"], rot_x=-0.08, bevel=0.02)
@@ -506,10 +564,13 @@ def build_bus_stop_corner(m, col):
     b.box("Bus_Light", 2.2, 0.05, 0.12, -0.7, 2.52, -0.1, m["lamp_glow"], bevel=0.0)
     b.box("Bus_Seat", 2.3, 0.08, 0.45, -0.7, 0.52, -0.35, m["cedar"], bevel=0.01)
     b.box("Bus_Back", 2.3, 0.36, 0.06, -0.7, 0.78, -0.56, m["cedar"], bevel=0.01)
+    for idx, lx in enumerate([-1.7, -0.7, 0.3]):
+        b.box(f"Bus_BenchLeg_{idx+1}", 0.06, 0.84, 0.05, lx, 0.54, -0.615, m["dark_metal"], bevel=0.0)
+        b.box(f"Bus_BenchArm_{idx+1}", 0.05, 0.05, 0.42, lx, 0.455, -0.38, m["dark_metal"], bevel=0.0)
     b.cyl("Bus_SignPole", 0.035, 0.04, 2.2, -2.38, 1.2, 0.65, m["light_metal"], segs=12)
     b.cyl("Bus_SignBase", 0.22, 0.26, 0.14, -2.38, 0.18, 0.65, m["stone"], segs=14)
-    b.cyl("Bus_RoundSign", 0.28, 0.28, 0.05, -2.38, 2.28, 0.65, m["bus_sign"], segs=20, rot_x=math.pi / 2, fit_uv=True)
-    b.box("Bus_Vending", 1.05, 1.88, 0.72, 1.72, 1.06, -0.35, m["vending_front"], bevel=0.03, fit_uv=True)
+    b.cyl("Bus_RoundSign", 0.28, 0.28, 0.05, -2.38, 2.28, 0.71, m["bus_sign"], segs=20, rot_x=math.pi / 2, fit_uv=True)
+    b.box("Bus_Vending", 1.05, 1.88, 0.72, 1.72, 1.06, -0.35, m["vending_front"], bevel=0.03, fit_uv=True, art=("front",), edge=m["vending_body"])
     b.box("Bus_Recycle", 0.48, 0.82, 0.48, 2.48, 0.53, -0.38, m["white_panel"], bevel=0.02)
     return b.objs
 
@@ -577,11 +638,11 @@ def setup_cycles_city_showcase(all_groups, mats):
     bg = nt.nodes.new("ShaderNodeBackground")
     bg.inputs["Strength"].default_value = 0.72
     sky = nt.nodes.new("ShaderNodeTexSky")
-    sky.sky_type = "NISHITA"
+    sky.sky_type = next(s for s in ("NISHITA", "MULTIPLE_SCATTERING") if s in [i.identifier for i in sky.bl_rna.properties["sky_type"].enum_items])
     sky.sun_elevation = math.radians(21.0)
     sky.sun_rotation = math.radians(128.0)
     sky.air_density = 1.35
-    sky.dust_density = 1.6
+    setattr(sky, "dust_density" if hasattr(sky, "dust_density") else "aerosol_density", 1.6)  # Blender 5 で名前が変わった
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], w_out.inputs["Surface"])
 
@@ -590,15 +651,15 @@ def setup_cycles_city_showcase(all_groups, mats):
     cam_data.lens = 36.0
     cam_obj = bpy.data.objects.new("CityShowcaseCam", cam_data)
     bpy.context.scene.collection.objects.link(cam_obj)
-    cam_obj.location = Vector((14.0, -34.0, 12.5))
-    cam_obj.rotation_euler = (Vector((-2.5, -1.0, 7.0)) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
+    cam_obj.location = Vector((20.0, -52.0, 30.0))
+    cam_obj.rotation_euler = (Vector((-1.5, -1.0, 9.0)) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam_obj
 
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 48
-    scene.cycles.use_denoising = False
+    scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 6
     scene.cycles.diffuse_bounces = 3
     scene.cycles.glossy_bounces = 3
@@ -607,7 +668,7 @@ def setup_cycles_city_showcase(all_groups, mats):
     scene.render.filepath = RENDER_PATH
     scene.render.image_settings.file_format = "PNG"
     scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
-    scene.view_settings.exposure = 0.0
+    scene.view_settings.exposure = -2.4
 
 
 def main():

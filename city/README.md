@@ -1,7 +1,7 @@
 # city — 街並み・建物アセット
 
 街並みづくりに使える日本都市の3Dアセット（建物・街角パーツ 全11種）と、そのプレビューおよび `.glb`（glTFバイナリ）ダウンロード用 Web アプリ（Three.js）。  
-モデルは Blender 4.0 で制作し、法線マップ（`normalMap`）・ラフネスマップ（`roughnessMap`）・発光マップ（`emissiveMap`）などを使った PBR マテリアルで構成しています。`.glb` は Unity / Blender などへ持ち込めます。
+モデルは Blender 4.0 で制作（2026-12-31 に Blender 5.3 で修正・書き出し）し、法線マップ（`normalMap`）・ラフネスマップ（`roughnessMap`）・発光マップ（`emissiveMap`）などを使った PBR マテリアルで構成しています。`.glb` は Unity / Blender などへ持ち込めます。
 
 公開ページ: https://city-building-assets.vercel.app/city/
 
@@ -14,13 +14,13 @@
 | アセット | ファイル名（`models/`） | 実寸 `W × H × D` (m) | 三角形数 |
 | :--- | :--- | :--- | ---: |
 | **オフィスビル（8F）** | `city_office_tower.glb` | `12.5 × 32.0 × 11.5` | 1,888 |
-| **雑居ビル（5F）** | `city_commercial_building.glb` | `9.3 × 18.3 × 9.1` | 1,264 |
-| **マンション（5F）** | `city_apartment_building.glb` | `14.2 × 17.4 × 10.5` | 2,592 |
+| **雑居ビル（5F）** | `city_commercial_building.glb` | `9.3 × 18.3 × 9.1` | 1,312 |
+| **マンション（5F）** | `city_apartment_building.glb` | `14.2 × 17.4 × 10.5` | 2,784 |
 | **コンビニ（1F）** | `city_convenience_store.glb` | `10.4 × 4.4 × 7.9` | 1,176 |
-| **町家カフェ（2F）** | `city_townhouse_shop.glb` | `7.2 × 8.1 × 9.5` | 1,560 |
-| **交番** | `city_police_box.glb` | `5.3 × 4.5 × 4.9` | 952 |
-| **ラーメン屋** | `city_ramen_shop.glb` | `6.2 × 5.5 × 7.1` | 1,612 |
-| **立体駐車場（3F）** | `city_parking_tower.glb` | `11.5 × 11.1 × 9.4` | 1,548 |
+| **町家カフェ（2F）** | `city_townhouse_shop.glb` | `7.2 × 8.1 × 9.5` | 1,580 |
+| **交番** | `city_police_box.glb` | `5.3 × 4.4 × 4.9` | 964 |
+| **ラーメン屋** | `city_ramen_shop.glb` | `6.2 × 5.5 × 7.1` | 1,652 |
+| **立体駐車場（3F）** | `city_parking_tower.glb` | `11.5 × 11.1 × 9.4` | 1,880 |
 
 ### 街角パーツ（3種）
 
@@ -28,14 +28,14 @@
 | :--- | :--- | :--- | ---: |
 | **電柱＆街灯** | `city_utility_pole.glb` | `2.0 × 9.5 × 2.3` | 732 |
 | **信号機** | `city_traffic_light.glb` | `3.7 × 5.8 × 0.6` | 556 |
-| **バス停＆自販機** | `city_bus_stop_corner.glb` | `5.4 × 2.7 × 2.2` | 736 |
+| **バス停＆自販機** | `city_bus_stop_corner.glb` | `5.4 × 2.7 × 2.2` | 808 |
 
 ### 並べたセット（2種）
 
 | セット | ファイル名（`models/`） | 実寸 `W × H × D` (m) | 三角形数 |
 | :--- | :--- | :--- | ---: |
-| **初期5棟並べ**（オフィスビル・雑居ビル・マンション・コンビニ・町家カフェ） | `city_street_block_5.glb` | `60.6 × 32.0 × 11.5` | 8,480 |
-| **追加6種並べ**（立体駐車場・ラーメン屋・交番・バス停＆自販機・電柱＆街灯・信号機） | `city_expansion_pack_6.glb` | `42.6 × 11.1 × 10.4` | 6,136 |
+| **初期5棟並べ**（オフィスビル・雑居ビル・マンション・コンビニ・町家カフェ） | `city_street_block_5.glb` | `60.6 × 32.0 × 11.5` | 8,740 |
+| **追加6種並べ**（立体駐車場・ラーメン屋・交番・バス停＆自販機・電柱＆街灯・信号機） | `city_expansion_pack_6.glb` | `42.6 × 11.1 × 10.4` | 6,592 |
 
 ## 主な機能
 - アセット11種＋並べたセット2種のプレビュー切り替え
@@ -65,7 +65,7 @@ python3 -m http.server 8080
 
 ## モデルの再生成
 
-`build_city_assets.py` の `OUT_DIR` と `generate_city_textures.py` の `TEX_DIR` は制作環境の絶対パスになっています。それぞれ自分の環境の `city/` と `city/blender/textures/` のパスに書き換えてから、リポジトリのルートで、テクスチャ、モデルの順に実行してください。テクスチャ生成には NumPy と Pillow が必要です。
+出力先は自動で決まるため、パスの書き換えは不要です。リポジトリのルートで、テクスチャ、モデルの順に実行してください。テクスチャ生成には NumPy と Pillow が必要です。
 
 ```bash
 python3 city/blender/generate_city_textures.py

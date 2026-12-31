@@ -9,7 +9,7 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-TEX_DIR = "/home/antigravity/city-building-assets/blender/textures"
+TEX_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 
 
