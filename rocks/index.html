@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rocks 3D Assets — 岩・岩壁アセット全5種 (Blender 4.0 / GLB)</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap">
+    <canvas id="viewer-canvas"></canvas>
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <span id="loading-text">Blender 4.0 岩モデルを読み込み中...</span>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <header class="panel-header">
+      <a class="back-link" href="../">← 3D Assets Hub に戻る</a>
+      <span class="badge">1 unit = 1 m / PBR / Blender 4.0</span>
+      <h1>岩・岩壁アセット（全5種）</h1>
+      <p class="subtitle">花崗岩・苔むした川石・断層岩壁・玄武岩の柱状節理・ガレ場砕石を512px地質PBRマップで表現。</p>
+    </header>
+
+    <section class="section">
+      <h2>表示モデル切替</h2>
+      <div class="asset-list" id="asset-buttons">
+        <button class="asset-btn active" data-id="pack">全5種セット（一覧）</button>
+        <button class="asset-btn" data-id="granite">1. 花崗岩の巨石</button>
+        <button class="asset-btn" data-id="river">2. 苔むした川石群</button>
+        <button class="asset-btn" data-id="cliff">3. 断層・地層の岩壁</button>
+        <button class="asset-btn" data-id="basalt">4. 玄武岩の柱状節理</button>
+        <button class="asset-btn" data-id="scree">5. ガレ場・砕石クラスター</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>ライティング</h2>
+      <div class="btn-row" id="light-presets">
+        <button class="preset-btn active" data-preset="afternoon">西日</button>
+        <button class="preset-btn" data-preset="day">晴天</button>
+        <button class="preset-btn" data-preset="overcast">曇天・森</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>表示オプション</h2>
+      <div class="toggle-list">
+        <label class="toggle">
+          <input type="checkbox" id="toggle-wireframe" />
+          <span>ワイヤーフレーム表示</span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-helpers" checked />
+          <span>グリッド・原点軸ヘルパー</span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-autorotate" />
+          <span>ゆっくり自動回転</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="section specs">
+      <h2>選択中の仕様</h2>
+      <dl>
+        <div><dt>アセット名</dt><dd id="spec-name">全5種セット（rocks_pack_5.glb）</dd></div>
+        <div><dt>実寸サイズ</dt><dd id="spec-size">読み込み中...</dd></div>
+        <div><dt>原点基準</dt><dd>底面中央 (0, 0, 0) / Y-up</dd></div>
+        <div><dt>質感</dt><dd id="spec-desc">512px Albedo / Roughness / Normal マップ同梱</dd></div>
+      </dl>
+    </section>
+
+    <section class="section actions">
+      <button id="btn-download" class="primary-btn">
+        ⬇ 選択中の .glb をダウンロード
+      </button>
+      <a class="secondary-btn" href="./blender/rocks_cycles_showcase.png" target="_blank" rel="noreferrer">
+        🖼 Cycles レイトレース画像を開く
+      </a>
+    </section>
+
+    <footer class="panel-footer">
+      左ドラッグ：回転 ／ 右ドラッグ：移動 ／ ホイール：ズーム
+    </footer>
+  </aside>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
