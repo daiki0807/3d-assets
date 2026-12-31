@@ -105,6 +105,8 @@ def create_materials():
         "cedar": make_arch_material("Mat_Cedar_Timber", "cedar_albedo.png", "cedar_normal.png", "cedar_roughness.png", metallic=0.0, normal_strength=1.1),
         "kawara": make_arch_material("Mat_Kawara_Roof", "kawara_albedo.png", "kawara_normal.png", "kawara_roughness.png", metallic=0.18, normal_strength=1.45),
         "asphalt": make_arch_material("Mat_Street_Asphalt", "asphalt_albedo.png", "asphalt_normal.png", roughness=0.88, metallic=0.04, normal_strength=0.9),
+        "ivory": make_arch_material("Mat_Ivory_Render", "ivory_render.png", "ivory_render_normal.png", roughness=.81, metallic=0, normal_strength=.68),
+        "charcoal": make_arch_material("Mat_Charcoal_Render", "charcoal_render.png", "charcoal_render_normal.png", roughness=.92, metallic=0, normal_strength=.95),
         "white_panel": make_arch_material("Mat_White_Panel", None, "concrete_normal.png", base_color=(0.88, 0.89, 0.91), roughness=0.48, metallic=0.06, normal_strength=0.32),
         "dark_plaster": make_arch_material("Mat_Dark_Plaster", None, "concrete_normal.png", base_color=(0.16, 0.15, 0.17), roughness=0.88, normal_strength=0.45),
         "cream_plaster": make_arch_material("Mat_Cream_Plaster", None, "concrete_normal.png", base_color=(0.84, 0.78, 0.69), roughness=0.86, normal_strength=0.40),
@@ -387,7 +389,17 @@ def build_apartment_building(m, col):
 
 def build_convenience_store(m, col):
     b = CityBuilder(col)
-    b.box("Konbini_Body", 10.0, 3.8, 7.0, 0, 1.9, 0, m["white_panel"], bevel=0.04)
+    b.box("Konbini_Body", 10.0, 3.8, 7.0, 0, 1.9, 0, m["ivory"], bevel=.012, fit_uv=True)
+    for side in (-1, 1):
+        sx = side * 5
+        b.box(f"Konbini_Flashing_{side}", .074, .044, 7.0, sx, 0.35, 0, m["light_metal"], bevel=.006)
+        for corner in (-1, 1):
+            b.box(f"Konbini_Trim_{side}_{corner}", .092, 2.525, .092, sx, 1.6125, corner * 3.5, m["light_metal"], bevel=.006)
+        # Downspout and retaining bands just inside the plinth footprint
+        px = sx + side * .048
+        b.cyl(f"Konbini_Pipe_{side}", .041, .041, 2.525, px, 1.6125, -3.08, m["light_metal"])
+        for j, level in enumerate((0.63, 2.555)):
+            b.cyl(f"Konbini_Band_{side}_{j}", .05, .05, .033, px, level, -3.08, m["dark_metal"])
     b.box("Konbini_Base", 10.1, 0.35, 7.1, 0, 0.175, 0, m["stone"], bevel=0.02)
     b.box("Konbini_FasciaF", 10.35, 0.95, 0.35, 0, 3.35, 3.6, m["konbini_sign"], bevel=0.02, fit_uv=True, art=("front",), edge=m["sign_white"])
     b.box("Konbini_FasciaL", 0.25, 0.95, 6.97, -5.08, 3.35, -0.06, m["konbini_sign"], bevel=0.01, fit_uv=True, art=("left",), edge=m["sign_white"])
@@ -471,7 +483,17 @@ def build_police_box(m, col):
 def build_ramen_shop(m, col):
     b = CityBuilder(col)
     b.box("Ramen_Plinth", 6.1, 0.18, 6.1, 0, 0.09, 0, m["stone"], bevel=0.02)
-    b.box("Ramen_Body", 5.8, 3.6, 5.8, 0, 1.98, 0, m["dark_plaster"], bevel=0.03)
+    b.box("Ramen_Body", 5.8, 3.6, 5.8, 0, 1.98, 0, m["charcoal"], bevel=.012, fit_uv=True)
+    for side in (-1, 1):
+        sx = side * 2.9
+        b.box(f"Ramen_Flashing_{side}", .074, .044, 5.8, sx, 0.18, 0, m["dark_metal"], bevel=.006)
+        for corner in (-1, 1):
+            b.box(f"Ramen_Trim_{side}_{corner}", .092, 3.565, .092, sx, 1.9625000000000001, corner * 2.9, m["cedar"], bevel=.006)
+        # Downspout and retaining bands just inside the plinth footprint
+        px = sx + side * .048
+        b.cyl(f"Ramen_Pipe_{side}", .041, .041, 3.565, px, 1.9625000000000001, -2.48, m["dark_metal"])
+        for j, level in enumerate((0.46, 3.4250000000000003)):
+            b.cyl(f"Ramen_Band_{side}_{j}", .05, .05, .033, px, level, -2.48, m["dark_metal"])
     b.box("Ramen_WoodBase", 5.88, 1.15, 0.12, 0, 0.75, 2.9, m["cedar"], bevel=0.02, uv_scale=2.2)
     for i in range(-5, 6):
         if -1 <= i <= 2:
@@ -487,7 +509,7 @@ def build_ramen_shop(m, col):
         b.sphere(f"Ramen_Lantern_{idx+1}", 0.24, lx, 2.48, 3.42, m["red_lantern"], scale=(0.85, 1.45, 0.85))
         b.cyl(f"Ramen_LanternCord_{idx+1}", 0.012, 0.012, 0.28, lx, 2.94, 3.42, m["dark_metal"], segs=6)
     b.box("Ramen_Sign", 4.4, 0.95, 0.22, 0, 4.18, 2.96, m["ramen_sign"], bevel=0.02, fit_uv=True, art=("front",), edge=m["sign_white"])
-    b.box("Ramen_Roof", 6.0, 0.55, 6.0, 0, 4.02, 0, m["concrete"], bevel=0.03, top=m["roof"])
+    b.box("Ramen_Roof", 6.0, 0.55, 6.0, 0, 4.02, 0, m["charcoal"], fit_uv=True, bevel=0.03, top=m["roof"])
     b.cyl("Ramen_Duct", 0.26, 0.26, 1.45, -1.9, 4.65, -1.6, m["light_metal"], segs=12)
     b.box("Ramen_Hood", 0.72, 0.55, 0.72, -1.9, 5.25, -1.6, m["light_metal"], bevel=0.02)
     return b.objs
