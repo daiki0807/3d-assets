@@ -4,7 +4,7 @@ import math
 import os
 import random
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 from mathutils import Vector, Euler
 
 OUT_DIR = "/home/antigravity/city-building-assets/river"
@@ -19,32 +19,31 @@ os.makedirs(TEX_DIR, exist_ok=True)
 
 # River geometry parameters (1 unit = 1 meter, length along Y from -12m to +12m, flow from +Y -> -Y)
 RIVER_LEN = 24.0
-RIVER_SPAN_X = 14.0
-SLOPE_DROP = 0.85  # Upstream (+Y) is +0.85m higher than downstream (-Y)
+RIVER_SPAN_X = 16.0
+SLOPE_DROP = 0.92
 
 
 def river_center_x(y):
-    """Graceful natural S-curve centerline along Y in [-12, +12]."""
-    return 1.85 * np.sin(y * 0.24 + 0.35) + 0.55 * np.cos(y * 0.48 - 0.5)
+    """Natural winding mountain gorge S-curve centerline along Y in [-12, +12]."""
+    return 1.75 * np.sin(y * 0.23 + 0.35) + 0.48 * np.cos(y * 0.46 - 0.5)
 
 
 def river_half_width(y):
-    """Natural variable river width (2.3m to 3.4m half-width => 4.6m to 6.8m wide)."""
-    return 2.65 + 0.45 * np.sin(y * 0.32 + 1.1) + 0.22 * np.cos(y * 0.71)
+    """Variable mountain stream width (2.4m to 3.4m half-width => 4.8m to 6.8m wide)."""
+    return 2.75 + 0.42 * np.sin(y * 0.31 + 1.1) + 0.24 * np.cos(y * 0.68)
 
 
 def water_surface_z(y):
-    """Downstream elevation profile with 2 subtle riffle/rapids drops."""
-    t = (y + RIVER_LEN * 0.5) / RIVER_LEN  # 0 at downstream (-12), 1 at upstream (+12)
+    """Downstream elevation profile with 2 natural rocky rapids drops."""
+    t = (y + RIVER_LEN * 0.5) / RIVER_LEN
     base = t * SLOPE_DROP
-    # Gentle natural stepped riffles
-    riffle1 = 0.14 / (1.0 + np.exp(-(y - 3.5) * 1.4))
-    riffle2 = 0.12 / (1.0 + np.exp(-(y + 4.2) * 1.4))
-    return 0.22 + base + riffle1 + riffle2
+    riffle1 = 0.16 / (1.0 + np.exp(-(y - 3.6) * 1.5))
+    riffle2 = 0.14 / (1.0 + np.exp(-(y + 4.0) * 1.5))
+    return 0.24 + base + riffle1 + riffle2
 
 
 # ==============================================================================
-# 1. VECTORIZED NOISE & 1024px RIVERBED + FLOWING WATER + FOAM PBR TEXTURES
+# 1. HIGH-DETAIL 1024px PHOTOREALISTIC RIVERBED, GORGE BANKS, WATER & FOAM MAPS
 # ==============================================================================
 def hash2d(ix, iy, seed=42):
     n = (ix * 374761393 + iy * 668265263 + seed * 1442695041) & 0xFFFFFFFF
@@ -69,7 +68,7 @@ def value_noise_2d(x, y, period_x=16, period_y=16, seed=42):
     return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
 
 
-def tileable_fbm(u, v, fx=8, fy=8, octaves=5, seed=42):
+def tileable_fbm(u, v, fx=8, fy=8, octaves=6, seed=42):
     val = np.zeros_like(u, dtype=np.float64)
     amp = 0.5
     cx, cy = fx, fy
@@ -81,7 +80,7 @@ def tileable_fbm(u, v, fx=8, fy=8, octaves=5, seed=42):
     return val
 
 
-def voronoi_pebbles(u, v, cx=24, cy=24, seed=99):
+def voronoi_pebbles(u, v, cx=48, cy=72, seed=99):
     gx = u * cx
     gy = v * cy
     ix = np.floor(gx).astype(np.int64)
@@ -103,7 +102,7 @@ def voronoi_pebbles(u, v, cx=24, cy=24, seed=99):
     return f1, np.clip(f2 - f1, 0.0, 1.0), cid
 
 
-def height_to_normal_rgb(h, strength=8.0):
+def height_to_normal_rgb(h, strength=10.0):
     dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 0.5 * strength
     dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5 * strength
     nx = -dx
@@ -118,146 +117,187 @@ def height_to_normal_rgb(h, strength=8.0):
 
 
 def evaluate_terrain_height(x, y):
-    """Evaluates carved riverbed & sloping mossy embankments."""
+    """Evaluates rugged Japanese mountain gorge riverbed & rocky mossy banks."""
     cx = river_center_x(y)
     hw = river_half_width(y)
     wz = water_surface_z(y)
     dist = np.abs(x - cx)
-    u_norm = dist / hw  # 0 = center, 1 = water edge
+    u_norm = dist / hw
 
-    # Smooth carved channel depth (0.68m deep in center, rising cleanly to banks)
-    channel_depth = 0.72 * np.exp(-((u_norm * 1.15) ** 2.4))
-    # Bank rise beyond shoreline
-    bank_t = np.clip((u_norm - 0.88) / 1.45, 0.0, 1.0)
-    bank_rise = (bank_t * bank_t * (3.0 - 2.0 * bank_t)) * 1.55
+    channel_depth = 0.78 * np.exp(-((u_norm * 1.12) ** 2.4))
+    bank_t = np.clip((u_norm - 0.86) / 1.55, 0.0, 1.0)
+    bank_rise = (bank_t * bank_t * (3.0 - 2.0 * bank_t)) * 1.95
 
-    # Natural terrain undulation along banks
     u_tex = (x / RIVER_SPAN_X + 0.5) % 1.0
     v_tex = (y / RIVER_LEN + 0.5) % 1.0
-    macro = (tileable_fbm(u_tex, v_tex, fx=4, fy=6, octaves=4, seed=55) - 0.5) * 0.42
-    micro = (tileable_fbm(u_tex, v_tex, fx=16, fy=24, octaves=3, seed=73) - 0.5) * 0.09
+    macro = (tileable_fbm(u_tex, v_tex, fx=4, fy=6, octaves=5, seed=55) - 0.5) * 0.65
+    crags = (tileable_fbm(u_tex, v_tex, fx=14, fy=20, octaves=4, seed=73) - 0.5) * 0.22
 
-    # Keep riverbed smooth enough for clear water depth, rougher on banks
-    bank_rough_scale = np.clip(u_norm - 0.3, 0.18, 1.0)
-    return wz - channel_depth + bank_rise + macro * bank_rough_scale + micro
+    bank_rough_scale = np.clip(u_norm - 0.35, 0.16, 1.0)
+    return wz - channel_depth + bank_rise + (macro + crags) * bank_rough_scale
 
 
 def generate_river_textures(size=1024):
     # ------------------------------------------------------------------
-    # A. 1024px RIVERBED & EMBANKMENT PBR (exact world-mapped over X[-7,7], Y[-12,12])
+    # A. 1024px PHOTOREALISTIC GORGE RIVERBED & FOREST FLOOR PBR
+    #    Dark wet river gravel -> jagged bank rock -> damp loam/leaf litter -> dark forest moss
     # ------------------------------------------------------------------
     xs = np.linspace(-RIVER_SPAN_X * 0.5, RIVER_SPAN_X * 0.5, size, dtype=np.float64)
-    ys = np.linspace(RIVER_LEN * 0.5, -RIVER_LEN * 0.5, size, dtype=np.float64)  # row 0 = +Y (UV v=1)
+    ys = np.linspace(RIVER_LEN * 0.5, -RIVER_LEN * 0.5, size, dtype=np.float64)
     xx, yy = np.meshgrid(xs, ys)
 
     z_terr = evaluate_terrain_height(xx, yy)
     z_wat = water_surface_z(yy)
-    depth = z_wat - z_terr  # > 0 underwater, < 0 above water
+    depth = z_wat - z_terr
+    above = -depth
+
+    # Compute real terrain slope to expose dark rock on steep bank cuts!
+    dz_dy, dz_dx = np.gradient(z_terr, RIVER_LEN / size, RIVER_SPAN_X / size)
+    slope = np.sqrt(dz_dx * dz_dx + dz_dy * dz_dy)
 
     uu = np.linspace(0.0, 1.0, size, endpoint=False, dtype=np.float64)
     vv = np.linspace(0.0, 1.0, size, endpoint=False, dtype=np.float64)
     u_g, v_g = np.meshgrid(uu, vv)
 
-    # Cobblestone / river pebbles inside bed & shoreline
-    f1, edge_p, cid = voronoi_pebbles(u_g, v_g, cx=36, cy=60, seed=101)
-    pebble_h = np.clip(1.0 - f1 * 1.35, 0.0, 1.0) * np.clip(edge_p * 6.0, 0.0, 1.0)
-    f_soil = tileable_fbm(u_g, v_g, fx=8, fy=12, octaves=5, seed=111)
-    f_grass = tileable_fbm(u_g, v_g, fx=12, fy=18, octaves=5, seed=121)
+    # Multi-scale river cobbles + finer gravel
+    f1_big, edge_big, cid_big = voronoi_pebbles(u_g, v_g, cx=38, cy=58, seed=101)
+    f1_sm, edge_sm, cid_sm = voronoi_pebbles(u_g, v_g, cx=76, cy=116, seed=109)
+    pebble_h = np.clip(1.0 - f1_big * 1.4, 0.0, 1.0) * np.clip(edge_big * 7.0, 0.0, 1.0) * 0.65 + \
+               np.clip(1.0 - f1_sm * 1.4, 0.0, 1.0) * np.clip(edge_sm * 7.0, 0.0, 1.0) * 0.35
+
+    f_soil = tileable_fbm(u_g, v_g, fx=8, fy=12, octaves=6, seed=111)
+    f_moss = tileable_fbm(u_g, v_g, fx=12, fy=18, octaves=5, seed=121)
+    f_leaves = tileable_fbm(u_g, v_g, fx=28, fy=42, octaves=4, seed=127)
     grit = value_noise_2d(u_g * 256, v_g * 256, 256, 256, seed=131)
 
-    # 1. Underwater & shoreline wet river pebbles (varied slate, grey-brown, ochre river stones)
-    peb_r = (36.0 + cid * 46.0 + f_soil * 20.0) * (0.65 + 0.35 * pebble_h)
-    peb_g = (38.0 + cid * 44.0 + f_soil * 20.0) * (0.65 + 0.35 * pebble_h)
-    peb_b = (38.0 + cid * 40.0 + f_soil * 18.0) * (0.65 + 0.35 * pebble_h)
+    # 1. Dark wet riverbed stones & silt (deep slate, brown-grey, dark olive algae)
+    stone_var = cid_big * 0.65 + cid_sm * 0.35
+    peb_r = (26.0 + stone_var * 42.0 + f_soil * 16.0 + (grit - 0.5) * 14.0) * (0.58 + 0.42 * pebble_h)
+    peb_g = (28.0 + stone_var * 40.0 + f_soil * 16.0 + (grit - 0.5) * 14.0) * (0.58 + 0.42 * pebble_h)
+    peb_b = (28.0 + stone_var * 36.0 + f_soil * 14.0 + (grit - 0.5) * 12.0) * (0.58 + 0.42 * pebble_h)
 
-    # Subtle dark algae/sand tint in deep river center
-    deep_t = np.clip(depth / 0.65, 0.0, 1.0)
-    bed_r = peb_r * (1.0 - deep_t * 0.48) + 18.0 * (deep_t * 0.48)
-    bed_g = peb_g * (1.0 - deep_t * 0.42) + 32.0 * (deep_t * 0.42)
-    bed_b = peb_b * (1.0 - deep_t * 0.45) + 28.0 * (deep_t * 0.45)
+    deep_t = np.clip(depth / 0.72, 0.0, 1.0)
+    bed_r = peb_r * (1.0 - deep_t * 0.55) + 10.0 * (deep_t * 0.55)
+    bed_g = peb_g * (1.0 - deep_t * 0.48) + 20.0 * (deep_t * 0.48)
+    bed_b = peb_b * (1.0 - deep_t * 0.50) + 18.0 * (deep_t * 0.50)
 
-    # 2. Damp dark earthen/gravel bank edge
-    earth_r = 44.0 + f_soil * 32.0 + (grit - 0.5) * 16.0
-    earth_g = 38.0 + f_soil * 26.0 + (grit - 0.5) * 14.0
-    earth_b = 28.0 + f_soil * 18.0 + (grit - 0.5) * 10.0
+    # 2. Exposed damp gorge bank rock & dark forest earth (rich umber/charcoal, fallen brown leaves)
+    leaf_fleck = np.clip((f_leaves - 0.56) * 3.8, 0.0, 1.0)
+    earth_r = 34.0 + f_soil * 28.0 + leaf_fleck * 34.0 + (grit - 0.5) * 18.0
+    earth_g = 28.0 + f_soil * 22.0 + leaf_fleck * 20.0 + (grit - 0.5) * 14.0
+    earth_b = 21.0 + f_soil * 14.0 + leaf_fleck * 8.0 + (grit - 0.5) * 10.0
 
-    # 3. Lush Japanese mossy riverside grass & forest floor on upper banks
-    grass_r = 22.0 + f_grass * 24.0 + (grit - 0.5) * 12.0
-    grass_g = 42.0 + f_grass * 34.0 + (grit - 0.5) * 14.0
-    grass_b = 16.0 + f_grass * 12.0 + (grit - 0.5) * 6.0
+    # 3. Deep shaded Japanese forest moss & dark pine-needle bank ground (NEVER bright pastel green!)
+    forest_r = 18.0 + f_moss * 20.0 + leaf_fleck * 26.0 + (grit - 0.5) * 12.0
+    forest_g = 32.0 + f_moss * 28.0 + leaf_fleck * 14.0 + (grit - 0.5) * 14.0
+    forest_b = 14.0 + f_moss * 11.0 + leaf_fleck * 5.0 + (grit - 0.5) * 6.0
 
-    # Smooth natural height-based transition above waterline
-    above = -depth  # > 0 above water
-    t_earth = np.clip((above - 0.14 + (f_soil - 0.5) * 0.22) / 0.32, 0.0, 1.0)
-    t_grass = np.clip((above - 0.38 + (f_grass - 0.5) * 0.35) / 0.42, 0.0, 1.0)
+    t_earth = np.clip((above - 0.10 + (f_soil - 0.5) * 0.25) / 0.34, 0.0, 1.0)
+    # Steep bank walls stay rocky/earthy instead of turning green!
+    slope_keep_earth = np.clip((slope - 0.38) / 0.35, 0.0, 1.0)
+    t_forest = np.clip((above - 0.45 + (f_moss - 0.5) * 0.40) / 0.55, 0.0, 1.0) * (1.0 - slope_keep_earth * 0.85)
 
     r = bed_r * (1.0 - t_earth) + earth_r * t_earth
     g = bed_g * (1.0 - t_earth) + earth_g * t_earth
     b = bed_b * (1.0 - t_earth) + earth_b * t_earth
 
-    r = r * (1.0 - t_grass) + grass_r * t_grass
-    g = g * (1.0 - t_grass) + grass_g * t_grass
-    b = b * (1.0 - t_grass) + grass_b * t_grass
+    r = r * (1.0 - t_forest) + forest_r * t_forest
+    g = g * (1.0 - t_forest) + forest_g * t_forest
+    b = b * (1.0 - t_forest) + forest_b * t_forest
 
-    # Wet darkening band right at the waterline (-0.05m to +0.28m above water)!
-    wet_mask = np.clip((0.26 - above) / 0.22, 0.0, 1.0)
-    r *= (1.0 - wet_mask * 0.38)
-    g *= (1.0 - wet_mask * 0.36)
-    b *= (1.0 - wet_mask * 0.34)
+    # Strong wet shoreline darkening & glossy wet sheen band (-0.05m to +0.34m above water)
+    wet_mask = np.clip((0.32 - above) / 0.26, 0.0, 1.0)
+    r *= (1.0 - wet_mask * 0.42)
+    g *= (1.0 - wet_mask * 0.40)
+    b *= (1.0 - wet_mask * 0.38)
 
-    # Low roughness on wet shoreline pebbles (~0.20), matte on dry grass (~0.95)
-    rough_bed = (0.20 + f_soil * 0.10) * wet_mask + (0.88 + f_grass * 0.07) * (1.0 - wet_mask)
-    height_bed = pebble_h * (1.0 - t_grass * 0.96) * 0.52 + f_soil * 0.18 + grit * 0.10
+    rough_bed = (0.16 + f_soil * 0.10) * wet_mask + (0.86 + f_moss * 0.09) * (1.0 - wet_mask)
+    height_bed = pebble_h * (1.0 - t_forest * 0.92) * 0.55 + f_soil * 0.22 + leaf_fleck * 0.10 + grit * 0.12
 
     Image.fromarray(np.stack([r, g, b], axis=-1).clip(0, 255).astype(np.uint8), "RGB").save(os.path.join(TEX_DIR, "riverbed_albedo.png"))
-    Image.fromarray((rough_bed * 255.0).clip(30, 250).astype(np.uint8), "L").save(os.path.join(TEX_DIR, "riverbed_roughness.png"))
-    Image.fromarray(height_to_normal_rgb(height_bed, strength=9.5), "RGB").save(os.path.join(TEX_DIR, "riverbed_normal.png"))
+    Image.fromarray((rough_bed * 255.0).clip(25, 250).astype(np.uint8), "L").save(os.path.join(TEX_DIR, "riverbed_roughness.png"))
+    Image.fromarray(height_to_normal_rgb(height_bed, strength=10.5), "RGB").save(os.path.join(TEX_DIR, "riverbed_normal.png"))
 
     # ------------------------------------------------------------------
-    # B. 512px TILEABLE DIRECTIONAL FLOWING WATER NORMAL & STREAK ALBEDO
-    #    Stretched along V (flow direction) so ripples visibly stream downhill!
+    # B. 512px CRISP DIRECTIONAL WATER RIPPLE NORMAL & DEEP EMERALD FLOW ALBEDO
     # ------------------------------------------------------------------
     ws = 512
     wu_1 = np.linspace(0.0, 1.0, ws, endpoint=False, dtype=np.float64)
     wu, wv = np.meshgrid(wu_1, wu_1)
-    # Anisotropic flow ripples: higher frequency across X (u), elongated streaks along Y (v)
-    w_flow1 = tileable_fbm(wu, wv, fx=12, fy=4, octaves=5, seed=301)
-    w_flow2 = tileable_fbm((wu + 0.37) % 1.0, (wv + 0.19) % 1.0, fx=24, fy=8, octaves=4, seed=313)
-    # Subtle diagonal chevron current waves (V-ripples pointing downstream!)
-    chevron = np.sin((wu * 8.0 + wv * 4.0 + w_flow1 * 1.4) * math.tau) * 0.12 + np.sin((-wu * 8.0 + wv * 4.0 + w_flow2 * 1.4) * math.tau) * 0.12
-    water_h = w_flow1 * 0.55 + w_flow2 * 0.30 + chevron * 0.15
-    Image.fromarray(height_to_normal_rgb(water_h, strength=10.5), "RGB").save(os.path.join(TEX_DIR, "water_flow_normal.png"))
+    w_flow1 = tileable_fbm(wu, wv, fx=14, fy=4, octaves=6, seed=301)
+    w_flow2 = tileable_fbm((wu + 0.37) % 1.0, (wv + 0.19) % 1.0, fx=28, fy=10, octaves=5, seed=313)
+    w_micro = value_noise_2d(wu * 96, wv * 48, 96, 48, seed=331)
+    chevron = np.sin((wu * 10.0 + wv * 4.0 + w_flow1 * 1.6) * math.tau) * 0.14 + \
+              np.sin((-wu * 10.0 + wv * 4.0 + w_flow2 * 1.6) * math.tau) * 0.14
+    water_h = w_flow1 * 0.50 + w_flow2 * 0.28 + chevron * 0.14 + w_micro * 0.08
+    Image.fromarray(height_to_normal_rgb(water_h, strength=13.5), "RGB").save(os.path.join(TEX_DIR, "water_flow_normal.png"))
 
-    # Subtle translucent emerald-teal mountain stream tint + bright directional current foam streaks
-    streak = np.clip((w_flow1 * 0.65 + w_flow2 * 0.35 - 0.54) * 3.8, 0.0, 1.0)
-    wr = 32.0 + streak * 165.0
-    wg = 78.0 + streak * 145.0
-    wb = 82.0 + streak * 142.0
-    # Alpha: clear emerald water (~0.56) becoming brighter/more opaque on current streaks (~0.84)
-    wa = (0.52 + streak * 0.34) * 255.0
+    # Realistic deep clear mountain-gorge water (subtle dark emerald-teal + fine bright current glints)
+    streak = np.clip((w_flow1 * 0.6 + w_flow2 * 0.4 - 0.58) * 4.2, 0.0, 1.0)
+    wr = 18.0 + streak * 155.0
+    wg = 46.0 + streak * 145.0
+    wb = 48.0 + streak * 145.0
+    wa = (0.44 + streak * 0.38) * 255.0
     Image.fromarray(np.stack([wr, wg, wb, wa], axis=-1).clip(0, 255).astype(np.uint8), "RGBA").save(os.path.join(TEX_DIR, "water_flow_albedo.png"))
 
     # ------------------------------------------------------------------
-    # C. 512px WHITEWATER RAPIDS & ROCK-WAKE FOAM RIBBON (RGBA)
-    #    Elongated bubbly white foam streaks flowing along V!
+    # C. 512px LACE-LIKE FROTHY WHITEWATER SPRAY & BUBBLE FOAM (NOT SOLID WHITE PAINT!)
     # ------------------------------------------------------------------
-    fm1 = tileable_fbm(wu, wv, fx=10, fy=3, octaves=5, seed=401)
-    fm2 = tileable_fbm(wu, wv, fx=28, fy=8, octaves=4, seed=419)
-    bubbles = value_noise_2d(wu * 96, wv * 48, 96, 48, seed=433)
-    # Soft fade at left/right edges of foam ribbon (u near 0 or 1)
-    edge_fade = np.sin(wu * math.pi) ** 0.7
-    foam_density = np.clip((fm1 * 0.65 + fm2 * 0.35 + bubbles * 0.16 - 0.44) * 3.2, 0.0, 1.0) * edge_fade
-    fr = np.full_like(wu, 242.0)
-    fg = np.full_like(wu, 248.0)
-    fb = np.full_like(wu, 255.0)
-    fa = (foam_density * 235.0).clip(0, 255)
+    fm1 = tileable_fbm(wu, wv, fx=12, fy=3, octaves=6, seed=401)
+    fm2 = tileable_fbm(wu, wv, fx=32, fy=10, octaves=5, seed=419)
+    # Fine lace-like cellular web & tiny spray droplets so water shows THROUGH the foam!
+    f_b, edge_b, _ = voronoi_pebbles(wu, wv, cx=26, cy=10, seed=439)
+    lace = np.clip(1.0 - edge_b * 5.2, 0.0, 1.0)
+    bubbles = value_noise_2d(wu * 128, wv * 64, 128, 64, seed=433)
+    edge_fade = np.sin(wu * math.pi) ** 1.15
+
+    # Wispy frothy filaments rather than thick solid white sheet
+    raw_foam = fm1 * 0.50 + fm2 * 0.30 + lace * 0.25 + bubbles * 0.12
+    foam_density = np.clip((raw_foam - 0.56) * 3.4, 0.0, 1.0) * edge_fade
+    fr = np.full_like(wu, 232.0)
+    fg = np.full_like(wu, 240.0)
+    fb = np.full_like(wu, 244.0)
+    fa = (foam_density * 185.0).clip(0, 255)
     Image.fromarray(np.stack([fr, fg, fb, fa], axis=-1).astype(np.uint8), "RGBA").save(os.path.join(TEX_DIR, "water_foam_rgba.png"))
 
-    print("[TEX] Generated 1024px riverbed PBR + 512px directional flowing water & whitewater foam maps")
+    # ------------------------------------------------------------------
+    # D. 256px REALISTIC DARK WET RIVER BOULDER TEXTURE (dark charcoal wet slate + subtle crevice moss)
+    # ------------------------------------------------------------------
+    bs = 512
+    bu1 = np.linspace(0.0, 1.0, bs, endpoint=False, dtype=np.float64)
+    bu, bv = np.meshgrid(bu1, bu1)
+    bf1 = tileable_fbm(bu, bv, fx=6, fy=6, octaves=6, seed=501)
+    bf2 = tileable_fbm(bu, bv, fx=24, fy=24, octaves=4, seed=511)
+    bgrit = value_noise_2d(bu * 256, bv * 256, 256, 256, seed=521)
+    # Subtle dark olive moss ONLY on very top crown (bv < 0.24) + wet glossy dark base (bv > 0.55)
+    moss_m = np.clip(((0.24 - bv) * 3.2 + (bf1 - 0.52) * 1.8), 0.0, 1.0)
+    wet_b = np.clip((bv - 0.50) * 3.0, 0.0, 1.0)
+
+    sr = (38.0 + bf1 * 28.0 + bf2 * 14.0 + (bgrit - 0.5) * 16.0) * (1.0 - wet_b * 0.45)
+    sg = (40.0 + bf1 * 28.0 + bf2 * 14.0 + (bgrit - 0.5) * 16.0) * (1.0 - wet_b * 0.44)
+    sb = (43.0 + bf1 * 29.0 + bf2 * 15.0 + (bgrit - 0.5) * 16.0) * (1.0 - wet_b * 0.42)
+
+    mr = 20.0 + bf1 * 14.0 + bgrit * 10.0
+    mg = 34.0 + bf1 * 20.0 + bgrit * 12.0
+    mb = 14.0 + bf1 * 8.0 + bgrit * 5.0
+
+    br = sr * (1.0 - moss_m * 0.78) + mr * (moss_m * 0.78)
+    bg = sg * (1.0 - moss_m * 0.78) + mg * (moss_m * 0.78)
+    bb = sb * (1.0 - moss_m * 0.78) + mb * (moss_m * 0.78)
+    # Very wet dark base (roughness ~0.18), damp satin mid (~0.58), matte moss top (~0.94)
+    brough = (0.58 + bf2 * 0.16) * (1.0 - wet_b) + 0.18 * wet_b
+    brough = brough * (1.0 - moss_m) + 0.94 * moss_m
+    bheight = bf1 * 0.42 + bf2 * 0.28 + bgrit * 0.16 + moss_m * 0.14
+
+    Image.fromarray(np.stack([br, bg, bb], axis=-1).clip(0, 255).astype(np.uint8), "RGB").save(os.path.join(TEX_DIR, "gorge_boulder_albedo.png"))
+    Image.fromarray((brough * 255.0).clip(20, 250).astype(np.uint8), "L").save(os.path.join(TEX_DIR, "gorge_boulder_roughness.png"))
+    Image.fromarray(height_to_normal_rgb(bheight, strength=11.0), "RGB").save(os.path.join(TEX_DIR, "gorge_boulder_normal.png"))
+
+    print("[TEX] Generated photorealistic 1024px gorge riverbed + water + lace foam + wet boulder PBR maps")
 
 
 # ==============================================================================
-# 2. BLENDER 4.0 MATERIALS (GLB-READY + CYCLES TRANSMISSIVE WATER)
+# 2. BLENDER 4.0 MATERIALS
 # ==============================================================================
 def load_img(path, colorspace="sRGB"):
     img = bpy.data.images.load(path, check_existing=True)
@@ -289,7 +329,7 @@ def make_riverbed_material():
     tn = nodes.new("ShaderNodeTexImage")
     tn.image = load_img(os.path.join(TEX_DIR, "riverbed_normal.png"), "Non-Color")
     nm = nodes.new("ShaderNodeNormalMap")
-    nm.inputs["Strength"].default_value = 1.45
+    nm.inputs["Strength"].default_value = 1.65
     links.new(tn.outputs["Color"], nm.inputs["Color"])
     links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
@@ -307,11 +347,11 @@ def make_water_material(for_cycles=False):
     out = nodes.new("ShaderNodeOutputMaterial")
     bsdf = nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.inputs["Metallic"].default_value = 0.0
-    bsdf.inputs["Roughness"].default_value = 0.03
+    bsdf.inputs["Roughness"].default_value = 0.02
     bsdf.inputs["IOR"].default_value = 1.333
     if for_cycles and "Transmission Weight" in bsdf.inputs:
-        bsdf.inputs["Transmission Weight"].default_value = 0.92
-        bsdf.inputs["Base Color"].default_value = (0.16, 0.42, 0.44, 1.0)
+        bsdf.inputs["Transmission Weight"].default_value = 0.94
+        bsdf.inputs["Base Color"].default_value = (0.14, 0.34, 0.34, 1.0)
     else:
         ta = nodes.new("ShaderNodeTexImage")
         ta.image = load_img(os.path.join(TEX_DIR, "water_flow_albedo.png"), "sRGB")
@@ -321,7 +361,7 @@ def make_water_material(for_cycles=False):
     tn = nodes.new("ShaderNodeTexImage")
     tn.image = load_img(os.path.join(TEX_DIR, "water_flow_normal.png"), "Non-Color")
     nm = nodes.new("ShaderNodeNormalMap")
-    nm.inputs["Strength"].default_value = 1.65
+    nm.inputs["Strength"].default_value = 1.85
     links.new(tn.outputs["Color"], nm.inputs["Color"])
     links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
@@ -339,7 +379,7 @@ def make_foam_material():
 
     out = nodes.new("ShaderNodeOutputMaterial")
     bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.35
+    bsdf.inputs["Roughness"].default_value = 0.42
     bsdf.inputs["Metallic"].default_value = 0.0
 
     ta = nodes.new("ShaderNodeTexImage")
@@ -362,17 +402,17 @@ def make_river_boulder_material():
     bsdf.inputs["Metallic"].default_value = 0.0
 
     ta = nodes.new("ShaderNodeTexImage")
-    ta.image = load_img(os.path.join(ROCK_TEX_DIR, "rock_river_moss_albedo.png"), "sRGB")
+    ta.image = load_img(os.path.join(TEX_DIR, "gorge_boulder_albedo.png"), "sRGB")
     links.new(ta.outputs["Color"], bsdf.inputs["Base Color"])
 
     tr = nodes.new("ShaderNodeTexImage")
-    tr.image = load_img(os.path.join(ROCK_TEX_DIR, "rock_river_moss_roughness.png"), "Non-Color")
+    tr.image = load_img(os.path.join(TEX_DIR, "gorge_boulder_roughness.png"), "Non-Color")
     links.new(tr.outputs["Color"], bsdf.inputs["Roughness"])
 
     tn = nodes.new("ShaderNodeTexImage")
-    tn.image = load_img(os.path.join(ROCK_TEX_DIR, "rock_river_moss_normal.png"), "Non-Color")
+    tn.image = load_img(os.path.join(TEX_DIR, "gorge_boulder_normal.png"), "Non-Color")
     nm = nodes.new("ShaderNodeNormalMap")
-    nm.inputs["Strength"].default_value = 1.55
+    nm.inputs["Strength"].default_value = 1.65
     links.new(tn.outputs["Color"], nm.inputs["Color"])
     links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
@@ -385,15 +425,16 @@ def make_reed_material():
     mat.use_backface_culling = False
     nt = mat.node_tree
     bsdf = nt.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.12, 0.24, 0.08, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.72
+    # Deep dark forest sedge green (NOT pale lime!)
+    bsdf.inputs["Base Color"].default_value = (0.048, 0.11, 0.032, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.78
     return mat
 
 
 # ==============================================================================
-# 3. BUILD CARVED RIVERBED, FLOW-UV WATER SURFACE, WHITEWATER FOAM, BOULDERS & REEDS
+# 3. BUILD GORGE RIVERBED, FLOW-UV WATER SURFACE, LACE FOAM, FRACTURED BOULDERS & REEDS
 # ==============================================================================
-def build_riverbed_mesh(mat, col, nx=120, ny=160):
+def build_riverbed_mesh(mat, col, nx=140, ny=180):
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.verify()
 
@@ -419,7 +460,6 @@ def build_riverbed_mesh(mat, col, nx=120, ny=160):
             f.smooth = True
             u0 = ix / (nx - 1)
             u1 = (ix + 1) / (nx - 1)
-            # iy=0 is +Y (top of riverbed PNG -> UV v=1.0)
             tv0 = 1.0 - iy / (ny - 1)
             tv1 = 1.0 - (iy + 1) / (ny - 1)
             for lp, uv in zip(f.loops, ((u0, tv0), (u0, tv1), (u1, tv1), (u1, tv0))):
@@ -435,8 +475,8 @@ def build_riverbed_mesh(mat, col, nx=120, ny=160):
     return obj
 
 
-def build_water_surface_mesh(mat, col, nu=36, nv=140):
-    """Flow-aligned S-curve water surface (UV.y strictly increases upstream -> scrolling UV.y animates flow!)."""
+def build_water_surface_mesh(mat, col, nu=44, nv=160):
+    """Flow-aligned S-curve water surface with realistic directional current wave ripples."""
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.verify()
 
@@ -447,14 +487,13 @@ def build_water_surface_mesh(mat, col, nu=36, nv=140):
     for iv in range(nv):
         y = float(ys[iv])
         cx = float(river_center_x(y))
-        # Extend slightly into banks so zero gaps ever appear along shoreline
         hw = float(river_half_width(y)) * 1.18
         wz = float(water_surface_z(y))
         row = []
         for iu in range(nu):
             x = cx + float(us[iu]) * hw
-            # Tiny sculpted current waves along flow direction
-            wave = 0.018 * math.sin(y * 2.8 + x * 1.6) + 0.010 * math.cos(y * 5.2 - x * 2.4)
+            # Natural current wavelets + choppier ripples over riffles
+            wave = 0.022 * math.sin(y * 3.1 + x * 1.8) + 0.014 * math.cos(y * 6.4 - x * 3.2)
             row.append(bm.verts.new((x, y, wz + wave)))
         grid.append(row)
 
@@ -466,9 +505,8 @@ def build_water_surface_mesh(mat, col, nu=36, nv=140):
             v01 = grid[iv + 1][iu]
             f = bm.faces.new((v00, v01, v11, v10))
             f.smooth = True
-            u0 = iu / (nu - 1) * 1.5
-            u1 = (iu + 1) / (nu - 1) * 1.5
-            # V tiles 6x along the 24m river length (scroll -V in Three.js -> flows +Y to -Y!)
+            u0 = iu / (nu - 1) * 1.6
+            u1 = (iu + 1) / (nu - 1) * 1.6
             tv0 = (1.0 - iv / (nv - 1)) * 6.0
             tv1 = (1.0 - (iv + 1) / (nv - 1)) * 6.0
             for lp, uv in zip(f.loops, ((u0, tv0), (u0, tv1), (u1, tv1), (u1, tv0))):
@@ -485,7 +523,7 @@ def build_water_surface_mesh(mat, col, nu=36, nv=140):
 
 
 def build_river_boulders_and_foam(boulder_mat, foam_mat, col):
-    """Places 24 fractured angular river boulders along banks & mid-stream + trailing whitewater foam wakes!"""
+    """Places 42 rugged fractured gorge boulders (banks + mid-stream + submerged cobbles) & wispy whitewater wakes."""
     rng = random.Random(707)
     bm_boulders = bmesh.new()
     bm_foam = bmesh.new()
@@ -494,20 +532,20 @@ def build_river_boulders_and_foam(boulder_mat, foam_mat, col):
     def add_fractured_boulder(center, radii, seed):
         r_loc = random.Random(seed)
         bm_tmp = bmesh.new()
-        bmesh.ops.create_icosphere(bm_tmp, subdivisions=2, radius=1.2)
-        for _ in range(15):
+        bmesh.ops.create_icosphere(bm_tmp, subdivisions=2, radius=1.25)
+        for _ in range(18):
             n = Vector((r_loc.gauss(0, 1), r_loc.gauss(0, 1), r_loc.gauss(0.15, 0.85))).normalized()
-            d = r_loc.uniform(0.58, 0.96)
+            d = r_loc.uniform(0.55, 0.96)
             res = bmesh.ops.bisect_plane(bm_tmp, geom=bm_tmp.verts[:] + bm_tmp.edges[:] + bm_tmp.faces[:], plane_co=n * d, plane_no=n, clear_outer=True)
             ce = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
             if ce:
                 bmesh.ops.holes_fill(bm_tmp, edges=ce)
         bmesh.ops.subdivide_edges(bm_tmp, edges=bm_tmp.edges[:], cuts=2, use_grid_fill=True)
-        rot = Euler((r_loc.uniform(-0.2, 0.2), r_loc.uniform(-0.2, 0.2), r_loc.uniform(0, math.tau))).to_matrix()
+        rot = Euler((r_loc.uniform(-0.22, 0.22), r_loc.uniform(-0.22, 0.22), r_loc.uniform(0, math.tau))).to_matrix()
         rx, ry, rz = radii
         for v in bm_tmp.verts:
             p = v.co
-            crag = 1.0 + 0.08 * math.sin(p.x * 5.0 + seed) * math.cos(p.y * 5.0 - p.z * 4.0)
+            crag = 1.0 + 0.11 * math.sin(p.x * 5.2 + seed) * math.cos(p.y * 4.8 - p.z * 4.2) + 0.05 * math.sin(p.z * 9.5 + p.x * 7.0)
             p = Vector((p.x * rx * crag, p.y * ry * crag, p.z * rz * crag))
             v.co = (rot @ p) + center
 
@@ -527,18 +565,15 @@ def build_river_boulders_and_foam(boulder_mat, foam_mat, col):
         bpy.data.meshes.remove(m_tmp)
 
     def add_foam_wake_ribbon(start_x, start_y, width, length, segs=22):
-        """Creates a curved whitewater foam wake trailing downstream (-Y) with feathered start/end dips."""
         rows = []
         for i in range(segs + 1):
             t = i / segs
             y = start_y - t * length
             drift = float(river_center_x(y) - river_center_x(start_y)) * 0.65
             cx = start_x + drift
-            # Smooth teardrop profile: emerges organically, fans out, then trails to a fine point
-            env = math.sin(t * math.pi) ** 0.75
-            w = width * (0.22 + 0.92 * env)
-            # Dip very start (t<0.08) and tail (t>0.85) slightly under water surface to eliminate hard seam!
-            z_off = 0.028 * env - 0.012 * (1.0 - env)
+            env = math.sin(t * math.pi) ** 0.85
+            w = width * (0.18 + 0.88 * env)
+            z_off = 0.026 * env - 0.015 * (1.0 - env)
             wz = float(water_surface_z(y)) + z_off
             v_l = bm_foam.verts.new((cx - w * 0.5, y, wz))
             v_r = bm_foam.verts.new((cx + w * 0.5, y, wz))
@@ -551,46 +586,45 @@ def build_river_boulders_and_foam(boulder_mat, foam_mat, col):
             for lp, uv in zip(f.loops, ((0.0, 1.0 - t0), (0.0, 1.0 - t1), (1.0, 1.0 - t1), (1.0, 1.0 - t0))):
                 lp[uv_f].uv = uv
 
-    # 1. Place 8 hero mid-stream boulders with unmistakable downstream whitewater foam wakes!
-    mid_stream_ys = [8.5, 5.2, 3.6, 1.0, -1.8, -4.1, -6.8, -9.2]
+    # 1. 9 hero mid-stream boulders with wispy frothy downstream wakes
+    mid_stream_ys = [9.2, 6.2, 3.8, 1.4, -1.2, -3.9, -6.2, -8.4, -10.2]
     for i, by in enumerate(mid_stream_ys):
         cx = float(river_center_x(by))
         hw = float(river_half_width(by))
-        offset = rng.uniform(-0.55, 0.55) * hw
+        offset = rng.uniform(-0.56, 0.56) * hw
         bx = cx + offset
         wz = float(water_surface_z(by))
-        rx = rng.uniform(0.45, 0.85)
-        ry = rng.uniform(0.42, 0.78)
-        rz = rng.uniform(0.38, 0.62)
-        add_fractured_boulder(Vector((bx, by, wz - 0.14)), (rx, ry, rz), seed=800 + i)
-        # Trailing whitewater wake curling downstream behind the rock!
-        add_foam_wake_ribbon(bx, by + ry * 0.35, width=rx * 1.9, length=rng.uniform(2.6, 4.4))
+        rx = rng.uniform(0.48, 0.92)
+        ry = rng.uniform(0.44, 0.84)
+        rz = rng.uniform(0.36, 0.66)
+        add_fractured_boulder(Vector((bx, by, wz - 0.16)), (rx, ry, rz), seed=800 + i)
+        add_foam_wake_ribbon(bx, by + ry * 0.28, width=rx * 1.65, length=rng.uniform(2.4, 3.9))
 
-    # 2. Add 2 wide riffle rapids foam bands across the natural elevation drops (y=3.8 and y=-4.0)
+    # 2. 2 subtle riffle rapids foam bands across elevation drops
     for ry_drop in (3.9, -3.9):
         cx = float(river_center_x(ry_drop))
         hw = float(river_half_width(ry_drop))
-        add_foam_wake_ribbon(cx, ry_drop + 0.4, width=hw * 1.65, length=3.6)
+        add_foam_wake_ribbon(cx, ry_drop + 0.35, width=hw * 1.45, length=3.2)
 
-    # 3. Place 18 riverbank boulders lining both left & right shorelines
-    for i in range(18):
+    # 3. 34 dense rugged gorge bank boulders lining BOTH shorelines & rocky cutbanks
+    for i in range(34):
         side = -1.0 if i % 2 == 0 else 1.0
-        by = -10.8 + (i / 17.0) * 21.6 + rng.uniform(-0.4, 0.4)
+        by = -11.4 + (i / 33.0) * 22.8 + rng.uniform(-0.35, 0.35)
         cx = float(river_center_x(by))
         hw = float(river_half_width(by))
-        bx = cx + side * (hw * rng.uniform(0.88, 1.32))
+        bx = cx + side * (hw * rng.uniform(0.84, 1.42))
         bz = float(evaluate_terrain_height(np.array([bx]), np.array([by]))[0])
-        rx = rng.uniform(0.42, 1.05)
-        ry = rng.uniform(0.40, 0.92)
-        rz = rng.uniform(0.34, 0.72)
-        add_fractured_boulder(Vector((bx, by, bz + rz * 0.18)), (rx, ry, rz), seed=900 + i)
+        rx = rng.uniform(0.45, 1.25)
+        ry = rng.uniform(0.42, 1.12)
+        rz = rng.uniform(0.35, 0.88)
+        add_fractured_boulder(Vector((bx, by, bz + rz * 0.14)), (rx, ry, rz), seed=900 + i)
 
     m_b = bpy.data.meshes.new("River_Boulders")
     bm_boulders.normal_update()
     bm_boulders.to_mesh(m_b)
     bm_boulders.free()
     m_b.use_auto_smooth = True
-    m_b.auto_smooth_angle = math.radians(38.0)
+    m_b.auto_smooth_angle = math.radians(36.0)
     obj_b = bpy.data.objects.new("River_Boulders", m_b)
     obj_b.data.materials.append(boulder_mat)
     col.objects.link(obj_b)
@@ -607,32 +641,32 @@ def build_river_boulders_and_foam(boulder_mat, foam_mat, col):
 
 
 def build_bank_reeds(reed_mat, col):
-    """Places natural riverside grass/sedge tufts along both embankments."""
+    """Dense natural dark-green arching riverside sedge clumps tucked around bank boulders."""
     rng = random.Random(606)
     bm = bmesh.new()
-    for i in range(65):
+    for i in range(95):
         side = -1.0 if i % 2 == 0 else 1.0
-        ry = rng.uniform(-11.2, 11.2)
+        ry = rng.uniform(-11.4, 11.4)
         cx = float(river_center_x(ry))
         hw = float(river_half_width(ry))
-        rx = cx + side * (hw * rng.uniform(1.08, 1.85))
+        rx = cx + side * (hw * rng.uniform(1.02, 1.95))
         if abs(rx) > RIVER_SPAN_X * 0.48:
             continue
         rz = float(evaluate_terrain_height(np.array([rx]), np.array([ry]))[0])
-        base = Vector((rx, ry, rz - 0.04))
-        # 5 arching grass blades per tuft
-        for b_i in range(5):
+        base = Vector((rx, ry, rz - 0.05))
+        # 8 fine arching dark sedge blades per natural clump
+        for _ in range(8):
             ang = rng.uniform(0, math.tau)
-            bh = rng.uniform(0.32, 0.72)
-            bw = 0.038
-            lean = rng.uniform(0.12, 0.28)
+            bh = rng.uniform(0.28, 0.72)
+            bw = 0.024
+            lean = rng.uniform(0.18, 0.42)
             dx, dy = math.cos(ang), math.sin(ang)
             px, py = -dy * bw, dx * bw
             v0 = bm.verts.new(base + Vector((-px, -py, 0.0)))
             v1 = bm.verts.new(base + Vector((px, py, 0.0)))
-            v2 = bm.verts.new(base + Vector((dx * lean * 0.45 + px * 0.5, dy * lean * 0.45 + py * 0.5, bh * 0.55)))
-            v3 = bm.verts.new(base + Vector((dx * lean * 0.45 - px * 0.5, dy * lean * 0.45 - py * 0.5, bh * 0.55)))
-            vt = bm.verts.new(base + Vector((dx * lean, dy * lean, bh)))
+            v2 = bm.verts.new(base + Vector((dx * lean * 0.45 + px * 0.5, dy * lean * 0.45 + py * 0.5, bh * 0.62)))
+            v3 = bm.verts.new(base + Vector((dx * lean * 0.45 - px * 0.5, dy * lean * 0.45 - py * 0.5, bh * 0.62)))
+            vt = bm.verts.new(base + Vector((dx * lean, dy * lean, bh * 0.88)))
             bm.faces.new((v0, v1, v2, v3))
             bm.faces.new((v3, v2, vt))
 
@@ -647,10 +681,9 @@ def build_bank_reeds(reed_mat, col):
 
 
 # ==============================================================================
-# 4. EXPORT GLB + CYCLES RAYTRACED SHOWCASE RENDER
+# 4. EXPORT GLB + CINEMATIC EYE-LEVEL CYCLES SHOWCASE RENDER
 # ==============================================================================
 def setup_cycles_render(water_obj, cycles_water_mat):
-    # Swap in physically refractive Cycles water shader for the raytraced showcase render
     water_obj.data.materials[0] = cycles_water_mat
 
     world = bpy.data.worlds.new("RiverWorld")
@@ -660,23 +693,23 @@ def setup_cycles_render(water_obj, cycles_water_mat):
     nt.nodes.clear()
     w_out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 0.72
+    bg.inputs["Strength"].default_value = 0.68
     sky = nt.nodes.new("ShaderNodeTexSky")
     sky.sky_type = "NISHITA"
-    sky.sun_elevation = math.radians(26.0)  # Bright sunlit reflections sparkling on flowing ripples!
-    sky.sun_rotation = math.radians(142.0)
-    sky.air_density = 1.2
-    sky.dust_density = 1.0
+    sky.sun_elevation = math.radians(17.5)  # Low cinematic afternoon sun catching specular water glints!
+    sky.sun_rotation = math.radians(118.0)
+    sky.air_density = 1.4
+    sky.dust_density = 1.2
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], w_out.inputs["Surface"])
 
-    # Hero downstream-looking upstream camera showing the full S-curve flow, riffles & rock wakes
+    # Low human-scale cinematic camera angle looking upstream along the rocky gorge!
     cam_data = bpy.data.cameras.new("RiverCam")
-    cam_data.lens = 34.0
+    cam_data.lens = 40.0
     cam_obj = bpy.data.objects.new("RiverCam", cam_data)
     bpy.context.scene.collection.objects.link(cam_obj)
-    cam_obj.location = Vector((4.8, -14.8, 5.2))
-    cam_obj.rotation_euler = (Vector((-0.3, 1.5, 0.5)) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
+    cam_obj.location = Vector((3.2, -13.2, 2.95))
+    cam_obj.rotation_euler = (Vector((-0.3, 2.8, 0.72)) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam_obj
 
     scene = bpy.context.scene
@@ -688,13 +721,13 @@ def setup_cycles_render(water_obj, cycles_water_mat):
     scene.cycles.diffuse_bounces = 3
     scene.cycles.glossy_bounces = 4
     scene.cycles.transmission_bounces = 6
-    scene.cycles.transparent_max_bounces = 14
+    scene.cycles.transparent_max_bounces = 16
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
     scene.render.filepath = RENDER_PATH
     scene.render.image_settings.file_format = "PNG"
     scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
-    scene.view_settings.exposure = -1.55
+    scene.view_settings.exposure = -1.92
 
 
 def main():
