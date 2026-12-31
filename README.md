@@ -1,6 +1,6 @@
 # 3d-assets
 
-Blender + Three.js で制作した **3Dアセット統合コレクション（全39種）**。  
+Blender + Three.js で制作した **3Dアセット統合コレクション（全40種）**。
 すべてのアセットが **`1 unit = 1 m`** 基準・PBR マテリアルで構成されており、Unity / Blender / Three.js へ `.glb`（glTF 2.0 バイナリ）としてそのまま持ち込めます。
 
 公開ページ: https://city-building-assets.vercel.app
@@ -11,7 +11,8 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 
 ```text
 3d-assets/
-├── index.html          # 統合ポータル（8カテゴリのビューアと3Dの街へ移動）
+├── index.html          # 統合ポータル（8カテゴリのビューア、GRAVIS、3Dの街へ移動）
+├── gravis/             # GRAVIS 05（操作版・GLB・音付き動画）
 ├── city/               # 1. 街並み・建物アセット（全14種・.glb / .blend）
 ├── nature/             # 2. 自然・樹木アセット（全7種・Blender 5.3 .glb / .blend）
 ├── mountain/           # 3. 山岳・自然ジオラマ（全1セット・Blender 4.0 .glb / .blend）
@@ -22,6 +23,8 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 ├── vehicles/           # 8. 車アセット（全3種・Blender 5.3 .glb / .blend）
 └── town/               # 上のアセットを並べた、歩いて探索できる3Dの街
 ```
+
+**[GRAVIS 05 を操作する](https://city-building-assets.vercel.app/gravis/)** ｜ [音付き動画](https://city-building-assets.vercel.app/gravis/GRAVIS-05.mp4) ｜ [GLB](gravis/Gravis.glb) ｜ [操作と編集方法](gravis/README.md)
 
 ## 収録パック一覧
 
