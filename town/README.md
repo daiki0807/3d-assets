@@ -20,6 +20,8 @@
 | ジャンプ | `Space` | 「ジャンプ」 |
 | 視点の切り替え／地図 | `V` ／ `M` | 画面のボタン／右上の地図 |
 
+パソコンでは、歩いている間も画面の左下に操作ガイドが出ます（押しているキーが光ります）。`H` か見出しのクリックで、かくしたり出したりできます。
+
 動きが重いときは自動で画質を下げます。「軽くする」を押すと影も消えます。
 
 ## GRAVISで遊ぶ
@@ -37,19 +39,28 @@
 | :--- | :--- |
 | `js/layout.js` | 街の地図（建物・木・電柱などの置き場所、当たり判定） |
 | `js/world.js` | 地面・里山・神社・空などの見た目 |
-| `js/traffic.js` | 信号・車・通行人 |
+| `js/traffic.js` | 信号・車・通行人の通り道 |
+| `js/people.js` / `js/gait.js` | 人の描画と動き（待つ・歩く・走る・ジャンプ） / 歩き方の計算 |
 | `js/controls.js` / `js/main.js` | 入力 / 移動・カメラ・画面表示 |
 | `models/town_assets.glb` / `.json` | 街用に軽くまとめたモデルと、寸法・当たり判定のデータ |
 | `blender/build_town_models.py` | 上の2つを各フォルダの `.glb` から作るスクリプト |
+| `models/townspeople.glb` | 街の人4体（骨つき。近く用と遠く用） |
+| `blender/build_townspeople.py` | 街の人を作るスクリプト（形は `body_kit.py`、服と髪は `townspeople_looks.py`） |
 
 山（`mountain/`）、祭具（`itako-ritual/`）、地面の模様（`city/blender/textures/`）、芝生と遠くの木（`nature/blender/textures/` の `lawn.jpg`・`far_trees.png`）は、元のフォルダのファイルを直接読み込みます。
 
 ## 街用モデルの作り直し
 
-建物・自然・人・車の `.glb` を変えたときは、次を実行すると街にも反映されます。
+建物・自然・車の `.glb` を変えたときは、次を実行すると街にも反映されます。
 
 ```bash
 blender --background --python town/blender/build_town_models.py
+```
+
+街の人は `people/` のモデルとは別に、街専用のものを計算で作っています。形や服を変えたときは、次を実行します。
+
+```bash
+blender --background --factory-startup --python town/blender/build_townspeople.py
 ```
 
 ローカルで見るときは、リポジトリのルートで `python3 -m http.server 8080` を実行し、http://localhost:8080/town/ を開きます。

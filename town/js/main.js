@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { buildLayout, groundY, inBounds, AREAS, SPOTS, ROAD_X, ROAD_Z, ROAD_HALF, BLOCKS, TERRACE, CURB } from './layout.js';
 import { loadGLB, primitives, instanced, matrixOf, buildGround, buildHills, buildGrass, buildExtras, buildSky, MOODS } from './world.js';
-import { createSignals, createCars, createPeople, createAvatar } from './traffic.js';
+import { createSignals, createCars, createPeople } from './traffic.js';
+import { buildPeople, createAvatar } from './people.js';
 import { createVisibility } from './visibility.js';
 import { createInput } from './controls.js';
 import { PART_DEFINITIONS } from '../../itako-ritual/js/parts/index.js';
@@ -72,11 +73,14 @@ function setMood(name) {
 async function load() {
   metaData = await (await fetch('./models/town_assets.json')).json();
   layout = buildLayout(metaData);
+  const folk = loadGLB('./models/townspeople.glb');
+  folk.catch(() => {}); // 失敗は下の await で受け取る
   const gltf = await loadGLB('./models/town_assets.glb', (e) => {
-    const p = Math.min(1, e.loaded / (e.total || 11039120));
+    const p = Math.min(1, e.loaded / (e.total || 9080456));
     $('bar').style.width = `${p * 100}%`;
     $('status').textContent = p < 1 ? `街を読み込んでいます… ${Math.round(p * 100)}%` : '建物を並べています…';
   });
+  buildPeople((await folk).scene);
   rootNode = gltf.scene;
   const mats = {};
   rootNode.traverse((o) => { if (o.isMesh) mats[o.material.name] = o.material; });
@@ -103,7 +107,7 @@ async function load() {
   }
   signals = createSignals(scene, rootNode, layout.signals);
   cars = createCars(scene, rootNode, metaData, layout.parked, signals);
-  crowd = createPeople(scene, rootNode, metaData);
+  crowd = createPeople(scene, touchDevice);
   scene.traverse((o) => {
     const m = o.material;
     if (!m || Array.isArray(m) || !m.emissive || glowing.has(m)) return;
@@ -113,7 +117,7 @@ async function load() {
   setMood('day');
   if (selected === 'gravis') {
     // Keep rendering the overview while the optional character downloads.
-    avatar = createAvatar(rootNode, metaData, 'hoodie_youth');
+    avatar = createAvatar('hoodie_youth');
     scene.add(avatar);
   }
   pickAvatar(selected);
@@ -154,7 +158,7 @@ async function pickAvatar(name) {
     }
   } else hero = null;
   if (avatar) scene.remove(avatar);
-  avatar = hero ? hero.avatar : createAvatar(rootNode, metaData, name);
+  avatar = hero ? hero.avatar : createAvatar(name);
   scene.add(avatar);
   if (hero) { hero.setMood(mood); renderer.compile(scene, camera); }
   $('start').disabled = false;
@@ -415,7 +419,7 @@ function update(dt) {
     camera.lookAt(0, 4, -8);
   }
   visibility.update(camera, player, lite ? 0 : touchDevice ? 13 : 23);
-  crowd.update(dt, player, visibility.visible);
+  crowd.update(dt, player, camera.position, visibility.visible);
   cars.update(dt, [player], visibility.visible);
   // 影と街灯は、今いる場所のまわりだけ
   const m = MOODS[mood], cx = started ? player.x : 0, cz = started ? player.z : 0;
@@ -457,6 +461,7 @@ function update(dt) {
 $('start').onclick = () => {
   started = true; input.enabled = true;
   $('powers').hidden = !hero;
+  document.querySelectorAll('.hero-key').forEach((k) => { k.hidden = !hero; });
   if (hero) updatePowers();
   teleport(SPOTS[0]);
   document.body.classList.add('playing');
@@ -506,6 +511,18 @@ $('litebtn').onclick = setLite;
 $('mini').onclick = () => toggleMap(true);
 $('mapclose').onclick = () => toggleMap(false);
 $('jump').onpointerdown = (e) => { e.preventDefault(); input.jump = true; };
+// 操作ガイド（パソコンだけ）。Hキーか見出しで、出したりかくしたりできる
+const setGuide = (open) => {
+  $('guidelist').hidden = !open; $('guide').classList.toggle('closed', !open);
+  $('guidebtn').setAttribute('aria-expanded', open); $('guidehint').textContent = open ? 'でかくす' : 'でひらく'; $('guidebtn').blur();
+};
+$('guidebtn').onclick = () => setGuide($('guidelist').hidden);
+const guideKeys = [...document.querySelectorAll('#guide [data-key]')].map((el) => [el, el.dataset.key.split(' ')]);
+const light = (code, on) => { for (const [el, codes] of guideKeys) if (codes.includes(code)) el.classList.toggle('on', on); };
+addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey) light(e.code, true); });
+addEventListener('keyup', (e) => light(e.code, false));
+addEventListener('blur', () => guideKeys.forEach(([el]) => el.classList.remove('on')));
+
 addEventListener('keydown', (e) => {
   if (!started || e.repeat || e.metaKey || e.ctrlKey) return;
   if (hero && input.enabled) {
@@ -514,6 +531,7 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyV') setView();
   if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'KeyH') setGuide($('guidelist').hidden);
   if (e.code === 'Escape' && !$('map').hidden) toggleMap(false);
 });
 

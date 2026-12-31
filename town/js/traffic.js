@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { makeLoop, BLOCKS, ROAD_HALF, CURB } from './layout.js';
 import { primitives, instanced } from './world.js';
+import { PEOPLE, createCrowdSets } from './people.js';
 
 const PAINTS = [0xf2f2ef, 0x20242c, 0x8d1f24, 0x2b4a78, 0xb9bec5, 0x3f5d52, 0xd8c9a6, 0x56606e];
-const PEOPLE = ['salaryman', 'casual_woman', 'hoodie_youth', 'coat_woman'];
 const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3();
 
@@ -136,44 +136,8 @@ export function createCars(scene, root, meta, parked, signals) {
   };
 }
 
-// --- 人の部品。スカートで脚が短い人は、腰の高さから振れるように支点を上げる ---
-const PARTS = ['Body', 'Arm_L', 'Arm_R', 'Leg_L', 'Leg_R'];
-function personParts(root, meta, name) {
-  return PARTS.map((part) => {
-    const piv = [...meta[name].pivots[part]];
-    let prims = primitives(root, `${name}__${part}`);
-    if (part.startsWith('Leg') && piv[1] < .7) {
-      const lift = .8 - piv[1];
-      prims = prims.map((p) => ({ ...p, geometry: p.geometry.clone().translate(0, -lift, 0) }));
-      piv[1] = .8;
-    }
-    return { part, piv, prims, stride: meta[name].pivots.Leg_L[1] < .7 ? .3 : .52 };
-  });
-}
-const swing = (part, phase, amount, stride) => {
-  const a = Math.sin(phase) * amount;
-  return part === 'Leg_L' ? a * stride : part === 'Leg_R' ? -a * stride : part === 'Arm_L' ? -a * .5 : part === 'Arm_R' ? a * .38 : 0;
-};
-
-export function createAvatar(root, meta, name) {
-  const g = new THREE.Group(), parts = personParts(root, meta, name).map((p) => {
-    const n = new THREE.Group();
-    n.position.set(...p.piv);
-    p.prims.forEach((x) => { const k = new THREE.Mesh(x.geometry, x.material); k.castShadow = true; k.receiveShadow = true; n.add(k); });
-    g.add(n);
-    return { ...p, node: n };
-  });
-  let phase = 0, amount = 0;
-  g.animate = (dt, speed, air) => {
-    phase += dt * (speed > 4.5 ? 11.5 : 7.6) * (speed > .2 ? 1 : 0);
-    amount += ((speed > .2 ? (speed > 4.5 ? 1.5 : 1) : 0) - amount) * Math.min(1, dt * 10);
-    for (const p of parts) p.node.rotation.x = air ? (p.part === 'Leg_L' ? -.5 : p.part === 'Leg_R' ? .3 : p.part === 'Body' ? 0 : -.5) : swing(p.part, phase, amount, p.stride);
-    parts[0].node.position.y = Math.abs(Math.cos(phase)) * .025 * amount;
-  };
-  return g;
-}
-
-export function createPeople(scene, root, meta) {
+// --- 通行人。体の形と動きは people.js ---
+export function createPeople(scene, touch) {
   const people = [], o = ROAD_HALF + 1.95;
   const loops = BLOCKS.map((b) => makeLoop(b.x0 + 1.95, b.z0 + 1.95, b.x1 - 1.95, b.z1 - 1.95, 1.2, true));
   loops.push(makeLoop(-60 - o, -50 - o, 60 + o, 50 + o, 1.5, true));
@@ -188,17 +152,12 @@ export function createPeople(scene, root, meta) {
   [[-31.2, 7.3, Math.PI, 0], [-29.8, 7.2, Math.PI, 3], [-33.6, 21, -.9, 1], [-32.8, 20.3, -.4, 2], [2.2, -98, 2.8, 1], [20.4, -22.8, 2.2, 2], [47, 20.6, .4, 3]]
     .forEach(([x, z, rot, m], i) => people.push({ x, z, rot, model: PEOPLE[m], phase: i, amount: 0, y: z < -86 ? 2.55 : CURB }));
 
-  const sets = PEOPLE.map((name) => {
-    const list = people.filter((p) => p.model === name);
-    const parts = personParts(root, meta, name).map((p) => ({ ...p, meshes: instanced(p.prims, list.length, { dynamic: true }) }));
-    parts.forEach((p) => scene.add(...p.meshes));
-    return { list, parts };
-  });
+  const draw = createCrowdSets(scene, people, touch);
   return {
     people,
-    update(dt, player, visible) {
+    update(dt, player, eye, visible) {
       for (const p of people) {
-        if (!p.loop) { p.phase += dt * 1.4; continue; }
+        if (!p.loop) continue;
         const at = p.loop.at(p.s), sx = -at.dz * p.lane, sz = at.dx * p.lane;
         p.x = at.x + sx; p.z = at.z + sz;
         const hx = at.dx * p.dir, hz = at.dz * p.dir;
@@ -206,26 +165,9 @@ export function createPeople(scene, root, meta) {
         const dx = player.x - p.x, dz = player.z - p.z;
         const blocked = Math.hypot(dx, dz) < 1.15 && dx * hx + dz * hz > 0;
         p.amount += ((blocked ? 0 : 1) - p.amount) * Math.min(1, dt * 8);
-        if (!blocked) { p.s += p.dir * p.speed * dt; p.phase += dt * p.speed * 5.4; }
+        if (!blocked) { p.s += p.dir * p.speed * dt; p.phase += dt * p.speed / p.stride; }
       }
-      for (const { list, parts } of sets) {
-        let count = 0;
-        for (const p of list) {
-          if (!visible(p.x, p.y + 1, p.z, 1.6)) continue;
-          const i = count++;
-          m1.compose(v.set(p.x, p.y + Math.abs(Math.cos(p.phase)) * .02 * p.amount, p.z), q.setFromAxisAngle(UP, p.rot), ONE);
-          for (const part of parts) {
-            const idle = p.loop ? 0 : Math.sin(p.phase) * .03;
-            const a = swing(part.part, p.phase, p.amount, part.stride) + (part.part.startsWith('Arm') ? idle : 0);
-            m2.compose(v.set(...part.piv), q.setFromEuler(e.set(a, 0, 0)), ONE).premultiply(m1);
-            for (const k of part.meshes) k.setMatrixAt(i, m2);
-          }
-        }
-        for (const part of parts) for (const k of part.meshes) {
-          k.count = count;
-          k.instanceMatrix.needsUpdate = true;
-        }
-      }
+      draw(dt, eye, visible);
     },
   };
 }

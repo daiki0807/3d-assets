@@ -58,6 +58,20 @@
     <div class="top-right">
       <canvas id="mini" width="300" height="300" role="button" aria-label="地図を開く" title="地図を開く（M）"></canvas>
     </div>
+    <section id="guide" aria-label="キーボードとマウスの操作">
+      <button type="button" id="guidebtn" aria-expanded="true" aria-controls="guidelist">操作 <kbd>H</kbd><span id="guidehint">でかくす</span></button>
+      <dl id="guidelist">
+        <div><dt><kbd data-key="KeyW ArrowUp">W</kbd><kbd data-key="KeyA">A</kbd><kbd data-key="KeyS ArrowDown">S</kbd><kbd data-key="KeyD">D</kbd></dt><dd>歩く</dd></div>
+        <div><dt><kbd data-key="ShiftLeft ShiftRight">Shift</kbd></dt><dd>押しながら走る</dd></div>
+        <div><dt><kbd data-key="Space">Space</kbd></dt><dd>ジャンプ</dd></div>
+        <div><dt>ドラッグ <kbd data-key="ArrowLeft">←</kbd><kbd data-key="ArrowRight">→</kbd></dt><dd>見回す</dd></div>
+        <div><dt>ホイール</dt><dd>近づく・はなれる</dd></div>
+        <div><dt><kbd data-key="KeyV">V</kbd></dt><dd>自分の目で見る</dd></div>
+        <div><dt><kbd data-key="KeyM">M</kbd></dt><dd>地図をひらく</dd></div>
+        <div class="hero-key" hidden><dt><kbd data-key="Digit7">7</kbd><kbd data-key="Digit8">8</kbd><kbd data-key="Digit9">9</kbd><kbd data-key="Digit0">0</kbd></dt><dd>技を出す</dd></div>
+        <div class="hero-key" hidden><dt><kbd data-key="KeyF">F</kbd></dt><dd>低空飛行</dd></div>
+      </dl>
+    </section>
     <div class="bar">
       <div class="seg" role="group" aria-label="時間帯">
         <button type="button" data-mood="day" aria-pressed="true">昼</button>

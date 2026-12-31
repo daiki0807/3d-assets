@@ -29,11 +29,8 @@ BOXES = {"public_bath": [[-5.1, -6.1, 5.1, 4.7], [-2.24, 6.72, -1.81, 7.14], [1.
          "fire_station": [[2.08, -10, 8, 0], [-8, -10, 2.08, -9.1, 1], [-8, -9.1, -7.76, 0, 1], [-7.76, -.22, -2.45, 0, 1], [1.75, -.22, 2.08, 0], [-1.5, -7.42, .8, -.58, 1], [-2.37, -9.1, 1.97, -8.66], [1.58, -8.05, 2.08, -5.55],
                           [3.3, 2.68, 4.9, 3.07], [5, 2.55, 7, 3.2], [5.65, 1.24, 7.6, 1.36], [6.52, 4.2, 6.98, 4.65], [7.48, 4.38, 7.62, 4.52], [-8.1, 3.05, -7.8, 3.35], [2.15, 3.05, 2.45, 3.35], [2.15, 4.45, 2.45, 4.75]]}
 NATURE = ["bamboo_grove", "broadleaf_tree", "cedar_tree", "hydrangea_bush", "mossy_boulder", "sakura_tree", "grass_tuft"]
-PEOPLE = ["salaryman", "casual_woman", "hoodie_youth", "coat_woman"]
 VEHICLES = ["sedan", "suv", "kei"]
 CAR_BODY_TRIS, CAR_WHEEL_TRIS = 17000, 1300
-LIMB = re.compile(r"_(Arm|Hand|Leg|Jeans|Trouser|Shoe|Sole|BootTop)_([LR])(?:_|$)")
-BAG = re.compile(r"_(Briefcase|Tote|Handbag)_")
 
 meta, images, materials = {}, {}, {}
 
@@ -143,30 +140,6 @@ def main():
         r = trunk[n]
         meta[n] = {"min": lo, "max": hi, "boxes": [[-r, -r, r, r]]}
         join(objs, n)
-    for n in PEOPLE:
-        objs = load("people", f"people/models/people_{n}.glb")
-        lo, hi = gl_bounds(objs)
-        groups = {}
-        for o in objs:
-            m = LIMB.search(base(o.name))
-            if m:
-                part = ("Arm_" if m[1] in ("Arm", "Hand") else "Leg_") + m[2]
-            elif BAG.search(o.name):
-                a, b = gl_bounds([o])
-                part = "Arm_L" if a[0] + b[0] < 0 else "Arm_R"
-            else:
-                part = "Body"
-            groups.setdefault(part, []).append(o)
-        pivots = {}
-        for part, g in groups.items():
-            piv = [0, 0, 0]
-            if part != "Body":
-                a, b = gl_bounds(g)
-                top = [v for o in g for v in o.data.vertices if v.co.z > b[1] - .06]
-                piv = [round(sum(v.co.x for v in top) / len(top), 3), round(b[1] - .05, 3), 0]
-            pivots[part] = piv
-            join(g, f"{n}__{part}", piv)
-        meta[n] = {"min": lo, "max": hi, "pivots": pivots}
     for n in VEHICLES:
         objs = load("vehicles", f"vehicles/models/vehicle_{n}.glb")
         lo, hi = gl_bounds(objs)
@@ -187,10 +160,6 @@ def main():
         reduce(join([fl], f"{n}__Wheel", wheels["FL"]), CAR_WHEEL_TRIS)
         meta[n] = {"min": lo, "max": hi, "wheels": wheels, "radius": radius}
 
-    # 人の画像は遠目に見るだけなので半分の大きさにする
-    for (pack, _), im in images.items():
-        if pack == "people" and max(im.size) > 512:
-            im.scale(im.size[0] // 2, im.size[1] // 2)
     for (pack, name), m in materials.items():
         m.name = f"{pack}:{name}"
 

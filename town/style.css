@@ -101,3 +101,19 @@ kbd { font: 600 12px ui-monospace, Menlo, monospace; border: 1px solid var(--lin
   #mini { width: 76px; height: 76px; }
   .top-right { top: 6px; }
 }
+
+/* パソコン用の操作ガイド。押しているキーが光る */
+#guide { position: absolute; left: 14px; bottom: 14px; width: 262px; background: rgba(251, 250, 246, .93); border-radius: 10px; font-size: 13px; box-shadow: 0 3px 12px rgba(15, 25, 35, .22); }
+#guide.closed { width: auto; }
+#guidebtn { width: 100%; padding: 9px 12px; border: 0; background: none; text-align: left; font-weight: 700; }
+#guidebtn kbd { margin: 0 4px 0 6px; }
+#guidehint { font-weight: 400; font-size: 12px; color: var(--sub); }
+#guidelist { padding: 0 12px 9px; }
+#guidelist div { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+#guidelist dt { width: 112px; flex: none; white-space: nowrap; }
+#guidelist dd { color: var(--sub); }
+#guidelist kbd.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.touch #guide { display: none; }
+@media (max-width: 1080px) { body:not(.touch) .bar { left: auto; right: 14px; transform: none; } }
+@media (max-width: 780px), (max-height: 520px) { #guide:not(.closed) #guidelist div:nth-child(n+5):not(.hero-key) { display: none; } }
+@media (max-width: 720px) { body:not(.touch) #guide { bottom: 66px; } }
