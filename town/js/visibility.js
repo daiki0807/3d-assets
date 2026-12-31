@@ -13,7 +13,8 @@ export function createVisibility() {
     sphere.radius = radius;
     return view.intersectsSphere(sphere);
   }
-  function register(meshes, matrices) {
+  // colors を渡すと色もいっしょに並べかえる。far より遠い小物は描かない
+  function register(meshes, matrices, { far = Infinity, colors } = {}) {
     const bounds = new THREE.Sphere();
     for (const mesh of meshes) {
       const g = mesh.geometry;
@@ -22,20 +23,21 @@ export function createVisibility() {
       // Retain the full group bounds when the visible prefix changes.
       mesh.computeBoundingSphere();
     }
-    const items = matrices.map(matrix => ({ matrix, ball: bounds.clone().applyMatrix4(matrix) }));
-    groups.push({ meshes, items, order: items.slice() });
+    const items = matrices.map((matrix, i) => ({ matrix, ball: bounds.clone().applyMatrix4(matrix), color: colors?.[i] }));
+    groups.push({ meshes, items, order: items.slice(), far });
   }
   function update(camera, player, shadowRange) {
     x = player.x; z = player.z; range = shadowRange;
     camera.updateMatrixWorld();
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const { meshes, items, order } of groups) {
+    for (const { meshes, items, order, far } of groups) {
       let count = 0, dirty = false;
       for (const item of items) {
         const { center: p, radius } = item.ball;
+        if (far < Infinity && (camera.position.x - p.x) ** 2 + (camera.position.z - p.z) ** 2 > far * far) continue;
         if (!visible(p.x, p.y, p.z, radius)) continue;
         if (order[count] !== item) {
-          for (const mesh of meshes) mesh.setMatrixAt(count, item.matrix);
+          for (const mesh of meshes) { mesh.setMatrixAt(count, item.matrix); if (item.color && mesh.instanceColor) { mesh.setColorAt(count, item.color); mesh.instanceColor.needsUpdate = true; } }
           order[count] = item;
           dirty = true;
         }

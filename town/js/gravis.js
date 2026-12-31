@@ -111,9 +111,10 @@ export async function createGravis(renderer) {
     get flying() { return flying; },
     get sound() { return sound; },
     get lift() { return mode === 9 ? Math.max(0, hips.position.y - .9) : flying ? .62 : 0; },
+    // 技が決まってからの秒数。まだなら負の数
+    get landed() { return mode < 6 ? -1 : actions[mode].time - LAG - [1.59, .55, .525, 266 / 240][mode - 6]; },
     get shake() {
-      const impact = [1.59, .55, .525, 266 / 240][mode - 6];
-      const t = actions[mode].time - LAG - impact;
+      const t = this.landed;
       return t >= 0 ? Math.sin(t * 46) * Math.exp(-t * 11) * (mode === 9 ? .075 : .034) : 0;
     },
     fly() { if (!this.busy) flying = !flying; },

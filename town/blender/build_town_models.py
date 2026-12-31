@@ -30,6 +30,11 @@ BOXES = {"public_bath": [[-5.1, -6.1, 5.1, 4.7], [-2.24, 6.72, -1.81, 7.14], [1.
                           [3.3, 2.68, 4.9, 3.07], [5, 2.55, 7, 3.2], [5.65, 1.24, 7.6, 1.36], [6.52, 4.2, 6.98, 4.65], [7.48, 4.38, 7.62, 4.52], [-8.1, 3.05, -7.8, 3.35], [2.15, 3.05, 2.45, 3.35], [2.15, 4.45, 2.45, 4.75]]}
 NATURE = ["bamboo_grove", "broadleaf_tree", "cedar_tree", "hydrangea_bush", "mossy_boulder", "sakura_tree", "grass_tuft"]
 VEHICLES = ["sedan", "suv", "kei"]
+STREET = ["bicycle", "cycle_shelter", "postbox", "sign_stop", "sign_speed30", "sign_crosswalk", "curve_mirror", "guardrail", "shop_board",
+          "nobori_ramen", "nobori_welcome", "nobori_open", "traffic_cone", "cardboard_box"]
+# 小物の当たり判定。コーンと段ボールは js/debris.js が動かすので、箱を持たない
+PROP_BOXES = {"cycle_shelter": [[-2.0, -.85, 2.0, .6]], "guardrail": [[-1.98, -.06, 1.98, .12]], "traffic_cone": [], "cardboard_box": [],
+              **{n: [[-.09, -.09, .09, .09]] for n in ("sign_stop", "sign_speed30", "sign_crosswalk", "curve_mirror")}, **{f"nobori_{n}": [[-.17, -.17, .17, .17]] for n in ("ramen", "welcome", "open")}}
 CAR_BODY_TRIS, CAR_WHEEL_TRIS = 17000, 1300
 
 meta, images, materials = {}, {}, {}
@@ -51,7 +56,7 @@ def share_materials(pack, objs):
             materials[key] = m
             for n in m.node_tree.nodes:
                 if n.type == "TEX_IMAGE" and n.image:
-                    k = (pack, base(n.image.name))
+                    k = ("city" if pack == "street" else pack, base(n.image.name))  # 小物は建物と同じ塗装の画像を使う
                     n.image = images.setdefault(k, n.image)
 
 
@@ -139,6 +144,11 @@ def main():
         lo, hi = gl_bounds(objs)
         r = trunk[n]
         meta[n] = {"min": lo, "max": hi, "boxes": [[-r, -r, r, r]]}
+        join(objs, n)
+    for n in STREET:
+        objs = load("street", f"street/models/street_{n}.glb")
+        lo, hi = gl_bounds(objs)
+        meta[n] = {"min": lo, "max": hi, "boxes": PROP_BOXES.get(n, [[lo[0], lo[2], hi[0], hi[2]]])}
         join(objs, n)
     for n in VEHICLES:
         objs = load("vehicles", f"vehicles/models/vehicle_{n}.glb")

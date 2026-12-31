@@ -26,7 +26,7 @@ function synth() {
   };
 }
 
-export function createArsenal(scene, touch, solid) {
+export function createArsenal(scene, touch, solid, onBlast = () => {}) {
   const group = new THREE.Group(); scene.add(group);
   const a = V(), b = V(), c = V(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = V(), none = new THREE.Matrix4().makeScale(0, 0, 0);
   const wait = { bolt: 0, wave: 0, orb: 0 }; let clock = 0, shake = 0, voice = null, loud = false;
@@ -95,6 +95,7 @@ export function createArsenal(scene, touch, solid) {
   };
 
   function blast(at, normal, size, color = CYAN, hard = true) {
+    onBlast(at, size);
     const wide = THREE.MathUtils.clamp(at.distanceTo(eye) / 28, 1, 2.4); // 遠くの着弾も見えるように、光だけ大きくする
     const e = blasts.reduce((x, y) => (y.age / y.len > x.age / x.len ? y : x));
     e.age = 0; e.size = size * wide; e.len = .28 + size * .09; e.at.copy(at).addScaledVector(normal, .08);

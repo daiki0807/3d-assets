@@ -54,6 +54,11 @@ export function createCars(scene, root, meta, parked, signals) {
       const p = loop.at(s);
       if (Math.max(Math.abs(p.x), Math.abs(p.z)) > 9.3) { loop.stop = ((s % loop.length) + loop.length) % loop.length; loop.group = Math.abs(p.dx) > .5 ? 'EW' : 'NS'; break; }
     }
+    // 外周の通りへ出る手前（「止まれ」の標識のところ）
+    for (let s = 0; s < loop.length; s += .1) {
+      const p = loop.at(s), q = loop.at(s + .1), out = (k) => (Math.abs(k.z) < 4 ? Math.abs(k.x) - 60 : Math.abs(k.x) < 4 ? Math.abs(k.z) - 50 : -99);
+      if (out(p) < -9.7 && out(p) > -11 && out(q) >= -9.7) { loop.halt = s; break; }
+    }
     return loop;
   });
   loops.push(makeLoop(-60 - 2.25, -50 - 2.25, 60 + 2.25, 50 + 2.25, 5, true));
@@ -105,6 +110,11 @@ export function createCars(scene, root, meta, parked, signals) {
           const d = ((loop.stop - c.s) % len + len) % len - half;
           const canStop = d > c.v * c.v / 12;
           if (d > -.5 && (signals.state[loop.group] === 'Red' || canStop)) room = Math.min(room, d);
+        }
+        if (loop.halt !== undefined) { // 一時停止。1秒止まってから出る
+          const d = ((loop.halt - c.s) % len + len) % len - half;
+          if (d > 20) c.wait = 0;
+          else if (d > -.6 && c.wait < 1) { room = Math.min(room, Math.max(0, d)); if (d < .5 && c.v < .3) c.wait += dt; }
         }
         for (const o of obstacles) {
           const dx = o.x - c.x, dz = o.z - c.z;
