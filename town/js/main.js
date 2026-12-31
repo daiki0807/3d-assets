@@ -43,7 +43,7 @@ addEventListener('resize', resize);
 resize();
 
 const input = createInput(renderer.domElement, $('stick'), $('knob'));
-const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, air: false };
+const player = { x: 7, z: 7, y: CURB, vy: 0, rot: Math.PI, speed: 0, vx: 0, vz: 0, turn: 0, thrust: 0, air: false };
 let layout, signals, cars, crowd, avatar, sky, rootNode, metaData, treasures = [], first = false, mood = 'day', started = false, area = '', clock = 0;
 
 // --- 時間帯 ---
@@ -117,6 +117,9 @@ async function load() {
   }
   pickAvatar(selected);
   buildMap();
+  // 初めて見えた瞬間に止まらないように、画像と描き方を先に準備しておく
+  for (const m of Object.values(mats)) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap]) if (t) renderer.initTexture(t);
+  renderer.compile(scene, camera);
   $('loading').hidden = true;
   renderer.setAnimationLoop(frame);
 
@@ -152,6 +155,7 @@ async function pickAvatar(name) {
   if (avatar) scene.remove(avatar);
   avatar = hero ? hero.avatar : createAvatar(rootNode, metaData, name);
   scene.add(avatar);
+  if (hero) renderer.compile(scene, camera);
   $('start').disabled = false;
   $('status').textContent = hero ? '4つの技と低空飛行が使えます' : '準備ができました';
 }
@@ -244,7 +248,7 @@ function toggleMap(on = $('map').hidden) {
 }
 function teleport(s) {
   hero?.reset();
-  player.speed = player.real = 0;
+  halt();
   Object.assign(player, { x: s.x, z: s.z, y: groundY(s.x, s.z), vy: 0, rot: s.yaw + Math.PI, air: false });
   input.yaw = s.yaw; input.pitch = -.12; camPos = null;
 }
@@ -279,28 +283,38 @@ function step(x, z) {
   if (canStand(x, z)) { player.x = x; player.z = z; return; }
   if (canStand(x, player.z)) player.x = x; else if (canStand(player.x, z)) player.z = z;
 }
+function halt() { player.speed = player.real = player.vx = player.vz = player.turn = player.thrust = 0; }
 function move(dt) {
   input.poll(dt);
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw), len = Math.hypot(input.mx, input.mz);
   if (hero?.busy) {
-    player.speed = player.real = 0;
+    halt();
     input.jump = false;
     step(player.x, player.z);
     player.y = groundY(player.x, player.z);
     return;
   }
   const pace = input.stickLength > .05 ? THREE.MathUtils.smoothstep(input.stickLength, .72, .99) : Number(input.run);
-  const speed = len * (hero ? (hero.flying ? 9 : 1.9 + pace * 2.9) : input.run ? 7.6 : 3.3);
-  player.speed = THREE.MathUtils.damp(player.speed, speed, 12, dt);
-  const px = player.x, pz = player.z;
+  const speed = len * (hero ? (hero.flying ? 9 : 1.9 + pace * 6.3) : input.run ? 7.6 : 3.3);
+  // 速さと向きをまとめてなめらかに変える。止まるときも曲がるときも、1コマで切り替わらない
+  const px = player.x, pz = player.z, was = player.speed, facing = player.rot;
+  const dx = len > .05 ? (-s * input.mz + c * input.mx) / len : 0, dz = len > .05 ? (-c * input.mz - s * input.mx) / len : 0;
+  const grip = hero ? (len > .05 ? 8 : 10) : 13;
+  player.vx = THREE.MathUtils.damp(player.vx, dx * speed, grip, dt);
+  player.vz = THREE.MathUtils.damp(player.vz, dz * speed, grip, dt);
+  player.speed = Math.hypot(player.vx, player.vz);
+  if (len <= .05 && player.speed < .06) player.vx = player.vz = player.speed = 0;
+  const n = Math.max(1, Math.ceil(player.speed * dt / .2));
+  for (let i = 0; i < n; i++) step(player.x + player.vx * dt / n, player.z + player.vz * dt / n);
   if (len > .05) {
-    const dx = (-s * input.mz + c * input.mx) / len, dz = (-c * input.mz - s * input.mx) / len;
-    const n = Math.ceil(player.speed * dt / .2);
-    for (let i = 0; i < n; i++) step(player.x + dx * player.speed * dt / n, player.z + dz * player.speed * dt / n);
     const want = Math.atan2(dx, dz), diff = Math.atan2(Math.sin(want - player.rot), Math.cos(want - player.rot));
-    player.rot += diff * (1 - Math.exp(-14 * dt));
-  } else step(player.x, player.z);
-  player.real = Math.hypot(player.x - px, player.z - pz) / Math.max(dt, 1e-3);
+    player.rot += diff * (1 - Math.exp(-13 * dt));
+  }
+  const span = Math.max(dt, 1e-3);
+  player.real = Math.hypot(player.x - px, player.z - pz) / span;
+  if (player.real < player.speed * .97) { player.vx = (player.x - px) / span; player.vz = (player.z - pz) / span; } // 壁に当たったら、壁ぞいの速さに
+  player.turn = (player.rot - facing) / span;
+  player.thrust = (Math.min(player.speed, player.real) - was) / span;
   const g = groundY(player.x, player.z);
   if (input.jump && !player.air && !hero?.flying) { player.vy = 4.6; player.air = true; }
   input.jump = false;
@@ -322,14 +336,18 @@ function moveDash(distance) {
 
 // --- カメラ ---
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let camPos = null, cameraFloor = 0;
+let camPos = null, cameraFloor = 0, rush = 0;
 const look = new THREE.Vector3(), want = new THREE.Vector3();
+const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), sunZ = new THREE.Vector3();
 function blockedAt(x, y, z) {
   if (y < groundY(x, z) + .25) return true;
   if (layout.rooms.some((r) => y > r.y && y < r.y + 4.3 && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) return true;
   return layout.boxes.some((b) => b.tall && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3);
 }
 function moveCamera(dt) {
+  // 全力で走ると、少しだけ視野が広がる
+  rush = THREE.MathUtils.damp(rush, hero && !hero.busy && !reduceMotion.matches ? THREE.MathUtils.smoothstep(player.speed, 4, 8.2) : 0, 4, dt);
+  if (Math.abs(camera.fov - 60 - rush * 6) > .01) { camera.fov = 60 + rush * 6; camera.updateProjectionMatrix(); }
   const cp = Math.cos(input.pitch), f = new THREE.Vector3(-Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp);
   const lift = hero?.lift || 0;
   cameraFloor = camPos === null || player.air || hero?.busy
@@ -339,8 +357,11 @@ function moveCamera(dt) {
   let d = .4;
   const portrait = hero && touchDevice && camera.aspect < 1;
   const distance = input.zoom + lift * .56 + (portrait ? .56 : 0);
-  while (d < distance) { want.copy(look).addScaledVector(f, -d - .15); if (blockedAt(want.x, want.y, want.z)) break; d += .15; }
-  camPos = camPos === null || d < camPos ? d : THREE.MathUtils.damp(camPos, d, 5, dt);
+  const hit = (k) => { want.copy(look).addScaledVector(f, -k - .15); return blockedAt(want.x, want.y, want.z); };
+  while (d < distance && !hit(d)) d += .15;
+  if (d >= distance) d = distance;
+  else if (d > .4) { let a = d - .15; for (let i = 0; i < 5; i++) { const m = (a + d) / 2; if (hit(m)) d = m; else a = m; } d = a; } // 15cm刻みで跳ばないように
+  camPos = camPos === null ? d : THREE.MathUtils.damp(camPos, d, d < camPos ? 16 : 4, dt);
   camera.position.copy(look).addScaledVector(f, -camPos);
   camera.position.y += .12 * camPos;
   look.addScaledVector(f, 6);
@@ -349,14 +370,11 @@ function moveCamera(dt) {
   if (hero && !reduceMotion.matches) camera.rotateX(hero.shake * .24);
 }
 
-let last = 0, hud = 0, pendingTime = 0;
-document.addEventListener('visibilitychange', () => { last = 0; pendingTime = 0; });
+let last = 0, hud = 0;
+document.addEventListener('visibilitychange', () => { last = 0; });
 function frame(now) {
-  // Spread short stalls across frames without accumulating a long catch-up.
-  const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
-  pendingTime = Math.min(.085, pendingTime + elapsed);
-  const dt = Math.min(.05, pendingTime, .018 + Math.max(0, pendingTime - .018) * .5);
-  pendingTime -= dt;
+  // 画面に出る間隔と同じだけ進める。ずらすと、コマが飛んだときに速さが波打つ
+  const dt = last ? Math.min(.1, Math.max(0, (now - last) / 1000)) : 0;
   last = now; clock += dt;
   update(dt);
   renderer.render(scene, camera);
@@ -376,7 +394,7 @@ function update(dt) {
   signals.update(clock);
   move(dt);
   if (hero) {
-    hero.advance(dt, Math.min(player.speed, player.real || 0), player.air, moveDash);
+    hero.advance(dt, Math.min(player.speed, player.real || 0), player.air, moveDash, player.turn, player.thrust);
     updatePowers();
   }
   avatar.position.set(player.x, player.y, player.z);
@@ -399,9 +417,14 @@ function update(dt) {
   crowd.update(dt, player, visibility.visible);
   cars.update(dt, [player], visibility.visible);
   // 影と街灯は、今いる場所のまわりだけ
-  const m = MOODS[mood], cx = started ? player.x : 0, cz = started ? player.z : 0, snap = 2 * R / sun.shadow.mapSize.x * 8;
-  sun.target.position.set(Math.round(cx / snap) * snap, 0, Math.round(cz / snap) * snap);
-  sun.position.copy(sun.target.position).add(want.set(...m.sunPos).setLength(110));
+  const m = MOODS[mood], cx = started ? player.x : 0, cz = started ? player.z : 0;
+  // 影の画素の目に合わせて動かす。ずれると、走るたびに影のふちがちらつく
+  const texel = 2 * R / sun.shadow.mapSize.x;
+  sunZ.set(...m.sunPos).normalize(); sunX.set(0, 1, 0).cross(sunZ).normalize(); sunY.copy(sunZ).cross(sunX);
+  want.set(cx, 0, cz);
+  const along = [Math.round(want.dot(sunX) / texel) * texel, Math.round(want.dot(sunY) / texel) * texel, want.dot(sunZ)];
+  sun.target.position.set(0, 0, 0).addScaledVector(sunX, along[0]).addScaledVector(sunY, along[1]).addScaledVector(sunZ, along[2]);
+  sun.position.copy(sun.target.position).addScaledVector(sunZ, 110);
   if (m.lamp) {
     const near = layout.lamps.map((l) => [l, (l[0] - cx) ** 2 + (l[2] - cz) ** 2]).sort((a, b) => a[1] - b[1]);
     lampLights.forEach((L, i) => { L.position.set(...near[i][0]); L.intensity = 60 * m.lamp * THREE.MathUtils.clamp(1.6 - near[i][1] / 1100, 0, 1); });

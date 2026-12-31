@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sprintClip, STRIDE } from './sprint.js';
+import { GAITS, gaitClip, gaitMix } from './gait.js';
 import { powers } from '../../gravis/src/effects.js';
 import { loadGLB } from './world.js';
 
@@ -23,30 +23,36 @@ export async function createGravis() {
   for (let i = 1; i < root.values.length; i += 3) root.values[i] = Math.min(.96, root.values[i]);
   const mixer = new THREE.AnimationMixer(body);
   const actions = names.map((name, i) => {
-    const action = mixer.clipAction(i === 2 ? sprintClip() : THREE.AnimationClip.findByName(animations, name));
+    const action = mixer.clipAction(THREE.AnimationClip.findByName(animations, name));
     if (i >= 6 || i === 3) {
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true;
     }
     return action;
   });
+  // Walk, jog and sprint share one foot phase and are mixed by speed.
+  const gaits = GAITS.map(g => mixer.clipAction(gaitClip(g)));
+  gaits.forEach(a => { a.timeScale = 0; });
   const effects = powers(fx, body);
   fx.visible = false;
   const sounds = names.slice(6).map(name => new Audio('../gravis/src/' + name + '.wav'));
   let mode = 0, flying = false, sound = false, dash = 0, jumpTime = 0;
-  let stridePhase = 0;
+  let stridePhase = 0, pace = 0, bank = 0, pitch = 0;
+  // Modes 1 and 2 are the same moving state, so crossing the speed line never restarts a fade.
   const weights = actions.map((a, i) => i === 0 ? 1 : 0);
   let from = weights.slice(), fade = 1;
   actions[0].play();
 
+  const moving = m => m === 1 || m === 2;
   function switchTo(next, instant = false) {
     if (next === mode && !instant) return;
     if (mode >= 6) sounds[mode - 6].pause();
     const previous = mode;
     mode = next;
+    if (!instant && moving(previous) && moving(next)) return;
     from = weights.slice();
     fade = instant || (previous === 0 && mode >= 6) ? 1 : 0;
-    actions[mode].reset().play();
+    if (!moving(mode)) actions[mode].reset().play();
     if (mode === 3) jumpTime = 0;
     if (mode >= 6) {
       const audio = sounds[mode - 6];
@@ -57,7 +63,8 @@ export async function createGravis() {
 
   function reset() {
     flying = false;
-    stridePhase = 0;
+    stridePhase = pace = bank = pitch = 0;
+    body.rotation.set(0, 0, 0);
     switchTo(0, true);
     body.position.set(0, 0, 0);
     dash = 0;
@@ -91,30 +98,46 @@ export async function createGravis() {
       if (this.busy || flying) return;
       switchTo(next);
     },
-    advance(dt, speed, air, moveDash) {
+    advance(dt, speed, air, moveDash, turn = 0, thrust = 0) {
       if (this.busy && actions[mode].paused) reset();
       if (!this.busy) {
         // Separate entry and exit speeds to avoid retriggering a clip at the threshold.
-        const running = speed > (mode === 2 ? 2.05 : 2.44);
-        const next = flying ? (speed > .12 ? 5 : 4) : air ? 3 : speed < .11 ? 0 : running ? 2 : 1;
+        const running = speed > (mode === 2 ? 2.6 : 3.1);
+        const next = flying ? (speed > .12 ? 5 : 4) : air ? 3 : speed < (moving(mode) ? .25 : .11) ? 0 : running ? 2 : 1;
         switchTo(next);
       }
-      fade = Math.min(1, fade + dt / (mode >= 6 ? .115 : .17));
+      fade = Math.min(1, fade + dt / (mode >= 6 ? .115 : .2));
       const k = fade * fade * (3 - 2 * fade);
+      const state = moving(mode) ? 1 : mode;
       actions.forEach((action, i) => {
-        weights[i] = from[i] * (1 - k) + (i === mode ? k : 0);
+        weights[i] = from[i] * (1 - k) + (i === state ? k : 0);
+        if (moving(i)) return;
         action.setEffectiveWeight(weights[i]);
-        if (!weights[i] && i !== mode && action.isScheduled()) action.stop();
+        if (!weights[i] && i !== mode && !(i === 0 && weights[1]) && action.isScheduled()) action.stop();
       });
-      // Sample both gaits at the same foot phase, driven by distance on the map.
-      if (mode === 1 || mode === 2) {
-        const stride = 1.14 + (STRIDE - 1.14) * (weights[2] / (weights[1] + weights[2] || 1));
-        stridePhase = (stridePhase + dt * Math.min(2.12, speed / stride)) % 1;
+      // The feet follow the distance covered on the map. Keep stepping while fading out.
+      pace = THREE.MathUtils.damp(pace, moving(mode) ? speed : Math.min(pace, speed), 14, dt);
+      const { w, stride } = gaitMix(pace);
+      // Creeping uses shorter steps, not slow-motion ones: ease the walk toward the standing pose.
+      const step = Math.min(1, .5 + .5 * pace / GAITS[0].speed);
+      if (weights[1] && step < 1) {
+        if (!actions[0].isScheduled()) actions[0].play();
+        actions[0].setEffectiveWeight(weights[0] + weights[1] * (1 - step));
       }
-      for (const i of [1, 2]) {
-        actions[i].timeScale = 0;
-        actions[i].time = stridePhase * actions[i].getClip().duration;
-      }
+      if (weights[1]) stridePhase = (stridePhase + dt * speed / (stride * step)) % 1;
+      else stridePhase = 0;
+      gaits.forEach((action, i) => {
+        const weight = weights[1] * w[i] * step;
+        if (weight && !action.isScheduled()) action.play();
+        action.setEffectiveWeight(weight);
+        action.time = stridePhase;
+        if (!weight && action.isScheduled()) action.stop();
+      });
+      // Lean into curves and into acceleration, pivoting at the feet.
+      const lively = this.busy || air ? 0 : 1;
+      bank = THREE.MathUtils.damp(bank, lively * THREE.MathUtils.clamp(-turn * speed * .011, -.24, .24), 7, dt);
+      pitch = THREE.MathUtils.damp(pitch, lively * THREE.MathUtils.clamp(thrust * .008, -.1, .13), 8, dt);
+      body.rotation.set(pitch, 0, bank);
       if (mode === 3) {
         // The town already integrates jump height. Sample just the airborne poses.
         jumpTime += dt;
