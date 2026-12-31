@@ -45,6 +45,27 @@ export async function createGravis(renderer) {
   let mode = 0, flying = false, sound = false, dash = 0, jumpTime = 0;
   let stridePhase = 0, pace = 0, bank = 0, pitch = 0, soar = 0;
   const PIVOT = new THREE.Vector3(0, 1.55, 0), tip = new THREE.Vector3();
+  // 撃つときに腕を的へのばす。アニメーションの上から重ね、次のコマの前にもとへ戻す
+  const joint = n => body.getObjectByName(n);
+  const arms = ['R', 'L'].map(k => ({ chain: [[joint('Arm' + k), joint('Elbow' + k)], [joint('Elbow' + k), joint('Hand' + k)]], time: 0, w: 0, kick: 0 }));
+  const target = new THREE.Vector3(), pa = new THREE.Vector3(), pb = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), still = new THREE.Quaternion();
+  const held = [];
+  function release() { for (const [bone, q] of held) bone.quaternion.copy(q); held.length = 0; }
+  function point(dt) {
+    for (const arm of arms) {
+      arm.time -= dt; arm.kick = Math.max(0, arm.kick - dt * 6);
+      arm.w = THREE.MathUtils.damp(arm.w, arm.time > 0 ? 1 : 0, arm.time > 0 ? 28 : 7, dt);
+      if (arm.w < .01) continue;
+      avatar.updateMatrixWorld(true);
+      for (const [bone, tip] of arm.chain) {
+        bone.getWorldPosition(pa); tip.getWorldPosition(pb).sub(pa).normalize(); pa.subVectors(target, pa).normalize();
+        pa.y += arm.kick * .35; pa.normalize();
+        held.push([bone, bone.quaternion.clone()]);
+        qa.setFromUnitVectors(pb, pa); qb.copy(still).slerp(qa, arm.w).multiply(bone.getWorldQuaternion(qa));
+        bone.quaternion.copy(bone.parent.getWorldQuaternion(qa).invert().multiply(qb)); bone.updateMatrixWorld(true);
+      }
+    }
+  }
   // Modes 1 and 2 are the same moving state, so crossing the speed line never restarts a fade.
   const weights = actions.map((a, i) => i === 0 ? 1 : 0);
   let from = weights.slice(), fade = 1;
@@ -69,6 +90,7 @@ export async function createGravis(renderer) {
   }
 
   function reset() {
+    release(); for (const arm of arms) arm.time = arm.w = arm.kick = 0;
     flying = false;
     stridePhase = pace = bank = pitch = soar = 0;
     body.rotation.set(0, 0, 0);
@@ -92,6 +114,20 @@ export async function createGravis(renderer) {
       return t >= 0 ? Math.sin(t * 55) * Math.exp(-t * 13) * (mode === 9 ? .075 : .034) : 0;
     },
     fly() { if (!this.busy) flying = !flying; },
+    // 撃つ腕を的へ向け、弾の出る場所を out に入れて返す。side は 0 が右手、1 が左手、2 が両手
+    shoot(at, side, out) {
+      target.copy(at);
+      arms.forEach((arm, i) => { if (side === 2 || side === i) { arm.time = .32; arm.kick = 1; } });
+      if (side === 2) arms[0].chain[0][0].getWorldPosition(out).add(arms[1].chain[0][0].getWorldPosition(pa)).multiplyScalar(.5);
+      else arms[side].chain[0][0].getWorldPosition(out);
+      return out.addScaledVector(pa.subVectors(at, out).normalize(), .8);
+    },
+    // 急降下のあと、着地する瞬間からヒーロー着地を始める
+    slam() {
+      flying = false; pitch *= .3; bank = 0;
+      switchTo(9);
+      actions[9].time = 1.1; sounds[3].currentTime = 1.1;
+    },
     audio() {
       sound = !sound;
       if (!sound) sounds.forEach(a => a.pause());
@@ -105,7 +141,8 @@ export async function createGravis(renderer) {
       if (this.busy || flying) return;
       switchTo(next);
     },
-    advance(dt, speed, air, moveDash, turn = 0, thrust = 0, { climb = 0, turbo = 0, time = 0 } = {}) {
+    advance(dt, speed, air, moveDash, turn = 0, thrust = 0, { climb = 0, turbo = 0, time = 0, dive = false } = {}) {
+      release();
       if (this.busy && actions[mode].paused) reset();
       if (!this.busy) {
         // Separate entry and exit speeds to avoid retriggering a clip at the threshold.
@@ -143,7 +180,7 @@ export async function createGravis(renderer) {
       // Lean into curves and into acceleration, pivoting at the feet.
       const lively = this.busy || air ? 0 : 1;
       bank = THREE.MathUtils.damp(bank, lively * THREE.MathUtils.clamp(-turn * (flying ? 4 + speed * .5 : speed) * (flying ? .034 : .011), flying ? -.85 : -.24, flying ? .85 : .24), flying ? 5 : 7, dt);
-      pitch = THREE.MathUtils.damp(pitch, lively * (flying ? THREE.MathUtils.clamp(-climb * (speed > 2 ? .035 : .006) + turbo * .1 + thrust * .003, -.6, .5) : THREE.MathUtils.clamp(thrust * .008, -.1, .13)), flying ? 5 : 8, dt);
+      pitch = THREE.MathUtils.damp(pitch, lively * (flying ? THREE.MathUtils.clamp(-climb * (speed > 2 ? .035 : .006) + turbo * .1 + thrust * .003, -.6, dive ? 1.05 : .5) : THREE.MathUtils.clamp(thrust * .008, -.1, .13)), dive ? 13 : flying ? 5 : 8, dt);
       // ターボのときは、風を受けて体が細かくゆれる
       const buzz = turbo * .012;
       body.rotation.set(pitch + buzz * Math.sin(time * 71), 0, bank + buzz * Math.sin(time * 53));
@@ -165,6 +202,7 @@ export async function createGravis(renderer) {
       soar = THREE.MathUtils.damp(soar, flying ? 1 : 0, 6, dt);
       tip.copy(PIVOT).applyEuler(body.rotation).sub(PIVOT).multiplyScalar(-soar);
       body.position.set(tip.x, tip.y, tip.z - dash);
+      point(dt);
     },
     renderEffects() {
       if (!this.busy) return;

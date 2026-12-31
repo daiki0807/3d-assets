@@ -177,6 +177,7 @@ export function buildHills(scene) {
     m.setColorAt(m.count++, m === sets[0] ? c.setRGB(b * .72, b * 1.12, b * .8) : c.setRGB(b * (.8 + .25 * hash(i, 6)), b, b * .85));
   }
   scene.add(...sets);
+  return height;
 }
 
 // 草。近くの区画だけを描く（戻り値の関数に、見ている場所を渡す）

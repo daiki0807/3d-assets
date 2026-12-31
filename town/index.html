@@ -70,7 +70,7 @@
         <div><dt>ホイール</dt><dd>近づく・はなれる</dd></div>
         <div><dt><kbd data-key="KeyV">V</kbd></dt><dd>自分の目で見る</dd></div>
         <div><dt><kbd data-key="KeyM">M</kbd></dt><dd>地図をひらく</dd></div>
-        <div class="hero-key ground-key" hidden><dt><kbd data-key="Digit7">7</kbd><kbd data-key="Digit8">8</kbd><kbd data-key="Digit9">9</kbd><kbd data-key="Digit0">0</kbd></dt><dd>技を出す</dd></div>
+        <div class="hero-key" hidden><dt><kbd data-key="Digit7">7</kbd><kbd data-key="Digit8">8</kbd><kbd data-key="Digit9">9</kbd><kbd data-key="Digit0">0</kbd></dt><dd>技・攻撃を出す</dd></div>
         <div class="hero-key" hidden><dt><kbd data-key="KeyF">F</kbd></dt><dd>空を飛ぶ／やめる</dd></div>
       </dl>
     </section>
@@ -84,16 +84,17 @@
       <button type="button" id="litebtn" aria-pressed="false" title="影を消して動きを軽くします">軽くする</button>
     </div>
     <div id="powers" role="group" aria-label="GRAVISの操作" hidden>
-      <button data-power="6"><kbd>7</kbd>重力操作</button>
-      <button data-power="7"><kbd>8</kbd>衝撃波</button>
-      <button data-power="8"><kbd>9</kbd>ダッシュ</button>
-      <button data-power="9"><kbd>0</kbd>ヒーロー着地</button>
+      <button data-power="6" data-air="重力弾"><kbd>7</kbd>重力操作</button>
+      <button data-power="7" data-air="衝撃波"><kbd>8</kbd>衝撃波</button>
+      <button data-power="8" data-air="光弾"><kbd>9</kbd>ダッシュ</button>
+      <button data-power="9" data-air="急降下"><kbd>0</kbd>ヒーロー着地</button>
       <button id="up" hidden><kbd>Space</kbd>上昇</button>
       <button id="down" hidden><kbd>C</kbd>下降</button>
       <button id="turbo" hidden><kbd>Shift</kbd>ターボ</button>
       <button id="fly" aria-pressed="false"><kbd>F</kbd>空を飛ぶ</button>
       <button id="sound" aria-pressed="false">音 OFF</button>
     </div>
+    <div id="aim" hidden></div>
     <div id="meter" hidden><p><b id="kmh">0</b> km/h</p><i></i><p class="high">高さ <span id="high">0</span> m</p></div>
     <button type="button" id="jump">ジャンプ</button>
   </div>

@@ -129,3 +129,11 @@ kbd { font: 600 12px ui-monospace, Menlo, monospace; border: 1px solid var(--lin
 #turbo { background: #a8321a !important; border-color: #ff9a6b !important; }
 #turbo.on { background: #ffb23e !important; color: #2b1206 !important; }
 .touch #powers button { touch-action: none; }
+
+/* 飛行中の照準。main.js の findAim と同じ高さに置く */
+#aim { position: fixed; left: 50%; top: 40%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .85); box-shadow: 0 0 5px rgba(10, 30, 50, .7), inset 0 0 5px rgba(10, 30, 50, .5); }
+#aim::before { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #7deff7; box-shadow: 0 0 4px rgba(10, 30, 50, .9); }
+#powers.air { grid-template-columns: repeat(3, 1fr); }
+.touch #powers.air button { min-width: 66px; padding: 4px 2px; }
+@media (orientation: portrait) { .touch #aim { top: 28%; } }
+@media (orientation: landscape) { .touch #meter { top: 10px; } .touch #meter b { font-size: 34px; } }
