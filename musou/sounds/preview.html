@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>KAGERO 無双 ｜ 炎刃の試聴室</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--fire:#ffab71;--line:#423837;--ash:#c1b5ae}
+body{margin:0;background:radial-gradient(ellipse at top right,#482317,transparent 48rem),#121214;color:#fff4e7;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:32px 24px 64px}h1,h2,p{margin:0}h1{font:700 clamp(30px,5vw,46px) serif;letter-spacing:.09em}h2{font-size:17px}small,.sub,p{color:var(--ash);font-size:13px}
+header{display:flex;align-items:center;gap:20px;margin-bottom:22px}header svg{width:62px;flex:none}b,output{color:var(--fire);font-variant-numeric:tabular-nums}header b{font-size:12px;letter-spacing:.26em}
+button,select,.file{cursor:pointer;color:inherit;font:inherit;border:1px solid #554843;background:#282324;padding:9px 14px;border-radius:8px;min-height:44px}
+button:hover,.file:hover,select:hover{border-color:var(--fire)}button:active{transform:translateY(1px)}
+button[aria-pressed=true],.hot{color:#24140b;background:var(--fire);border-color:transparent;font-weight:700}
+.flex{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+nav{position:sticky;top:0;background:#181616f7;z-index:2;padding:12px;border:1px solid var(--line);border-radius:12px}
+#status{margin-left:auto;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+article{background:#1e1c1dee;border:1px solid var(--line);padding:20px;border-radius:14px;min-width:0}
+.row{display:flex;align-items:center;gap:7px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:none}.row span{flex:1}.row small{display:block;font-size:12px}.row button{padding:6px 10px;font-size:14px}
+#seq{margin:14px 0}#seq button{flex:auto}#tune{margin:12px 0}
+.line{display:grid;grid-template-columns:7.5em 1fr 5em;align-items:center;min-height:40px;font-size:14px}
+.line output{text-align:right}input{accent-color:var(--fire);width:100%;margin:0;min-width:0;cursor:pointer}
+h3{color:var(--fire);font-size:14px;margin:15px 0 3px;border-top:1px solid var(--line);padding-top:14px}
+footer{margin-top:16px}.file{display:inline-flex;align-items:center}#notice{margin:10px 0;color:var(--fire)}
+@media(max-width:780px){.grid{grid-template-columns:1fr}main{padding:18px 10px 42px}article{padding:14px}header{gap:12px}header svg{width:42px}nav{gap:4px!important;padding:7px}nav button{flex:auto;font-size:13px;padding:5px 6px}#status{width:100%;text-align:center;font-size:12px}.row{gap:4px}.row button{padding:6px 8px}.line{grid-template-columns:7em 1fr 4.7em}.row span{font-size:14px}}
+</style></head>
+<body><main>
+<header><svg viewBox="0 0 64 80" aria-hidden="true"><path fill="#ff7137" d="M36 0C42 31 11 26 14 50L4 37Q-5 68 24 78C7 52 45 49 40 24Q55 48 48 57L60 39Q69 69 38 79C82 36 37 11 36 0"/><path fill="#ffce86" d="M43 43Q38 54 29 61Q21 71 33 80Q46 73 43 43"/></svg>
+<div><b>KAGERO　無双　 /　 SOUND</b><h1>炎刃の試聴室</h1></div></header>
+<nav class="flex"><button data-mode="old">旧合成音</button><button data-mode="base">変更前</button><button data-mode="edit" aria-pressed="true">変更後</button>
+<output id="status" aria-live="polite">小さめの音量でお試しください</output><button id="stop">■ 停止</button></nav>
+<div class="grid"><div><article>
+<h2>連続で聴く</h2><div class="flex" id="seq"><button data-seq="combo">▶ 三連斬り</button><button data-seq="fight">▶ 命中つき</button><button data-seq="special">▶ ため → 着地</button><button data-seq="quake">▶ 着地＋追撃</button><button data-seq="rush">▶ 連続命中</button></div>
+<p>三連斬りは最速の連携。命中つきは各太刀で1体に当てたときの停止時間を含みます。</p>
+<div id="demo"></div>
+</article><article style="margin-top:16px"><h2>一音ずつ聴く</h2><p>同じ行の番号は別の音源です。通常命中の①が選んだCです。</p><div id="list"></div></article></div>
+<article><h2>音を調整する</h2>
+<div class="flex" id="tune"><select id="which" aria-label="調整する音"></select><button id="one" class="hot">▶ 試聴</button><button id="loop" aria-pressed="false">反復</button></div>
+<p>変更前はゲームの初期値です。調整は次の発音から反映され、モードを切り替えると直前の音を再生します。</p>
+<div id="local"></div><div id="global"></div>
+</article></div>
+<footer><article><div class="flex"><button id="save" class="hot">設定を保存</button><button id="restore">保存値を読む</button><button id="reset">初期値に戻す</button><button id="export">書き出す</button><label class="file">読み込む<input type="file" hidden id="import" accept=".json"></label></div>
+<div id="notice" role="status"></div><p>保存先はこのブラウザです。別の端末へは JSON で移せます。ゲームには自動で反映されません。</p></article></footer>
+</main>
+<script type="module">
+import {createSound,bank,files,defaults,flat} from '../js/sound.js';
+const embedded={};
+const $=s=>document.querySelector(s);
+const title={cut1:'1太刀目',cut2:'2太刀目',spin:'回転斬り',hit:'斬撃の命中',heavy:'重い命中',charge:'必殺技のため',slam:'必殺技の着地',dodge:'回避',hurt:'被ダメージ',win:'達成',lose:'力つきた'};
+const keys=Object.keys(title),storeKey='kagero.sound.v2';
+const parts={
+  cut1:['風切り','刃','炎'],cut2:['風切り','刃','炎'],spin:['風切り','刃','炎とうなり'],
+  hit:['刃','断つ衝撃','炎と火の粉'],heavy:['刃','断つ衝撃','炎と火の粉'],
+  charge:['炎','刀の共鳴','跳躍'],slam:['地割れ','火柱','低い余韻'],
+  dodge:['衣擦れ','鎧','風'],hurt:['金属板','鎧の響き','打撃'],
+  win:['太鼓','締めの一打','鐘'],lose:['太鼓','鐘','沈む低音']
+};
+const offsets={};
+let samples;
+const order=['hit_1','hit_2','hit_3','hit_4','heavy_1','heavy_2','cut1_1','cut1_2','cut2_1','cut2_2','spin','charge','slam','dodge','hurt_1','hurt_2','win','lose'];
+async function prepare(c){
+  try{
+    const data=embedded.layers?bytes('layers'):await fetch('./editor/layers.mp3').then(r=>r.arrayBuffer());
+    const buf=await c.decodeAudioData(data);
+    let total=0;
+    for(const name of order){
+      offsets[name]=Math.round(total*c.sampleRate);
+      total+=2*bank[name.split('_')[0]][0];
+    }
+    const skip=buf.duration>total+.02?Math.round(576*c.sampleRate/44100):0;
+    samples=buf.getChannelData(0).subarray(skip);
+  }catch{say('分解用の音を読み込めなかったため、素材の配分は変更できません。')}
+}
+function mix(c,name,buf,p){
+  if(!samples||mode!=='edit'||[p.part1,p.part2,p.part3].every(v=>v===100))return buf;
+  const start=offsets[name],n=buf.length,x=buf.getChannelData(0);
+  const result=c.createBuffer(1,n,c.sampleRate),y=result.getChannelData(0);
+  for(let i=0;i<n;i++){
+    const a=2*samples[start+i],b=2*samples[start+n+i];
+    y[i]=(a*p.part1+b*p.part2+(x[i]-a-b)*p.part3)/100;
+  }
+  return result;
+}
+const bytes=name=>Uint8Array.from(atob(embedded[name]),c=>c.charCodeAt(0)).buffer;
+const initial=()=>({...defaults,...Object.fromEntries(keys.map(k=>[k,{...flat,part1:100,part2:100,part3:100}])),interval:60,count:10,enemies:1});
+let cfg=initial(),mode='edit',last=null,run=0,timers=[],repeat=false;
+const player=createSound({settings:()=>mode==='edit'?cfg:defaults,legacy:()=>mode==='old',
+  mix,prepare,bytes:embedded.hit_1?bytes:undefined});
+function stop(){
+  run++;timers.forEach(clearTimeout);timers=[];player.stop();$('#status').textContent='停止中';
+}
+function queue(fn,sec){timers.push(setTimeout(fn,Math.round(sec*1000)))}
+function pick(k){$('#which').value=k;render()}
+function choose(value){
+  mode=value;
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+}
+function demo(id){
+  const a=(1.14-.70)/1.35,b=(2.24-1.72)/1.45;
+  if(id==='combo')return [[0,'cut1'],[a,'cut2'],[a+b,'spin']];
+  if(id==='fight'){
+    const pause=Math.min(.11,.045+cfg.enemies*.008)*.94;
+    const two=a+pause,three=two+b+pause;
+    return [[0,'cut1'],[.20,'hit'],[two,'cut2'],[two+.34/1.45,'hit'],[three,'spin'],[three+.20/1.12,'heavy']];
+  }
+  if(id==='special')return [[0,'charge'],[1.5,'slam']];
+  if(id==='quake')return [[0,'slam'],...Array.from({length:cfg.count},(_,i)=>[.15+i*cfg.interval/1000,'hit'])];
+  if(id==='rush')return Array.from({length:cfg.count},(_,i)=>[i*cfg.interval/1000,'hit']);
+  return [[0,id.split('_')[0],id]];
+}
+async function listen(id){
+  stop();last=id;const token=run;
+  $('#status').textContent='準備中…';
+  await player.start();if(token!==run)return;
+  const events=demo(id);
+  let end=0;
+  for(const [when,k,file] of events){
+    const p=mode==='edit'?cfg[k]:flat;
+    end=Math.max(end,when+p.delay/1000+bank[k][0]*100/p.rate);
+    queue(()=>{
+      $('#status').textContent='▶ '+title[k]+(file?.includes('_')?'  '+file.split('_')[1]:'');
+      if(id==='quake'&&k==='hit')player.hit(cfg.enemies,'special');else player.play(k,cfg.enemies,file);
+    },when);
+  }
+  queue(()=>{if(repeat)listen(id);else $('#status').textContent='再生終了'},end+.18);
+}
+for(const k of keys){
+  $('#which').add(new Option(title[k],k));
+  const row=document.createElement('div');row.className='row';
+  row.innerHTML='<span>'+title[k]+'<small>'+bank[k][0].toFixed(1)+' 秒</small></span>';
+  files.filter(f=>f.split('_')[0]===k).forEach((name,i)=>{
+    const btn=document.createElement('button');btn.textContent='▶ '+(i+1);
+    btn.dataset.file=name;btn.setAttribute('aria-label',title[k]+(i+1));
+    btn.onclick=()=>{pick(k);listen(name)};row.append(btn);
+  });$('#list').append(row);
+}
+const groups=k=>[
+ ['素材の配分',...parts[k].map((label,i)=>['part'+(i+1),label,0,160,'%'])],
+ ['音量と高さ',['gain','音量',0,160,'%'],['rate','再生速度・高さ',75,130,'%']],
+ ['音色 ｜ 帯域ごとの強さ',['edge','刃・高音',-12,9,'dB'],['fire','中高音',-12,9,'dB'],['body','打撃・中音',-12,9,'dB'],['bass','重さ・低音',-12,9,'dB']],
+ ['鳴るタイミング',['delay','開始の遅れ',0,200,'ms'],['attack','立ち上がり',0,120,'ms'],['tail','余韻の長さ',50,100,'%']]
+];
+const common=[
+ ['全体の音量とばらつき',['volume','全体音量',0,110,'%'],['pitch','高さの変化 ±',0,8,'%'],['variation','音量の変化 ±',0,15,'%']],
+ ['複数の敵への命中',['limit','同時再生上限',1,6,'音'],['gap','最短間隔',0,180,'ms'],['crowd','1体増すごと',0,10,'%'],['quake','必殺の追撃',0,100,'%']]
+];
+const tests=[['試聴の条件',['enemies','同時命中',1,6,'体'],['interval','連打の間隔',20,300,'ms'],['count','連打の回数',2,30,'回']]];
+function draw(el,sections,obj){
+  el.replaceChildren();
+  for(const [name,...rows] of sections){
+    const h=document.createElement('h3');h.textContent=name;el.append(h);
+    for(const [field,desc,min,max,unit] of rows){
+      const line=document.createElement('label');line.className='line';
+      line.innerHTML=desc+'<input type="range" name="'+field+'" min="'+min+'" max="'+max+'" value="'+obj[field]+'"><output>'+obj[field]+' '+unit+'</output>';
+      const input=line.querySelector('input');
+      input.oninput=()=>{obj[field]=+input.value;line.lastChild.value=input.value+' '+unit;choose('edit');$('#notice').textContent='変更した設定はまだ保存していません。'};
+      el.append(line);
+    }
+  }
+}
+function render(){draw($('#local'),groups($('#which').value),cfg[$('#which').value]);draw($('#global'),common,cfg);draw($('#demo'),tests,cfg)}
+function read(text){
+  const parsed=JSON.parse(text),data=initial();
+  function copy(sections,to,from){
+    for(const [, ...rows] of sections)for(const [key,,min,max] of rows){
+      const n=from[key];if(!Number.isInteger(n)||n<min||n>max)throw Error();
+      to[key]=n;
+    }
+  }
+  copy([...common,...tests],data,parsed);for(const k of keys)copy(groups(k),data[k],parsed[k]);
+  cfg=data;choose('edit');render();
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{choose(b.dataset.mode);if(last)listen(last)};
+for(const b of document.querySelectorAll('[data-seq]'))b.onclick=()=>listen(b.dataset.seq);
+$('#which').onchange=()=>{stop();render()};
+$('#one').onclick=()=>listen(files.find(f=>f.split('_')[0]===$('#which').value));
+function looping(v){repeat=v;$('#loop').setAttribute('aria-pressed',v)}
+$('#loop').onclick=()=>{looping(!repeat);if(repeat)$('#one').click();else stop()};
+$('#stop').onclick=()=>{looping(false);stop()};
+const say=s=>$('#notice').textContent=s;
+$('#save').onclick=()=>{try{localStorage.setItem(storeKey,JSON.stringify(cfg));say('保存しました。')}catch{say('保存できません。書き出しをご利用ください。')}};
+$('#restore').onclick=()=>{try{read(localStorage.getItem(storeKey));say('保存値を読み込みました。')}catch{say('読み込める保存値がありません。')}};
+$('#reset').onclick=()=>{cfg=initial();choose('edit');render();say('初期値に戻しました。保存値は残っています。')};
+$('#export').onclick=()=>{const link=document.createElement('a');link.download='kagero.json';link.href=URL.createObjectURL(new Blob([JSON.stringify(cfg,null,2)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)};
+$('#import').onchange=async e=>{try{read(await e.target.files[0].text());say('設定を読み込みました。')}catch{say('設定ファイルを確認してください。')}e.target.value=''};
+pick('hit');choose('edit');
+try{if(localStorage.getItem(storeKey)){read(localStorage.getItem(storeKey));say('保存した設定を復元しました。')}}catch{}
+</script></body></html>

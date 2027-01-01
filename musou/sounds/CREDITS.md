@@ -1,33 +1,44 @@
-# KAGERO 無双　命中音の試作
+# KAGERO 無双 ｜ 炎刃の効果音
 
-取得日 2027-01-01。以下はすべて [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。配布先のライセンス文書を確認。原作者の収音方法は未確認のため、外部音源と自作合成を区別して記載する。
+## 外部音源
 
-| 使用ファイル | 作品・作者 | 取得先・許諾 | 使用案 |
-|---|---|---|---|
-| knifeSlice.ogg | [RPG Audio](https://kenney.nl/assets/rpg-audio) / Kenney Vleugels | [配布][r]・[CC0][rl] | ABC |
-| knifeSlice2.ogg | RPG Audio / Kenney Vleugels | [配布][r]・[CC0][rl] | ABC |
-| impactMetal_light_000.ogg | [Impact Sounds](https://kenney.nl/assets/impact-sounds) / Kenney | [配布][i]・[CC0][il] | ABC |
-| impactPunch_medium_001.ogg | Impact Sounds / Kenney | [配布][i]・[CC0][il] | ABC |
-| impactPunch_heavy_000.ogg | Impact Sounds / Kenney | [配布][i]・[CC0][il] | B |
+以下はすべて 2027-01-01 取得、[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。配布物に付属するライセンスを確認。作者の収録・加工方法は未確認のため、実録とは断定せず、既存の音声ファイルと今回のプログラム合成を区別した。
+
+|作品（原配布ページ）|作者|ファイル名・取得先|ライセンス|用途|
+|---|---|---|---|---|
+|[RPG Audio](https://kenney.nl/assets/rpg-audio)|Kenney Vleugels|[knifeSlice.ogg][r]|[CC0 1.0][rl]|風切り、回転、通常・重い命中|
+|[RPG Audio](https://kenney.nl/assets/rpg-audio)|Kenney Vleugels|[knifeSlice2.ogg][r]|[CC0 1.0][rl]|通常・重い命中|
+|[RPG Audio](https://kenney.nl/assets/rpg-audio)|Kenney Vleugels|[cloth1.ogg][r]|[CC0 1.0][rl]|回避|
+|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactMetal_light_000.ogg][i]|[CC0 1.0][il]|回避、被ダメージ|
+|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactPunch_medium_001.ogg][i]|[CC0 1.0][il]|通常・重い命中|
+|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactPunch_heavy_000.ogg][i]|[CC0 1.0][il]|重い命中|
+|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactPlate_heavy_000.ogg][i]|[CC0 1.0][il]|着地、被ダメージ|
 
 [r]: https://github.com/GeorgeQLe/assets-sfx-combat/tree/9662dc1bed3b06ae753045915f9accfac044c7ce/assets/kenney/rpg-audio/Audio
 [i]: https://github.com/GeorgeQLe/assets-sfx-combat/tree/9662dc1bed3b06ae753045915f9accfac044c7ce/assets/kenney/impact-sounds/Audio
 [rl]: https://github.com/GeorgeQLe/assets-sfx-combat/blob/9662dc1bed3b06ae753045915f9accfac044c7ce/LICENSES/kenney-rpg-audio-license.txt
 [il]: https://github.com/GeorgeQLe/assets-sfx-combat/blob/9662dc1bed3b06ae753045915f9accfac044c7ce/LICENSES/kenney-impact-sounds-license.txt
 
-改訂版では全案に刃が抜ける音を追加。knifeSlice2 は初版では B・C のみ、impactMetal_light_000 は改訂版では A・B のみ。first_a〜c は初版（再生成には ce9b718 の make_hits.py を使用）。hit_a〜c は改訂版。
+## 自作した音
 
-合成部分は全案の下降する低音と短い破裂音、Aの金属の余韻、Cの炎と火の粉。試聴ページの「現行」はゲームの sound.js の合成音。
+- 風切りと回転では刃の素材に、移動する風の音、炎と低いうなりを合成。
+- 命中では刃と打撃の素材に、音程が下がる金属音、低音、短い破裂音、炎と火の粉を合成。hit_1 は試聴で選ばれた改訂版 C と同一。
+- ためは炎、共鳴、跳躍をすべて合成。着地は金属板の音を低く加工し、衝撃、火柱、低い残響を合成。
+- 回避は布と金属に風を追加。被ダメージは金属に鈍い低音を追加。
+- 達成と力つきたときの太鼓、鐘、下降音はすべて合成。旧合成音はゲームの従来の Web Audio 処理を使用。
+- editor/layers.mp3 は試聴画面の素材配分用。上記の音を分けたもので、ゲームは取得しない。各音を3成分に分け、2成分を連結して保存し、残りを完成音との差分で求める。初期値では完成音を直接再生する。
 
-## 再生成
+## 作り直す
 
-Python 3、curl、FFmpeg（libmp3lame 対応）を用意し、このディレクトリで以下を実行。外部素材を指定コミットから一時取得し、試作3ファイルを再生成する。
+Python 3、curl、FFmpeg（libmp3lame 対応）を用意し、このディレクトリで実行。外部音源は上記の固定コミットから一時取得する。
 
 ```sh
 python3 -m pip install numpy scipy pyloudnorm
-python3 make_hits.py
+python3 make_sounds.py
 ```
 
-表示は案名、サンプル数、バイト数、末尾に0.2秒の無音を加えたLUFS、−40 dBFSを最初に超える時刻（ms）、4倍補間ピーク（dB）。試作品はゲームに未接続。
+出力は順に名前、サンプル数、バイト数、末尾に0.2秒の無音を加えたLUFS、−40 dBFSを最初に超える時刻（ms）、4倍補間ピーク（dB）、10msごとの実効値が最大の区間の中央（ms）。完成音18本と試聴用の成分データを生成する。
 
-試聴はリポジトリ直下で python3 -m http.server 8000 --bind 127.0.0.1 を実行し、http://127.0.0.1:8000/musou/sounds/trial.html を開く。WebKitで発生する約12msの先頭の空白は、試作MP3をデコードした後に補正する。
+試聴はリポジトリ直下で `python3 -m http.server 8000 --bind 127.0.0.1` を実行し、[試聴ページ](http://127.0.0.1:8000/musou/sounds/preview.html) を開く。設定はブラウザに保存でき、JSON で移せる。変更前はゲームの初期設定。三連斬りの間隔は hero.js の MOVES に基づき、(chain − from) ÷ rate で計算。命中つきの停止時間はフレーム境界での丸めを除いた近似。
+
+書き出した設定を使う場合は `python3 make_sounds.py kagero.json` で adjusted/ に試聴用の18本を生成する。元のファイルは変更しない。素材配分、音ごとの音量・速度・音色・時間を反映する。再生時のばらつき、全体音量、連打制限、試聴条件は焼き込まない。ブラウザのフィルターとFFmpegの差や長さの調整により試聴結果とわずかに異なる。頭の無音やピークが規格外の設定はエラーにする。

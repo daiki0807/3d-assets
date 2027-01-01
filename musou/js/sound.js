@@ -1,13 +1,145 @@
-// 効果音。音のファイルは使わず、その場で作る
-export function createSound() {
-  let c, out, hiss, on = true;
+// Seconds and number of takes. Paths are relative to this module, not the model CDN.
+export const bank = {
+  cut1:[.4,2], cut2:[.5,2], spin:[1.1,1], hit:[.3,4], heavy:[.5,2],
+  charge:[1.5,1], slam:[2.5,1], dodge:[.3,1], hurt:[.3,2], win:[2,1], lose:[2,1]
+};
+export const files = Object.entries(bank).flatMap(([key,[,n]]) =>
+  Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
+export const defaults = {volume:80, pitch:4, variation:5, limit:3, gap:45, quake:28, crowd:4};
+export const flat = {gain:100, rate:100, bass:0, body:0, edge:0, fire:0, attack:0, tail:100, delay:0};
+
+export function unpack(c,buf,key) {
+  const r=buf.sampleRate, x=buf.getChannelData(0), len=Math.round(bank[key][0]*r);
+  // Some decoders keep MP3 priming. Preserve the intentional lead-in of swings.
+  let start = buf.length>len+.02*r ? Math.round(576*r/44100) : 0;
+  if (['hit','heavy','slam','hurt'].includes(key)) {
+    const first=x.findIndex(v=>Math.abs(v)>.01);
+    if(first<0) throw Error('Silent hit');
+    if(first-start>.009*r) start=Math.max(0,first-Math.round(.0005*r));
+  }
+  if(!start && buf.length===len) return buf;
+  const clean=c.createBuffer(1,len,r);
+  clean.copyToChannel(x.subarray(start,start+len),0);
+  return clean;
+}
+
+export function createSound(options={}) {
+  let c,out,hiss,on=true,master,ready,group,lastHit=-Infinity;
+  const active=new Set(), timers=new Set(), sounds={}, last={};
+  const settings=()=>options.settings?.() || defaults;
+  const track=node=>{
+    const rec={node,group};
+    active.add(rec);
+    node.onended=()=>active.delete(rec);
+  };
+  function later(fn,ms) {
+    const id=setTimeout(()=>{timers.delete(id);fn();},ms);
+    timers.add(id);
+  }
+  function stop() {
+    for(const id of timers) clearTimeout(id);
+    timers.clear();
+    for(const {node} of active) {node.stop();node.disconnect();}
+    active.clear();
+    lastHit=-Infinity;
+  }
   const env = (g, t, a, v, d) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
-  const noise = (f0, f1, q, v, a, d) => { if (!c || !on) return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + a + d); env(g, t, a, v, d); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + a + d + .05); };
-  const tone = (f0, f1, v, d, type = 'sine') => { if (!c || !on) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, .004, v, d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .05); };
-  return {
-    start() { try { if (!c) { c = new (window.AudioContext || window.webkitAudioContext)(); const k = c.createDynamicsCompressor(); out = c.createGain(); out.gain.value = .5; out.connect(k).connect(c.destination); hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } c.resume(); } catch { c = null; } },
-    get on() { return on; }, set on(v) { on = v; },
+  const noise = (f0, f1, q, v, a, d) => { if (!c || !on) return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + a + d); env(g, t, a, v, d); s.connect(f).connect(g).connect(out); track(s); s.start(t, Math.random()); s.stop(t + a + d + .05); };
+  const tone = (f0, f1, v, d, type = 'sine') => { if (!c || !on) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, .004, v, d); o.connect(g).connect(out); track(o); o.start(t); o.stop(t + d + .05); };
+  const synth = {
     swing() { noise(500, 2600, 1.1, .5, .05, .16); }, hit(n) { noise(2600, 500, .8, Math.min(.9, .5 + n * .06), .002, .13); tone(170, 52, Math.min(.9, .5 + n * .06), .16); tone(1900, 1200, .10, .12, 'triangle'); },
-    charge() { noise(160, 2200, 1.4, .55, 1.1, .25); tone(55, 210, .45, 1.3, 'triangle'); }, slam() { noise(900, 60, .5, 1, .002, 1.3); noise(3200, 400, .7, .7, .002, .25); tone(120, 26, 1, 1.1); tone(64, 30, .9, 1.5, 'triangle'); }, hurt() { tone(130, 60, .6, .2, 'square'); }, dodge() { noise(900, 300, .8, .3, .02, .16); }, end(win) { [0, 1, 2].forEach(i => setTimeout(() => tone(win ? [392, 523, 784][i] : [294, 247, 196][i], win ? [392, 523, 784][i] : [290, 243, 190][i], .35, .5, 'triangle'), i * 150)); }
+    charge() { noise(160, 2200, 1.4, .55, 1.1, .25); tone(55, 210, .45, 1.3, 'triangle'); }, slam() { noise(900, 60, .5, 1, .002, 1.3); noise(3200, 400, .7, .7, .002, .25); tone(120, 26, 1, 1.1); tone(64, 30, .9, 1.5, 'triangle'); }, hurt() { tone(130, 60, .6, .2, 'square'); }, dodge() { noise(900, 300, .8, .3, .02, .16); }, end(win) { [0, 1, 2].forEach(i => later(() => tone(win ? [392, 523, 784][i] : [294, 247, 196][i], win ? [392, 523, 784][i] : [290, 243, 190][i], .35, .5, 'triangle'), i * 150)); }
+  };
+  function start() {
+    try {
+      if(!c) {
+        c=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+        hiss=c.createBuffer(1,c.sampleRate*2,c.sampleRate);
+        const d=hiss.getChannelData(0);
+        for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+        out=c.createGain(); out.gain.value=.5;
+        master=c.createGain(); master.gain.value=on?1:0;
+        const limiter=c.createWaveShaper();
+        limiter.curve=Float32Array.from({length:4097},(_,i)=>{
+          const x=i/2048-1, a=Math.abs(x);
+          return a<.68?x:Math.sign(x)*(.68+.26*Math.tanh((a-.68)/.26));
+        });
+        out.connect(master); master.connect(limiter).connect(c.destination);
+      }
+      c.resume().catch(()=>{});
+      ready??=Promise.all([options.prepare?.(c),...files.map(async name=>{
+        try {
+          const bytes=options.bytes ? await options.bytes(name) :
+            await fetch(new URL('../sounds/'+name+'.mp3',import.meta.url)).then(r=>{
+              if(!r.ok) throw Error('Missing sound');
+              return r.arrayBuffer();
+            });
+          sounds[name]=unpack(c,await c.decodeAudioData(bytes),name.split('_')[0]);
+        } catch { /* A missing take falls back to synthesis. */ }
+      })]);
+      return ready;
+    } catch { return Promise.resolve(); }
+  }
+  function fallback(key,n) {
+    if(['cut1','cut2','spin'].includes(key)) synth.swing();
+    else if(key==='hit'||key==='heavy') synth.hit(n);
+    else if(key==='win'||key==='lose') synth.end(key==='win');
+    else synth[key]();
+  }
+  function play(key,n=1,take='',scale=1) {
+    if(!on||!c) return;
+    const cfg=settings(), now=c.currentTime, hit=key==='hit'||key==='heavy';
+    if(hit) {
+      const voices=new Set();
+      for(const rec of active) if(rec.group) voices.add(rec.group);
+      if(now-lastHit<cfg.gap/1000 || voices.size>=cfg.limit) return;
+      lastHit=now;
+    }
+    group=hit?{}:null;
+    let names=files.filter(f=>f.split('_')[0]===key && sounds[f]);
+    if(names.length>1) names=names.filter(f=>f!==last[key]);
+    const name=take||names[Math.floor(Math.random()*names.length)];
+    if(options.legacy?.()||!sounds[name]) {fallback(key,n);return;}
+    last[key]=name;
+    const src=c.createBufferSource(), g=c.createGain(), p=cfg[key]||flat;
+    src.buffer=options.mix?.(c,name,sounds[name],p) || sounds[name];
+    const jitter=amount=>1+(Math.random()*2-1)*amount/100;
+    const rate=p.rate/100*jitter(key==='charge'?Math.min(1,cfg.pitch):cfg.pitch);
+    src.playbackRate.value=rate;
+    const t=now+p.delay/1000, len=src.buffer.duration/rate;
+    const gain=cfg.volume/100*p.gain/100*scale*jitter(cfg.variation)*
+      (hit?1+Math.min(5,n-1)*cfg.crowd/100:1);
+    g.gain.value=gain;
+    if(p.attack) {
+      g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(gain,t+Math.min(p.attack/1000,len*.4));
+    }
+    if(p.tail<100) {
+      g.gain.setValueAtTime(gain,t+len*Math.max(.41,p.tail/100-.15));
+      g.gain.linearRampToValueAtTime(0,t+len*p.tail/100);
+    }
+    let chain=src;
+    for(const [kind,hz,db] of [['lowshelf',155,p.bass],['peaking',460,p.body],
+      ['peaking',1350,p.fire],['highshelf',2950,p.edge]]) {
+      if(!db) continue;
+      const f=c.createBiquadFilter(); f.type=kind; f.frequency.value=hz;
+      f.gain.value=db; f.Q.value=.95; chain=chain.connect(f);
+    }
+    chain.connect(g).connect(master);
+    track(src);src.start(t);
+  }
+  return {
+    start,stop,play,
+    get on(){return on;},
+    set on(value){
+      on=value;
+      if(!on) stop();
+      if(master) master.gain.value=on?1:0;
+      if(on&&c) c.resume().catch(()=>{});
+    },
+    swing(move){play(move==='dash'?'cut1':move);},
+    hit(n,move){play(move==='spin'?'heavy':'hit',n,'',move==='special'?settings().quake/100:1);},
+    charge(){play('charge');},slam(){play('slam');},hurt(){play('hurt');},
+    dodge(){play('dodge');},end(win){play(win?'win':'lose');}
   };
 }
