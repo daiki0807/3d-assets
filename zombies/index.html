@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>ゾンビ 3Dビューア</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; color: #eef0e6; background: #2b2f31; }
+canvas { display: block; touch-action: none; cursor: grab; }
+header { position: absolute; left: max(4vw, 16px); top: max(3vh, 14px); max-width: 44vw; pointer-events: none; text-shadow: 0 1px 4px #000a; }
+h1 { margin: 0 0 4px; font-size: clamp(22px, 3.4vw, 36px); }
+header p { margin: 0; font-size: 13px; line-height: 1.6; }
+aside { position: absolute; right: max(4vw, 16px); top: max(3vh, 14px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 48vw; }
+nav { position: absolute; left: 0; right: 0; bottom: max(2.5vh, env(safe-area-inset-bottom), 12px); display: grid; gap: 8px; padding: 0 12px; }
+nav div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+button, a.button { min-height: 40px; padding: 8px 13px; font: inherit; font-size: 13px; line-height: 1.6; color: inherit; text-decoration: none; background: #20261fD9; border: 1px solid #56624f; border-radius: 6px; cursor: pointer; }
+button:hover, a.button:hover { border-color: #c9d68a; }
+button:focus-visible, a.button:focus-visible { outline: 2px solid #dbe892; outline-offset: 2px; }
+button[aria-pressed="true"] { background: #46582f; border-color: #c9d68a; }
+#status { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+#status:empty { display: none; }
+@media (max-width: 560px) { nav button, aside button, aside a.button { font-size: 12px; padding: 6px 9px; } }
+</style>
+</head>
+<body>
+<header><h1>ゾンビ</h1><p id="about"></p></header>
+<aside><button id="crowd" aria-pressed="false">大勢で見る</button><button id="kagero" aria-pressed="false">KAGEROと並べる</button><button id="slow" aria-pressed="false">ゆっくり</button><a class="button" id="near" download>GLB（近く用）</a><a class="button" id="far" download>GLB（大勢用）</a><a class="button" href="../">一覧へ戻る</a></aside>
+<div id="status" role="status">読み込み中…</div>
+<nav><div id="types" role="group" aria-label="種類"></div><div id="motions" role="group" aria-label="動き"></div></nav>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+
+const TYPES = { walker: ['会社員', '基本の型。ゆっくり歩いて、つかみかかる'], runner: ['パーカー', '速い型。前のめりで走ってくる'], drifter: ['長い髪', 'ふらつく型。首をかしげて、ゆっくり近づく'], brute: ['大型', '重い型。両手を振り上げて、たたきつける'] };
+// 動きの名前（GLBの中の名前, ボタンの文字, 1回で終わるか）
+const MOTIONS = [['Idle', '立つ'], ['Walk', '歩く'], ['Run', '走る'], ['Attack', '襲う', 1], ['Hit', 'のけぞる', 1], ['Blow', '吹き飛ぶ', 1], ['DeathBack', '後ろに倒れる', 1], ['DeathFront', '前に倒れる', 1], ['GetUp', '起き上がる', 1], ['Rise', '地面から出る', 1]];
+const once = n => !!MOTIONS.find(m => m[0] === n)[2], $ = q => document.querySelector(q), press = (e, on) => e.setAttribute('aria-pressed', on);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), sky = new THREE.Color(0x6d7677); scene.background = sky; scene.fog = new THREE.Fog(sky, 9, 30);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .75;
+const key = new THREE.DirectionalLight(0xfff1de, 2.6); key.position.set(-4, 8, 6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = .02;
+const rim = new THREE.DirectionalLight(0xa9c8ff, 1.7); rim.position.set(3, 3, -5); scene.add(key, rim);
+const shade = r => { Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: .5, far: 30 }); key.shadow.camera.updateProjectionMatrix(); };
+const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: 0x6a6e6a, roughness: .95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const camera = new THREE.PerspectiveCamera(32, 1, .05, 80), controls = new OrbitControls(camera, renderer.domElement); Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: .9, maxDistance: 16, maxPolarAngle: Math.PI / 2 - .02 });
+function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', resize); resize();
+function view(d, x, y, z, ty) { const k = Math.max(1, 1.05 / camera.aspect); controls.target.set(0, ty, 0); camera.position.set(x * d * k, y, z * d * k); controls.update(); }
+
+const loader = new GLTFLoader(), files = {}, load = url => files[url] ??= loader.loadAsync(url).catch(e => { delete files[url]; throw e; });
+let bodies = [], type = 'walker', motion = 'Idle', crowd = false, hero = null, beside = false, rate = 1, turn = 0;
+function body(gltf, x = 0, z = 0, ry = 0, lag = 0) {
+  const o = clone(gltf.scene); o.position.set(x, 0, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
+  const mixer = new THREE.AnimationMixer(o), acts = Object.fromEntries(gltf.animations.map(c => { const a = mixer.clipAction(c); if (MOTIONS.some(m => m[0] === c.name) && once(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } return [c.name, a]; }));
+  const b = { o, mixer, acts, now: null, lag, play(n, fade = .18) { const a = acts[n], p = acts[b.now]; a.reset().play(); if (!once(n)) a.time = lag % a.getClip().duration; if (p && p !== a) a.crossFadeFrom(p, n === 'Rise' ? 0.001 : fade); b.now = n; } }; scene.add(o); return b;
+}
+// 1回で終わる動きのあとは、少し待って立ち姿へ戻る。倒れたときは起き上がる
+const after = n => ({ Blow: 'GetUp', DeathBack: 'GetUp', DeathFront: 'Rise' })[n] ?? 'Idle';
+function play(n) { motion = n; bodies.forEach(b => b.play(n)); document.querySelectorAll('#motions button').forEach(e => press(e, e.dataset.name === n)); }
+async function show() {
+  const want = ++turn; $('#about').textContent = crowd ? '大勢用の軽いモデルを60体並べています。' : TYPES[type][1]; $('#near').href = `./models/zombie_${type}.glb`; $('#far').href = `./models/zombie_${type}_far.glb`; document.querySelectorAll('#types button').forEach(e => press(e, !crowd && e.dataset.name === type)); $('#status').textContent = '読み込み中…';
+  try {
+    const list = crowd ? await Promise.all(Object.keys(TYPES).map(t => load(`./models/zombie_${t}_far.glb`))) : [await load(`./models/zombie_${type}.glb`)], k = beside ? await load('../kagero/Kagero.glb') : null; if (want !== turn) return;
+    bodies.forEach(b => { scene.remove(b.o); b.mixer.stopAllAction(); }); if (hero) scene.remove(hero.o); hero = null; $('#status').textContent = '';
+    if (crowd) { const r = i => { const s = Math.sin(i * 127.1 + 3) * 43758.5; return s - Math.floor(s); }; bodies = Array.from({ length: 60 }, (_, i) => body(list[i % 15 === 7 ? 3 : Math.floor(r(i) * 3)], (i % 10 - 4.5) * 1.15 + r(i + 99) * .6, 1.2 - Math.floor(i / 10) * 1.5 + r(i + 200) * .7, (r(i + 300) - .5) * .7, r(i + 400) * 3)); }
+    else bodies = [body(list[0], beside ? .75 : 0)];
+    if (k) { hero = body(k, crowd ? 0 : -.75, crowd ? 3 : 0, crowd ? Math.PI : 0); hero.acts.Stance.play(); }
+    shade(crowd ? 9 : 2.8); play(motion);
+  } catch (e) { console.error(e); if (want === turn) $('#status').textContent = 'モデルを読み込めませんでした。ページを開き直してください。'; }
+}
+const button = (to, name, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.dataset.name = name; b.onclick = fn; $(to).append(b); };
+const frame = () => crowd ? view(10, -.28, 3.4, .96, .8) : view(beside ? 5.4 : 4.9, -.45, 1.45, .9, .95);
+for (const t in TYPES) button('#types', t, TYPES[t][0], () => { const c = crowd; type = t; crowd = false; press($('#crowd'), false); if (c) frame(); show(); });
+for (const [n, label] of MOTIONS) button('#motions', n, label, () => play(n));
+$('#crowd').onclick = e => { crowd = !crowd; press(e.target, crowd); if (crowd && once(motion)) motion = 'Walk'; frame(); show(); };
+$('#kagero').onclick = e => { beside = !beside; press(e.target, beside); frame(); show(); };
+$('#slow').onclick = e => { rate = rate === 1 ? .3 : 1; press(e.target, rate !== 1); };
+const at = new URLSearchParams(location.hash.slice(1)); if (TYPES[at.get('type')]) type = at.get('type'); if (MOTIONS.some(m => m[0] === at.get('motion'))) motion = at.get('motion'); crowd = at.has('crowd'); beside = at.has('kagero'); press($('#crowd'), crowd); press($('#kagero'), beside);
+frame(); show(); const clock = new THREE.Clock(); let rest = 0;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05) * rate; bodies.forEach(b => b.mixer.update(dt)); hero?.mixer.update(dt);
+  const a = bodies[0]?.acts[motion]; if (a && once(motion) && a.paused) { rest += dt; if (rest > (after(motion) === 'Idle' ? 0 : .9)) { rest = 0; play(after(motion)); } } else rest = 0;
+  controls.update(); renderer.render(scene, camera);
+});
+window.__ready = () => bodies.length > 0;  // 自動チェック用
+window.__info = () => ({ draws: renderer.info.render.calls, triangles: renderer.info.render.triangles });
+</script>
+</body>
+</html>
