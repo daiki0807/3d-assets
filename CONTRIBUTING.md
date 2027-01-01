@@ -12,9 +12,9 @@
 | :--- | :--- | :--- |
 | 1. アイデアを送る | 遊んで、気づいたことやほしい技を書く | GitHubのアカウント |
 | 2. 数字を変える | 敵の体力や速さを、ブラウザだけで直す | 同じ |
-| 3. パソコンで作る | 新しい技や敵を作る | アカウントと、パソコンの準備 |
+| 3. Claude Codeと作る | AIに頼みながら、新しい技や敵を作る | アカウントと、Claude Code |
 
-1から始めて、慣れたら次へ進むのがおすすめです。GitHubのアカウントは https://github.com/signup で作れます（無料・13歳以上）。アカウント名は公開されるので、本名は使わないでください。
+Claude Codeを使う人は、遊んでみたあと3から始めてかまいません。GitHubのアカウントは https://github.com/signup で作れます（無料・13歳以上）。アカウント名は公開されるので、本名は使わないでください。
 
 ## 1. アイデアを送る
 
@@ -50,29 +50,41 @@
 
 ゾンビの種類は、`walker` が歩く、`runner` が走る、`drifter` がふらつく、`brute` が大型です。
 
-## 3. パソコンで作る
+## 3. Claude Codeと作る
 
-準備するもの
+AIの Claude Code に日本語で頼みながら作る方法です。このリポジトリには Claude Code 用の案内（[CLAUDE.md](CLAUDE.md)）が入っていて、ゲームのしくみ・確かめ方・約束を自動で読みます。
 
-- [GitHub Desktop](https://desktop.github.com/)（ファイルを取ってきて、送る道具）
-- [Visual Studio Code](https://code.visualstudio.com/)（プログラムを書く道具）
-- [Python 3](https://www.python.org/downloads/)（自分のパソコンでゲームを動かすため）
-- [Blender](https://www.blender.org/)（キャラの形や動きを直すときだけ）
+### はじめの1回
 
-手順
+1. [Claude Code](https://code.claude.com/docs/ja/overview) を使えるようにします。有料プランなどが必要です。
+2. 空のフォルダで Claude Code を開き、次の文をそのまま貼ります。
 
-1. GitHub Desktop で `daiki0807/3d-assets` を Clone します。3Dの素材が入っていて容量が大きい（1GB以上）ので、Wi-Fiで行ってください。
-2. 「Branch」→「New branch」で、作業用の枝を作ります。名前は英語で短く（例: `new-zombie`）。
-3. 取ってきたフォルダでターミナルを開き、次を実行します。Windowsで動かないときは `python3` を `python` に変えます。
-
-   ```bash
-   python3 -m http.server 8000
+   ```text
+   https://github.com/daiki0807/3d-assets のゾンビゲームを一緒に作ります。私はGitHubもプログラムもはじめてです。次の準備を、1つずつ説明しながら進めてください。
+   1. git、GitHub CLI（gh）、Python 3 が入っているか確かめ、なければ入れ方を教える。
+   2. gh のログインを手伝う（パスワードは私が自分で入れます）。
+   3. コミット用のメールアドレスを、GitHubの users.noreply.github.com のものにする。
+   4. 次の2つで、ゲームに必要な分だけを取ってくる。
+      git clone --filter=blob:none --sparse https://github.com/daiki0807/3d-assets.git
+      cd 3d-assets && git sparse-checkout set musou kagero hayate zombies nature
+   5. CLAUDE.md と musou/README.md を読み、ゲームをブラウザで動かして見せる。
    ```
 
-4. ブラウザで http://localhost:8000/musou/ を開きます。ファイルを直したら、ページを読み込み直すと反映されます。
-5. できたら Commit → Publish branch（または Push）→ Create Pull Request の順に押します。写しを作るか聞かれたら「Fork this repository」を選びます。
+3. 準備ができたら、**できた `3d-assets` フォルダで Claude Code を開き直します。** ここで開かないと、案内が自動で読まれません。
 
-ファイルごとの役割は [musou/README.md](musou/README.md) にあります。
+取ってくる量は約200MBです。街などの素材も全部取ると1GB以上になります。
+
+### 2回目から
+
+`3d-assets` フォルダで Claude Code を開いて、やりたいことを話します。
+
+- 「最新にして、ほかの人が今なにを作っているか教えて」
+- 「歩くゾンビを少し速くして、遊べるように動かして」
+- 「できたので、先に変更を見せてから、提案を送って」
+
+Claude Code が「できました」と言っても、**送る前に自分で遊んで確かめてください。**
+
+ファイルごとの役割は [musou/README.md](musou/README.md) にあります。キャラの形や動きを直すときだけ、[Blender](https://www.blender.org/) も使います。
 
 ## みんなの約束
 
