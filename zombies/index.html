@@ -43,7 +43,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 const TYPES = { walker: ['会社員', '基本の型。ゆっくり歩いて、つかみかかる'], runner: ['パーカー', '速い型。前のめりで走ってくる'], drifter: ['長い髪', 'ふらつく型。首をかしげて、ゆっくり近づく'], brute: ['大型', '重い型。両手を振り上げて、たたきつける'] };
 // 動きの名前（GLBの中の名前, ボタンの文字, 1回で終わるか）
-const MOTIONS = [['Idle', '立つ'], ['Walk', '歩く'], ['Run', '走る'], ['Attack', '襲う', 1], ['Leap', '飛びかかる', 1], ['Hit', 'のけぞる', 1], ['Blow', '吹き飛ぶ', 1], ['DeathBack', '後ろに倒れる', 1], ['DeathFront', '前に倒れる', 1], ['GetUp', '起き上がる', 1], ['Rise', '地面から出る', 1]];
+const MOTIONS = [['Idle', '立つ'], ['Walk', '歩く'], ['Run', '走る'], ['Attack', '襲う', 1], ['Leap', '飛びかかる', 1], ['Guard', '構える'], ['Break', '構えを崩される', 1], ['Smash', '大振り', 1], ['Hit', 'のけぞる', 1], ['Blow', '吹き飛ぶ', 1], ['DeathBack', '後ろに倒れる', 1], ['DeathFront', '前に倒れる', 1], ['GetUp', '起き上がる', 1], ['Rise', '地面から出る', 1]];
 const once = n => !!MOTIONS.find(m => m[0] === n)[2], $ = q => document.querySelector(q), press = (e, on) => e.setAttribute('aria-pressed', on);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.prepend(renderer.domElement);
@@ -67,7 +67,8 @@ function body(gltf, x = 0, z = 0, ry = 0, lag = 0) {
 }
 // 1回で終わる動きのあとは、少し待って立ち姿へ戻る。倒れたときは起き上がる
 const after = n => ({ Blow: 'GetUp', DeathBack: 'GetUp', DeathFront: 'Rise' })[n] ?? 'Idle';
-function play(n) { const leap = type === 'runner' && !crowd; document.querySelector('#motions [data-name=Leap]').hidden = !leap; if (n === 'Leap' && !leap) n = 'Idle'; motion = n; bodies.forEach(b => b.play(n)); document.querySelectorAll('#motions button').forEach(e => press(e, e.dataset.name === n)); }
+const OWN = { Leap: 'runner', Guard: 'brute', Break: 'brute', Smash: 'brute' };  // その種類だけが持つ動き
+function play(n) { for (const [k, who] of Object.entries(OWN)) { const has = type === who && !crowd; document.querySelector(`#motions [data-name=${k}]`).hidden = !has; if (n === k && !has) n = 'Idle'; } motion = n; bodies.forEach(b => b.play(n)); document.querySelectorAll('#motions button').forEach(e => press(e, e.dataset.name === n)); }
 async function show() {
   const want = ++turn; $('#about').textContent = crowd ? '大勢用の軽いモデルを60体並べています。' : TYPES[type][1]; $('#near').href = `./models/zombie_${type}.glb`; $('#far').href = `./models/zombie_${type}_far.glb`; document.querySelectorAll('#types button').forEach(e => press(e, !crowd && e.dataset.name === type)); $('#status').textContent = '読み込み中…';
   try {

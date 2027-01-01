@@ -1,8 +1,8 @@
-"""ゾンビの動き（10種と、走る型だけの「飛びかかり」）。角度は度、長さは m。戻り値は 30コマ/秒 の姿勢。
+"""ゾンビの動き（10種と、走る型だけの「飛びかかり」、大型だけの「構え」「構えを崩される」「大振り」）。角度は度、長さは m。戻り値は 30コマ/秒 の姿勢。
 
 姿勢の部品:
   h* 腰 (hx hy hz ずれ / hp 前傾 / hw 向き / hr 横傾き)、s* 腰の上、c* 胸、n* 頭 (p 前傾 / w 向き / r 横傾き)、jaw 口
-  うで a* (f 前へ上げる / b 外へ開く / e ひじ / t 手のひらを下へ / h 手首)。最後の L・R が左右（R は +X 側）
+  うで a* (f 前へ上げる / b 外へ開く / r 内へひねる / e ひじ / t 手のひらを下へ / h 手首)。最後の L・R が左右（R は +X 側）
   足 f* (x y z 足首のずれ / p つま先下げ / w 向き) と、足の位置を使わないときの t* (f ももを前へ / b 外へ / k ひざ / a 足首)
   ik 1: 足の位置から脚の角度を決める、0: t* を使う。ground 1: 体の一番低い所を地面にそろえる
 """
@@ -10,7 +10,7 @@ import numpy as np
 from zombie_body import J, JN, SY, SZ, UP, LOW
 
 FPS = 30; rad = np.radians
-CH = ['hx', 'hy', 'hz', 'hp', 'hw', 'hr', 'sp', 'sw', 'sr', 'cp', 'cw', 'cr', 'np', 'nw', 'nr', 'jaw', 'ik', 'ground'] + [a + b + s for s in 'LR' for a, b in ('af', 'ab', 'ae', 'at', 'ah', 'fx', 'fy', 'fz', 'fp', 'fw', 'tf', 'tb', 'tk', 'ta')]
+CH = ['hx', 'hy', 'hz', 'hp', 'hw', 'hr', 'sp', 'sw', 'sr', 'cp', 'cw', 'cr', 'np', 'nw', 'nr', 'jaw', 'ik', 'ground'] + [a + b + s for s in 'LR' for a, b in ('af', 'ab', 'ar', 'ae', 'at', 'ah', 'fx', 'fy', 'fz', 'fp', 'fw', 'tf', 'tb', 'tk', 'ta')]
 UPB = {'Spine': 'Hips', 'Chest': 'Spine', 'Helmet': 'Chest', 'Jaw': 'Helmet', **{a + s: b + (s if b not in ('Chest', 'Hips') else '') for s in 'LR' for a, b in (('Arm', 'Chest'), ('Elbow', 'Arm'), ('Hand', 'Elbow'), ('Thigh', 'Hips'), ('Shin', 'Thigh'), ('Boot', 'Shin'))}}
 
 
@@ -47,7 +47,7 @@ def solve(p, at):
     H = at['Hips'] + [p['hx'], p['hy'], p['hz']]; G = L['Hips']
     for s, k in (('L', -1), ('R', 1)):
         g = lambda c: p[c + s]
-        L['Arm' + s] = R('z', k * g('ab')) @ R('x', -g('af')); L['Elbow' + s] = R('x', -g('ae')) @ R('y', -k * g('at') * .5); L['Hand' + s] = R('y', -k * g('at') * .5) @ R('z', -k * g('ah'))
+        L['Arm' + s] = R('z', k * g('ab')) @ R('x', -g('af')) @ R('y', -k * g('ar')); L['Elbow' + s] = R('x', -g('ae')) @ R('y', -k * g('at') * .5); L['Hand' + s] = R('y', -k * g('at') * .5) @ R('z', -k * g('ah'))
         fk = R('z', k * g('tb')) @ R('x', -g('tf')), R('x', g('tk')), R('x', g('ta'))
         if p['ik'] > 0:
             hip = H + G @ (at['Thigh' + s] - at['Hips']); foot = at['Boot' + s] + [g('fx'), g('fy'), g('fz')]; d = foot - hip; l = min(np.linalg.norm(d), .8795); u = d / max(np.linalg.norm(d), 1e-6)
@@ -119,6 +119,22 @@ def clips(w):
         out['Attack'] = frames([(0, base), (.28, dict(hz=-.06, hy=-.05, hp=0, sp=2, cp=0, cw=-22, np=-4, nr=4, jaw=14, afL=72, aeL=92, afR=118, aeR=84, abR=34, abL=20, ahL=10, ahR=8)), (.46, dict(hz=.17, hy=-.10, hp=17, sp=15, cp=17, cw=24, np=-30, fzL=.30, fyL=0, jaw=24, afL=126, aeL=12, afR=132, aeR=10, abL=6, abR=0, ahL=42, ahR=50)), (.58, dict(hz=.20, cw=30, afR=112, abR=-12, aeR=18)),
                                  (.74, dict(hp=21, cp=21, np=-16, jaw=27, afL=116, aeL=58, afR=112, aeR=62, cw=4)), (.84, dict(jaw=-7, np=-6)), (1.0, dict(jaw=14)), (1.4, base)])
 
+    if S['heavy']:
+        # 構え。両腕を顔と胸の前で立て、足を広げて腰を落とす
+        guard = base | both_(af=62, ab=4, ar=58, ae=104, at=0, ah=0) | dict(afL=74, aeL=98, arL=62, hy=-.15, hz=-.02, hp=12, sp=11, cp=14, cw=-5, np=-22, nr=0, jaw=2, fxL=-.10, fxR=.10, fzL=.16, fzR=-.16, fwL=-10, fwR=32)
+
+        def breath(c, x, q):
+            s = np.sin; c['hy'] += -.010 * (1 + s(q)); c['cp'] += 2 * s(q + .6); c['hx'] += .012 * s(q + 1); c['nw'] += 3 * s(q + 2)
+            for k, d in (('L', 0), ('R', .5)): c['af' + k] += 2.5 * s(q + d); c['ae' + k] += 2 * s(q + d + 1)
+        out['Guard'] = frames([(0, guard), (1.6, {})], True, breath)
+        # 構えを崩される。腕がはね上がり、よろめいて、うなだれる
+        out['Break'] = frames([(0, guard), (.09, both_(af=128, ab=46, ar=0, ae=38, ah=20) | dict(hp=-12, sp=-14, cp=-22, np=-26, cw=8, jaw=34, hy=-.06, hz=-.10)), (.26, both_(af=112, ab=62, ae=26) | dict(hp=-17, sp=-16, cp=-22, np=-10, hy=-.08, hz=-.24, fzR=-.40, cw=14)), (.52, both_(af=34, ab=34, ae=22, ah=40) | dict(hp=6, sp=10, cp=12, np=12, hy=-.17, hz=-.18, cw=-10, hr=4, jaw=18)),
+                               (.85, both_(af=22, ab=16, ae=14) | dict(hp=20, sp=22, cp=24, np=18, hy=-.24, hz=-.14, cw=6, hr=-4, nr=10, jaw=12)), (1.20, dict(hp=22, sp=23, cp=25, np=24, cw=-5, hr=3, nr=-8)), (1.50, dict(hp=18, sp=18, cp=20, np=0, hy=-.16)), (2.0, base)])
+        # 大振り。うしろへ引いて両こぶしを高く上げ、ためてから（1.05秒まで）、1.22秒に地面へたたきつける。こぶしが刺さって 2.1秒まで動けない。ふみこむ分はゲームの側で動かす
+        pound = both_(af=116, ab=-6, ae=4, at=20, ah=0) | dict(hp=54, sp=27, cp=26, np=-58, nr=0, cw=0, hy=-.47, hz=.06, fzL=.34, fzR=-.28, fpR=24, jaw=34)
+        out['Smash'] = frames([(0, base), (.22, both_(af=30, ab=30, ae=60, ah=10) | dict(hp=18, sp=14, cp=16, np=-26, nr=0, hy=-.18, fxL=-.09, fxR=.09, fzR=-.20, jaw=10)), (.62, both_(af=158, ab=20, ae=58, ah=0) | dict(hp=-9, sp=-12, cp=-17, np=4, hy=-.03, hz=-.12, fzL=.10, fzR=-.28, jaw=30)), (.88, both_(af=174, ab=12, ae=74) | dict(hp=-13, sp=-16, cp=-22, np=10, hy=-.01, hz=-.16, jaw=36)), (1.05, both_(af=178, ae=80) | dict(hp=-14, cp=-24)),
+                               (1.15, both_(af=150, ab=2, ae=24) | dict(hp=18, sp=8, cp=6, np=-22, hy=-.12, hz=.02, fzL=.34)), (1.22, pound), (1.30, both_(af=111, ae=12) | dict(hy=-.49, hp=56)), (1.44, both_(af=115, ae=5) | dict(hy=-.47, hp=54, jaw=16)), (1.75, dict(np=-44, cw=6, hr=3)), (1.92, dict(cw=-7, hr=-3, hy=-.44, jaw=26)), (2.10, dict(cw=4, hr=0, hy=-.46)), (2.34, both_(af=62, ab=12, ae=34) | dict(hp=26, sp=18, cp=18, np=-26, cw=0, hy=-.20, hz=0, fpR=8, jaw=12)), (2.8, base | dict(fpR=0))])
+
     # 飛びかかる。沈んでためる（0.45秒まで）→ 両手をのばして飛ぶ → 0.98秒に腹から落ちてすべる → 起き上がる。前へ進む分はゲームの側で動かす
     if S['leap']:
         belly = dict(ik=0, ground=1, hp=84, hw=0, hr=0, sp=-8, sw=0, sr=0, cp=-12, cw=0, cr=0, np=-34, nw=0, nr=0, jaw=24, hz=.30, hy=-.84, afL=158, afR=150, abL=12, abR=14, aeL=14, aeR=22, tfL=-4, tfR=2, tbL=12, tbR=10, tkL=8, tkR=14, taL=60, taR=58)
@@ -158,4 +174,4 @@ def clips(w):
     return out
 
 
-ONCE = {'Attack', 'Leap', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp', 'Rise'}
+ONCE = {'Attack', 'Leap', 'Smash', 'Break', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp', 'Rise'}

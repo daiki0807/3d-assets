@@ -224,6 +224,27 @@ creak = strain*band(np.sign(oscillate(31+38*t))*.5+air(180,900,3),140,1400)
 save('leap',(.8*creak,1.1*sweep(.56,.085,260,-.35,3600)+.3*delay(sample('cloth1',0,1,280,7700,.2),.47),
      .8*delay(fall(140,50,.03,.07)+.4*air(120,1500,.06),.98)),-24)
 
+# 大型の構え・大振り（これも最後に足す）
+for i,rate in enumerate((.78,.70)):
+    clock(.4)
+    save(f'guard_{i+1}',(.9*sample('impactPlate_heavy_000',0,rate,90,2600,.09)+.4*air(300,2400,.02),.8*sample('impactMetal_light_000',0,rate*1.05,500,5200,.11)+.16*fall(1650*rate,1500*rate,.05,.10),
+         .7*fall(150,66,.02,.07)),-21,True)
+clock(.9)
+shards = sum(w*delay(sample('impactMetal_light_000',0,r,600,6200,.10),u) for w,r,u in [(.8,.82,0),(.5,1.05,.07),(.36,1.3,.13),(.24,1.55,.21)])
+save('breach',(1.1*sample('impactPlate_heavy_000',0,.62,70,3600,.16)+.7*sample('impactPunch_heavy_000',.018,.8,50,2400,.16),shards,
+     .9*fall(170,40,.05,.24)+.5*air(90,1400,.14)),-19,True)
+clock(1.3)
+strain = env((0,0),(.12,.55),(.55,.7),(.98,1),(1.06,0),(1.3,0))
+rasp = np.sign(oscillate(34+15*t+5*np.sin(21*t)))*.5+air(140,800,3)
+save('roar',(strain*(band(rasp,90,420)+.7*band(rasp,520,1050)),1.3*sweep(1.14,.07,170,-.4,2600),
+     .35*strain*air(700,2600,3)),-22.5)
+clock(1.3)
+rubble = np.zeros_like(t)
+for u in rng.uniform(.05,.8,46):
+    rubble += rng.uniform(.1,.5)*np.exp(-u*2.6)*delay(air(300,3600,.018),u)
+save('pound',(1.15*sample('impactPlate_heavy_000',0,.5,45,2600,.22)+.9*sample('impactPunch_heavy_000',.018,.66,40,1900,.2),.8*rubble+.5*air(160,1500,.2),
+     1.1*fall(120,31,.07,.42)),-18,True)
+
 if not config:
     (root/'editor').mkdir(exist_ok=True)
     stems = np.concatenate(layers)*.5
