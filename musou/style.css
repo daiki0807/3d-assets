@@ -26,13 +26,15 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #26304a; col
 @media (pointer: fine) { .duel #fps { bottom: 72px; } }
 #fps { left: max(16px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); font-size: 13px; }
 #mute { position: fixed; right: max(16px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-height: 40px; }
+body:not(.playing) #mute { top: auto; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 1; }
 button { font: inherit; font-size: 15px; color: inherit; background: #10131fcc; border: 1px solid #c79a4b; padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, label:focus-within { outline: 3px solid #ffe09a; outline-offset: 2px; }
 #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 130px 30px #b3201c; } #hurt.on { animation: hurt .5s; } @keyframes hurt { from { opacity: .9; } to { opacity: 0; } }
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 14px; padding: 24px max(24px, 7vw); overflow: auto; background: linear-gradient(90deg, #0d1020f2 0, #0d1020c9 42%, #0d102000 78%); }
 #menu h1 { margin: 0; font: 800 clamp(36px, 7vw, 68px)/1.1 'Hiragino Mincho ProN', 'Noto Serif JP', serif; } #menu p { margin: 0; max-width: 32em; line-height: 1.7; }
 #menu dl { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; font-size: 15px; } dt { color: #ffc46b; } dd { margin: 0; }
-fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; } legend { padding: 0 0 6px; } label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #7e6a4a; cursor: pointer; } label:has(:checked) { background: #8e2420; border-color: #ffc46b; } input { accent-color: #ffc46b; }
+#picks { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; } legend { padding: 0 0 6px; font-size: 14px; } label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #7e6a4a; cursor: pointer; } label:has(:checked) { background: #8e2420; border-color: #ffc46b; } input { accent-color: #ffc46b; }
 #again { min-height: 54px; padding: 0 34px; font-size: 19px; font-weight: 700; background: #a82722; } #again:hover { background: #c8362f; } #again:not([hidden]) + #go { background: #10131fcc; min-height: 44px; font-size: 15px; font-weight: 400; }
 #go { min-height: 54px; padding: 0 34px; font-size: 19px; font-weight: 700; background: #a82722; } #go:hover { background: #c8362f; } #menu a { color: #ffd9a0; font-size: 14px; }
 #pad { display: none; } .touch { display: none !important; }
@@ -45,5 +47,5 @@ fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; paddi
 [data-hero=hayate] :is(#bars div, button) { border-color: #3fa9bd; } [data-hero=hayate] #gauge i { background: #35b6d4; } [data-hero=hayate].full #gauge i { background: #b9f6ff; } [data-hero=hayate].full #gauge { box-shadow: 0 0 14px #35c8ea; } [data-hero=hayate] #combo b, [data-hero=hayate] dt { color: #8be9fa; }
 [data-hero=hayate] label { border-color: #456a75; } [data-hero=hayate] label:has(:checked) { background: #14566a; border-color: #8be9fa; } [data-hero=hayate] input { accent-color: #8be9fa; } [data-hero=hayate] :is(#go, #again) { background: #17708a; } [data-hero=hayate] :is(#go, #again):hover { background: #1f8aa8; }
 [data-hero=hayate] #pad [data-act=attack] { background: #17708acc; } [data-hero=hayate].full #pad [data-act=special] { background: #2596b5; box-shadow: 0 0 20px #35c8ea; }
-/* 縦長の画面では、はじめの画面の音ボタンを題名の右に置き、説明文に重ねない。入りきらないときは上からスクロールする */
-@media (max-width: 700px) and (min-height: 481px) { body:not(.playing) #mute { top: max(22px, env(safe-area-inset-top)); } #menu { justify-content: flex-start; gap: 10px; padding-block: 24px 16px; } #menu h1 { padding-right: 84px; font-size: 32px; } #menu p { font-size: 14px; line-height: 1.6; } #menu dl { font-size: 14px; } }
+/* 縦長の画面で入りきらないときは、上からスクロールする */
+@media (max-width: 700px) and (min-height: 481px) { #menu { justify-content: flex-start; gap: 10px; padding-block: 24px 16px; } #menu h1 { font-size: 32px; } #menu p { font-size: 14px; line-height: 1.6; } #menu dl { font-size: 14px; } }

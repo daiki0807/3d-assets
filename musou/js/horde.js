@@ -39,7 +39,7 @@ export function burnable(base) {
 }
 
 export function createHorde(scene, models, blobs) {
-  const all = [], spare = [], MAX_ATTACKERS = 5, h = { all, alive: 0, attackers: 0, leapers: 0, smashers: 0, pass: false, cool, onLeap: null, onBrute: null }, was = new THREE.Vector3(), go = new THREE.Vector3(), d = new THREE.Vector3();
+  const all = [], spare = [], h = { all, alive: 0, most: 5 /* いちどに襲ってくる数 */, pace: 1 /* 次に大技を出すまでの間（大きいほど長い） */, attackers: 0, leapers: 0, smashers: 0, pass: false, cool, onLeap: null, onBrute: null }, was = new THREE.Vector3(), go = new THREE.Vector3(), d = new THREE.Vector3();
   function make(kind) {
     const k = KINDS[kind], src = models[kind], root = clone(src.scene), mixer = new THREE.AnimationMixer(root), acts = {}; let u; root.visible = false; scene.add(root);
     root.traverse(o => { if (o.isMesh) { o.material = burnable(o.material); u = o.material.userData.u; o.frustumCulled = false; o.castShadow = true; } });
@@ -87,10 +87,10 @@ export function createHorde(scene, models, blobs) {
       if (z.state === 'rise') { if (z.t > 2.0) enter(z, 'chase'); }
       else if (z.state === 'chase') {
         turn(4); z.wait -= dt; z.rest -= dt; const close = k.reach * .8;
-        if (far > close) { play(z, k.gait, .2, k.rate * z.pace); const w = far < 3.2 && h.attackers >= MAX_ATTACKERS ? .5 : 1, v = k.speed * z.pace * w * dt; z.pos.x += Math.sin(z.yaw) * v + Math.cos(z.yaw) * z.side * v * .25; z.pos.z += Math.cos(z.yaw) * v - Math.sin(z.yaw) * z.side * v * .25; } else play(z, 'Idle', .2);
+        if (far > close) { play(z, k.gait, .2, k.rate * z.pace); const w = far < 3.2 && h.attackers >= h.most ? .5 : 1, v = k.speed * z.pace * w * dt; z.pos.x += Math.sin(z.yaw) * v + Math.cos(z.yaw) * z.side * v * .25; z.pos.z += Math.cos(z.yaw) * v - Math.sin(z.yaw) * z.side * v * .25; } else play(z, 'Idle', .2);
         if (k.leap && z.rest <= 0 && far > LEAP.near && far < LEAP.far && h.leapers < LEAP.most && Math.abs(angleTo(z.yaw, face)) < .6) { enter(z, 'leap'); z.hitDone = false; z.dash = 0; play(z, 'Leap', .08); h.onLeap?.(z, 'ready'); }
         else if (k.smash && z.rest <= 0 && far < SMASH.far && Math.abs(angleTo(z.yaw, face)) < .7) { if (Math.random() < .55 || h.smashers >= SMASH.most) { enter(z, 'guard'); z.blocks = 0; play(z, 'Guard', .16); h.onBrute?.(z, 'guard'); } else smash(z); }
-        else if (far < k.reach && z.wait <= 0 && h.attackers < MAX_ATTACKERS) { enter(z, 'attack'); z.hitDone = false; play(z, 'Attack', .1, k.pace); }
+        else if (far < k.reach && z.wait <= 0 && h.attackers < h.most) { enter(z, 'attack'); z.hitDone = false; play(z, 'Attack', .1, k.pace); }
       } else if (z.state === 'attack') {
         const t = z.t * k.pace; if (t < k.at * .6) turn(3); if (!z.hitDone && t > k.at) { z.hitDone = true; z.power = k.power; if (far < k.reach + .25 && Math.abs(angleTo(z.yaw, face)) < .9) onBite(z); } if (t > z.acts.Attack.getClip().duration - .1) { enter(z, 'chase'); z.wait = .5 + Math.random() * 1.3; }
       } else if (z.state === 'leap') {
@@ -99,7 +99,7 @@ export function createHorde(scene, models, blobs) {
         if (z.t < LEAP.go) { const x = dx + go.x * LEAP.lead * (LEAP.go - z.t + air * .8), w = dz + go.z * LEAP.lead * (LEAP.go - z.t + air * .8); z.yaw += THREE.MathUtils.clamp(angleTo(z.yaw, Math.atan2(x, w)), -6 * dt, 6 * dt); z.dash = THREE.MathUtils.clamp(Math.hypot(x, w) + .5, 2.6, 6.4) / air; }
         else { if (was < LEAP.go) h.onLeap?.(z, 'go'); const v = z.t < LEAP.land ? z.dash : z.dash * .45 * Math.exp(-(z.t - LEAP.land) * 7); z.pos.x += Math.sin(z.yaw) * v * dt; z.pos.z += Math.cos(z.yaw) * v * dt; if (was < LEAP.land && z.t >= LEAP.land) h.onLeap?.(z, 'land');
           if (!z.hitDone && z.t > LEAP.go + .05 && z.t < LEAP.land + .04 && Math.hypot(hero.x - z.pos.x - Math.sin(z.yaw) * .45, hero.z - z.pos.z - Math.cos(z.yaw) * .45) < .8) { z.hitDone = true; z.dash *= .35; z.power = k.leap; onBite(z); } }
-        if (z.t > LEAP.end) { enter(z, 'chase'); z.rest = 4 + Math.random() * 4; z.wait = .4; }
+        if (z.t > LEAP.end) { enter(z, 'chase'); z.rest = (4 + Math.random() * 4) * h.pace; z.wait = .4; }
       } else if (z.state === 'guard') {
         turn(GUARD.turn); const v = z.u.ward; v.value += (.55 - v.value) * (1 - Math.exp(-dt * 7));
         if (z.t > GUARD.time || z.blocks >= GUARD.hits && z.t > .5) { if (far < SMASH.far + .4 && h.smashers < SMASH.most) smash(z); else { enter(z, 'chase'); z.rest = 1 + Math.random() * 1.5; } }
@@ -109,7 +109,7 @@ export function createHorde(scene, models, blobs) {
         if (z.t < SMASH.lock) { turn(2.6); z.dash = THREE.MathUtils.clamp(far - SMASH.ahead, 0, SMASH.step); z.aim.set(z.pos.x + Math.sin(z.yaw) * (z.dash + SMASH.ahead), 0, z.pos.z + Math.cos(z.yaw) * (z.dash + SMASH.ahead)); }
         else if (z.t < SMASH.hit) { const s = Math.min(1, dt / Math.max(SMASH.hit - was, dt)), x = z.aim.x - Math.sin(z.yaw) * SMASH.ahead - z.pos.x, w = z.aim.z - Math.cos(z.yaw) * SMASH.ahead - z.pos.z; z.pos.x += x * s; z.pos.z += w * s; }
         if (was < SMASH.hit && z.t >= SMASH.hit) { h.onBrute?.(z, 'pound'); if (Math.hypot(hero.x - z.aim.x, hero.z - z.aim.z) < SMASH.r) { z.power = k.smash; onBite(z); } }
-        if (z.t > SMASH.end) { enter(z, 'chase'); z.rest = 1.6 + Math.random() * 2; z.wait = .8; }
+        if (z.t > SMASH.end) { enter(z, 'chase'); z.rest = (1.6 + Math.random() * 2) * h.pace; z.wait = .8; }
       } else if (z.state === 'hit') { if (z.t > .5) enter(z, 'chase'); }
       else if (z.state === 'down') { if (z.now === 'Blow' && z.t > 1.5) { play(z, 'GetUp', .2, 1.5); } if (z.t > 2.95) enter(z, 'chase'); }
       else if (z.state === 'dead') { const g = (z.t - 1.05) / .85; if (g > 0) { z.u.gone.value = Math.min(1, g); onAsh(z, dt); } if (g >= 1) { z.root.visible = false; enter(z, 'off'); continue; } }

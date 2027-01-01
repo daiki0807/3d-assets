@@ -29,7 +29,10 @@
   <p id="lead">押し寄せるゾンビを斬りまくる、試作版。続けて斬ると3回目は回転斬り、走りこんで斬ると突進斬りになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。</p>
   <fieldset id="heroes"><legend>主人公</legend><label><input type="radio" name="hero" value="kagero" checked />KAGERO（刀）</label><label><input type="radio" name="hero" value="hayate" />HAYATE（弓）</label></fieldset>
   <dl id="help"></dl>
-  <fieldset><legend>同時に出る敵の数</legend><label><input type="radio" name="crowd" value="30" checked />30体（100体で大将）</label><label><input type="radio" name="crowd" value="60" />60体（200体で大将）</label></fieldset>
+  <div id="picks">
+  <fieldset><legend>難しさ（やさしいは傷が浅く、大将もゆっくり）</legend><label><input type="radio" name="level" value="easy" />やさしい</label><label><input type="radio" name="level" value="normal" checked />ふつう</label></fieldset>
+  <fieldset><legend>敵の数（100体・200体で大将が出る）</legend><label><input type="radio" name="crowd" value="30" checked />30体</label><label><input type="radio" name="crowd" value="60" />60体</label></fieldset>
+  </div>
   <p id="load" role="status">読み込み中…</p>
   <button id="again" hidden>骸大将からやり直す</button>
   <button id="go" hidden>はじめる</button>
