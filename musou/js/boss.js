@@ -34,17 +34,17 @@ export function createBoss(scene, gltf, burnable) {
   const root = gltf.scene, mixer = new THREE.AnimationMixer(root), acts = {}, marks = createMarks(scene); let u; root.visible = false; scene.add(root);
   root.traverse(o => { if (o.isMesh) { o.material = burnable(o.material); u = o.material.userData.u; o.frustumCulled = false; o.castShadow = true; } });
   for (const c of gltf.animations) { const a = acts[c.name] = mixer.clipAction(c); if (ONCE.has(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
-  const b = { boss: true, kind: 'boss', k: { r: .75, reach: 3, high: 1.75 }, root, pos: root.position, vel: new THREE.Vector3(), yaw: 0, state: 'off', t: 0, hp: 0, max: BOSS.hp, poise: 0, u, aim: new THREE.Vector3(), power: 0, guarded: false, rage: false, heat: 0, calm: false /* 勝負がついたあと。もう斬ってこない */, waves: [], away: false, now: null,
+  const b = { boss: true, kind: 'boss', k: { r: .75, reach: 3, high: 1.75 }, root, pos: root.position, vel: new THREE.Vector3(), yaw: 0, state: 'off', t: 0, hp: 0, max: BOSS.hp, poise: 0, u, aim: new THREE.Vector3(), power: 0, guarded: false, rage: false, heat: 0, tempo: 1 /* 技の速さ */, pause: 1 /* 技と技の間の長さ */, life: 1 /* 体力の倍率 */, calm: false /* 勝負がついたあと。もう斬ってこない */, waves: [], away: false, now: null,
     on: null /* (何が起きたか, 場所) */, onBite: null, flame: null };
   let act = null, rate = 1, rest = 0, last = '', done = false, from = new THREE.Vector3(), swung = false, gait = ''; const go = new THREE.Vector3(), was = new THREE.Vector3(), spot = new THREE.Vector3();
   const play = (n, fade = .14, speed = 1) => { const a = acts[n], p = acts[b.now]; a.timeScale = speed; if (b.now === n && !ONCE.has(n)) return; a.reset(); a.timeScale = speed; a.play(); if (p && p !== a) a.crossFadeFrom(p, fade); b.now = n; };
   const enter = (s, n, fade, speed) => { b.state = s; b.t = 0; u.warn.value = 0; if (n) play(n, fade, speed); };
   const ahead = (d, out) => out.set(b.pos.x + Math.sin(b.yaw) * d, 0, b.pos.z + Math.cos(b.yaw) * d);
-  function attack(n) { act = ACTS[n]; rate = b.rage ? n === 'Back' ? 1.05 : 1.16 : 1; enter('act', n, n === 'Back' ? .05 : .16, rate); b.move = last = n; done = swung = false; from.copy(b.pos); b.on?.('ready', b.pos, n); }
-  function stalk(wait) { act = null; b.move = ''; gait = ''; enter('stalk', 'Idle', .25); rest = wait ?? (b.rage ? .35 + Math.random() * .5 : .8 + Math.random() * .7); }
+  function attack(n) { act = ACTS[n]; rate = (b.rage ? n === 'Back' ? 1.05 : 1.16 : 1) * b.tempo; enter('act', n, n === 'Back' ? .05 : .16, rate); b.move = last = n; done = swung = false; from.copy(b.pos); b.on?.('ready', b.pos, n); }
+  function stalk(wait) { act = null; b.move = ''; gait = ''; enter('stalk', 'Idle', .25); rest = (wait ?? (b.rage ? .35 + Math.random() * .5 : .8 + Math.random() * .7)) * b.pause; }
 
   /** at に現れる。face の方を向く */
-  b.rise = (at, face) => { b.pos.set(at.x, 0, at.z); b.yaw = Math.atan2(face.x - at.x, face.z - at.z); root.rotation.y = b.yaw; b.hp = b.max = BOSS.hp; b.poise = BOSS.poise; b.rage = b.calm = false; b.heat = 0; b.waves.length = 0; u.gone.value = u.flash.value = u.ward.value = 0; last = ''; mixer.stopAllAction(); b.now = null; root.visible = true; b.away = true; enter('rise', 'Rise', 0); b.on?.('rise', b.pos); };
+  b.rise = (at, face) => { b.pos.set(at.x, 0, at.z); b.yaw = Math.atan2(face.x - at.x, face.z - at.z); root.rotation.y = b.yaw; b.hp = b.max = Math.round(BOSS.hp * b.life); b.poise = BOSS.poise; b.rage = b.calm = false; b.heat = 0; b.waves.length = 0; u.gone.value = u.flash.value = u.ward.value = 0; last = ''; mixer.stopAllAction(); b.now = null; root.visible = true; b.away = true; enter('rise', 'Rise', 0); b.on?.('rise', b.pos); };
   b.hide = () => { b.state = 'off'; root.visible = false; b.away = true; b.waves.length = 0; marks.clear(); if (b.flame) b.flame.burn = false; };
   /** 斬られた。horde.strike から呼ばれる。倒したら true */
   b.strike = (power, way, lift) => {

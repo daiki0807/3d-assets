@@ -31,7 +31,10 @@
     <dt class="mouse">WASD・矢印</dt><dd class="mouse">動く</dd><dt class="mouse">左クリック・J</dt><dd class="mouse">斬る（押しっぱなしで連続）</dd><dt class="mouse">F・L</dt><dd class="mouse">打ち上げ（続けて斬ると空中斬り）</dd><dt class="mouse">スペース</dt><dd class="mouse">回避</dd><dt class="mouse">E・K</dt><dd class="mouse">必殺（ゲージ満タンのとき）</dd><dt class="mouse">右ドラッグ・Q・R</dt><dd class="mouse">見回す</dd>
     <dt class="touch">左のスティック</dt><dd class="touch">動く</dd><dt class="touch">斬る</dt><dd class="touch">押しっぱなしで連続</dd><dt class="touch">打上</dt><dd class="touch">打ち上げ（続けて斬ると空中斬り）</dd><dt class="touch">回避</dt><dd class="touch">すばやくかわす</dd><dt class="touch">必殺</dt><dd class="touch">ゲージ満タンのとき</dd><dt class="touch">画面をなぞる</dt><dd class="touch">見回す</dd>
   </dl>
-  <fieldset><legend>同時に出る敵の数</legend><label><input type="radio" name="crowd" value="30" checked />30体（100体で大将）</label><label><input type="radio" name="crowd" value="60" />60体（200体で大将）</label></fieldset>
+  <div id="picks">
+  <fieldset><legend>難しさ（やさしいは傷が浅く、大将もゆっくり）</legend><label><input type="radio" name="level" value="easy" />やさしい</label><label><input type="radio" name="level" value="normal" checked />ふつう</label></fieldset>
+  <fieldset><legend>敵の数（100体・200体斬りで大将が出る）</legend><label><input type="radio" name="crowd" value="30" checked />30体</label><label><input type="radio" name="crowd" value="60" />60体</label></fieldset>
+  </div>
   <p id="load" role="status">読み込み中…</p>
   <button id="again" hidden>骸大将からやり直す</button>
   <button id="go" hidden>はじめる</button>
