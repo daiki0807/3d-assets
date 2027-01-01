@@ -4,7 +4,7 @@
 const KAGERO = {
   cut1: { from: .70, to: 1.30, rate: 1.35, hit: [.97, 1.10], reach: 2.5, arc: 1.0, power: 1, push: 3.2, chain: 1.14, next: 'cut2' },
   cut2: { from: 1.72, to: 2.50, rate: 1.45, hit: [2.06, 2.20], reach: 2.8, arc: 1.0, power: 1, push: 4.6, chain: 2.24, next: 'spin' },
-  spin: { clip: 'SpinSlash', from: 0, to: 1.28, rate: 1.12, hit: [.20, .62], sweep: true, lunge: 1, fade: .05, reach: 3.1, arc: Math.PI, power: 2, push: 8.5, blow: true, chain: .76, next: 'cut1' },
+  spin: { clip: 'SpinSlash', from: 0, to: 1.28, rate: 1.12, hit: [.20, .62], sweep: true, lunge: 1, fade: .05, reach: 3.1, arc: Math.PI, power: 2, push: 12, blow: true, chain: .76, next: 'cut1' },
   dash: { clip: 'DashSlash', from: 0, to: 1.12, rate: 1, hit: [.13, .46], through: true, lunge: 1, fade: .05, reach: 2.1, arc: 1.75, power: 1, push: 2, chain: .68, next: 'cut1' },
   rise: { clip: 'RisingSlash', from: 0, to: 1.5, rate: 1.05, hit: [.24, .42], lunge: 1, reach: 3, arc: 1.3, power: 1, push: 0, blow: true, lift: 8, sky: [.24, 1.12], chain: .6, until: .92, free: 1.2, next: 'air' },
   air: { clip: 'AirSlash', from: 0, to: 1.22, rate: 1, hit: [.08, .30], aloft: true, lunge: 1, fade: .06, impact: .62, reach: 3, arc: Math.PI, power: 1, push: .6, blow: true, lift: 2.6, sky: [0, .62], chain: .9, free: .95, next: 'cut1' },
