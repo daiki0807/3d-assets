@@ -150,6 +150,12 @@ export function createSound(options={}) {
     hit(n,move){play(move==='spin'?'heavy':'hit',n,'',move==='special'?settings().quake/100:1);},
     /** 弓の音はその場で合成する（録った素材はまだない） */
     shot(wide){noise(5200,900,.7,wide?.55:.42,.002,wide?.24:.15);tone(wide?250:310,wide?96:140,wide?.5:.36,wide?.2:.13,'triangle');tone(1500,620,.10,.07);},
+    /** 銃の音。これも合成 */
+    rifle(){noise(3800,620,.6,.42,.001,.085);tone(330,88,.34,.075,'square');tone(140,58,.3,.09);},
+    shotgun(){noise(2600,170,.45,.95,.001,.30);noise(6200,1500,.7,.35,.001,.07);tone(165,38,.85,.26);later(()=>noise(2100,2900,3,.20,.004,.05),270);later(()=>noise(2900,1700,3,.24,.004,.06),430);},
+    launch(){tone(210,62,.7,.17);noise(900,260,.9,.5,.004,.16);},
+    beam(){noise(900,3400,.5,.75,.03,.85);tone(880,210,.30,.85,'sawtooth');tone(96,48,.6,.95,'triangle');},
+    swap(heavy){noise(3000,1900,4,.28,.002,.04);later(()=>{noise(2000,3100,4,.34,.002,.05);tone(heavy?190:420,heavy?120:620,.14,.08,'triangle');},75);},
     draw(){noise(260,1900,1.6,.4,1.0,.25);tone(110,440,.28,1.35,'triangle');},
     storm(){noise(700,6000,.6,.8,.01,.7);tone(220,900,.4,.5,'triangle');later(()=>noise(5200,700,.5,.55,.25,1.3),420);},
     punch(){noise(420,1500,.9,.5,.03,.12);tone(150,60,.25,.12);},

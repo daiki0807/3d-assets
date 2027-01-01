@@ -55,5 +55,14 @@ fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; paddi
 [data-hero=gravis] :is(#bars div, button) { border-color: #4d7dd8; } [data-hero=gravis] #gauge i { background: #2f78f0; } [data-hero=gravis].full #gauge i { background: #cfe4ff; } [data-hero=gravis].full #gauge { box-shadow: 0 0 14px #3f8dff; } [data-hero=gravis] #combo b, [data-hero=gravis] dt { color: #9cc6ff; }
 [data-hero=gravis] label { border-color: #465a85; } [data-hero=gravis] label:has(:checked) { background: #1f428f; border-color: #9cc6ff; } [data-hero=gravis] input { accent-color: #9cc6ff; } [data-hero=gravis] :is(#go, #again) { background: #2456b8; } [data-hero=gravis] :is(#go, #again):hover { background: #2f69d6; }
 [data-hero=gravis] #pad [data-act=attack] { background: #2456b8cc; } [data-hero=gravis].full #pad [data-act=special] { background: #2f6fe0; box-shadow: 0 0 20px #3f8dff; }
+[data-hero=kestrel] :is(#bars div, button) { border-color: #b9794f; } [data-hero=kestrel] #gauge i { background: #2b9be8; } [data-hero=kestrel].full #gauge i { background: #cdeeff; } [data-hero=kestrel].full #gauge { box-shadow: 0 0 14px #38b0ff; } [data-hero=kestrel] #combo b, [data-hero=kestrel] dt { color: #ffb98c; }
+[data-hero=kestrel] label { border-color: #6d5646; } [data-hero=kestrel] label:has(:checked) { background: #7d4527; border-color: #ffb98c; } [data-hero=kestrel] input { accent-color: #ffb98c; } [data-hero=kestrel] :is(#go, #again) { background: #9a5530; } [data-hero=kestrel] :is(#go, #again):hover { background: #b76a40; }
+[data-hero=kestrel] #pad [data-act=attack] { background: #9a5530cc; } [data-hero=kestrel].full #pad [data-act=special] { background: #1f86d0; box-shadow: 0 0 20px #38b0ff; }
+/* KESTREL の銃の切りかえ。ほかの主人公では出さない */
+body:not([data-hero=kestrel]) .gun { display: none !important; }
+#gun { left: max(16px, env(safe-area-inset-left)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 24px); font-size: 14px; } #gun b { font-size: 22px; margin-left: 4px; color: #8fd4ff; } [data-gun=shell] #gun b { color: #ffab6b; }
+#pad [data-act=swap] { right: 26px; bottom: 228px; width: 62px; height: 62px; border-color: #8fd4ff; } [data-gun=shell] #pad [data-act=swap] { border-color: #ffab6b; }
+@media (pointer: fine) { .duel #gun { bottom: 94px; } }
+@media (pointer: coarse) { #gun { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 102px); } .duel #gun { top: calc(max(14px, env(safe-area-inset-top)) + 168px); } }
 /* 縦長の画面で入りきらないときは、上からスクロールする */
 @media (max-width: 700px) and (min-height: 481px) { #menu { justify-content: flex-start; gap: 10px; padding-block: 24px 16px; } #menu h1 { font-size: 32px; } #menu p { font-size: 14px; line-height: 1.6; } #menu dl { font-size: 14px; } }

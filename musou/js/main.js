@@ -1,4 +1,4 @@
-// KAGERO 無双・HAYATE 無双・AETHER 無双（試作）。斬る手ごたえと、大勢を出したときの重さを確かめるためのもの
+// KAGERO 無双・HAYATE 無双・AETHER 無双・GRAVIS 無双・KESTREL 無双（試作）。斬る手ごたえと、大勢を出したときの重さを確かめるためのもの
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -6,6 +6,7 @@ import { createHero } from './hero.js';
 import { HEROES } from './heroes.js';
 import { createBow, createGlow } from './bow.js';
 import { createGravity } from './gravity.js';
+import { createGun, GUNS } from './gun.js';
 import { createHorde, burnable, KINDS, SMASH } from './horde.js';
 import { createBoss, BOSS, BLADE } from './boss.js';
 import { createEffects } from './effects.js';
@@ -57,11 +58,14 @@ function sight(yaw) {
 }
 /** 矢を放った瞬間 */
 function loose() {
-  const { shot } = hero.moves[hero.loosed]; dir.set(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); bow.loose(shot, hero.yaw, hero.pos, game.prey);
+  if (hero.kit.gun) return bow.loose(hero.moves[hero.loosed].shot, hero.yaw, hero.pos, game.prey); const { shot } = hero.moves[hero.loosed]; dir.set(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); bow.loose(shot, hero.yaw, hero.pos, game.prey);
   if (shot.rain) { sound.storm(); game.flash = .7; game.shake = .9; game.stop = .08; fx.ring(hero.pos, 5); } else { sound.shot(shot.count > 1); game.shake = Math.max(game.shake, shot.count > 1 ? .35 : .12); fx.spark(bow.nock().addScaledVector(dir, .7), shot.count > 1 ? 8 : 3); }
 }
 /** 矢が当たった。降る矢（必殺技）では、ゲージはたまらない */
-function pierced(n, kill, strong, gain) { tally(n, kill); hero.gauge = Math.min(100, hero.gauge + gain); sound.hit(n, strong ? 'spin' : 'cut1'); game.stop = Math.max(game.stop, strong ? .03 : .018); game.shake = Math.min(.8, game.shake + (strong ? .16 : .08) + n * .02); }
+function pierced(n, kill, strong, gain) { tally(n, kill); hero.gauge = Math.min(100, hero.gauge + gain); sound.hit(n, strong ? 'spin' : 'cut1'); if (hero.kit.gun) { game.shake = Math.min(.6, game.shake + .03 + n * .01); if (strong) game.stop = Math.max(game.stop, .02); return; } game.stop = Math.max(game.stop, strong ? .03 : .018); game.shake = Math.min(.8, game.shake + (strong ? .16 : .08) + n * .02); }
+/** KESTREL の銃から画面へ。blast はてき弾と光線が当たったとき（光線ではゲージをためない） */
+const gunAct = { hit: pierced, blast(n, kill, gain) { tally(n, kill); if (gain) hero.gauge = Math.min(100, hero.gauge + n * 1.5 + kill * 2); sound.hit(n, gain ? 'dash' : 'special'); game.stop = Math.max(game.stop, gain ? .05 : .02); }, shake(k, add) { game.shake = add ? Math.min(.35, game.shake + k) : Math.max(game.shake, k); } };
+function showGun() { const g = GUNS[hero.gun]; $('#gun b').textContent = g.name; $('[data-act=swap]').setAttribute('aria-label', `銃を切りかえる（今は${g.name}）`); }
 function swing(name) {
   const m = hero.moves[name]; let n = 0, kill = 0, stopped = 0; dir.set(Math.sin(hero.yaw), 0, Math.cos(hero.yaw));
   for (const z of horde.all) {
@@ -147,10 +151,10 @@ let time = 0, lastSwing = 0;
 /** dt 秒だけ進める */
 function update(dt) {
   time += dt; game.stop -= dt; const real = dt; if ((game.slow -= real) > 0) dt *= .3; if (game.stop > 0) dt *= .06; const want = input.poll(real); if (game.phase === 'play') { game.time += dt; game.comboT -= dt; if (game.comboT <= 0) game.combo = 0; }
-  if (game.stop > 0) { held.attack ||= want.attack; held.special ||= want.special; held.dodge ||= want.dodge; held.rise ||= want.rise; want.attack = want.special = want.dodge = want.rise = false; } else for (const k in held) { want[k] ||= held[k]; held[k] = false; }
+  if (game.stop > 0) { held.attack ||= want.attack; held.special ||= want.special; held.dodge ||= want.dodge; held.rise ||= want.rise; held.swap ||= want.swap; want.attack = want.special = want.dodge = want.rise = want.swap = false; } else for (const k in held) { want[k] ||= held[k]; held[k] = false; }
   if (game.shove.lengthSq() > .05) { hero.pos.addScaledVector(game.shove, dt); game.shove.multiplyScalar(Math.exp(-dt * 5)); }
-  if (game.phase !== 'play') Object.assign(want, { x: 0, z: 0, attack: false, special: false, dodge: false, rise: false }); const rolled = hero.dodge > 0, live = hero.update(dt, want, aim, LIMIT); if (!rolled && hero.dodge > 0) sound.dodge();
-  if (hero.swingId !== lastSwing) { lastSwing = hero.swingId; if (hero.move === 'special') { bow ? sound.draw() : sound.charge(); if (!hero.kit.fist) horde.repel(hero.pos, 3.6, 17); fx.ring(hero.pos, 4); game.shake = .5; } else { if (hero.move === 'rise') game.burst = true; if (hero.kit.fist) sound.punch(); else if (!bow) sound.swing(hero.move); else if (hero.move === 'rise' || hero.move === 'dash') sound.gust(); } } if (live) swing(live); if (hero.loosed) loose(); else if (hero.landed && !bow) { if (hero.move === 'air') thud(); else slam(); } quake(dt); bow?.update(dt);
+  if (game.phase !== 'play') Object.assign(want, { x: 0, z: 0, attack: false, special: false, dodge: false, rise: false }); const rolled = hero.dodge > 0, live = hero.update(dt, want, aim, LIMIT); if (want.swap && bow?.swap && game.phase === 'play') { bow.swap(); showGun(); } if (!rolled && hero.dodge > 0) sound.dodge();
+  if (hero.swingId !== lastSwing) { lastSwing = hero.swingId; if (hero.move === 'special') { bow ? sound.draw() : sound.charge(); if (!hero.kit.fist) horde.repel(hero.pos, 3.6, 17); fx.ring(hero.pos, 4); game.shake = .5; } else { if (hero.move === 'rise' && !hero.kit.gun) game.burst = true; if (hero.kit.fist) sound.punch(); else if (!bow) sound.swing(hero.move); else if (hero.move === 'rise' && !hero.kit.gun || hero.move === 'dash') sound.gust(); } } if (live) swing(live); if (hero.loosed) loose(); else if (hero.landed && !bow) { if (hero.move === 'air') thud(); else slam(); } quake(dt); bow?.update(dt);
   if (game.burst && hero.clock >= hero.moves.rise.hit[0]) { game.burst = false; if (hero.move === 'rise') { const at = dir.set(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)).multiplyScalar(.9).add(hero.pos).setY(0).clone(); flame.erupt(at, .15, 14, 1.25); fx.ring(at, 3); game.shake = Math.max(game.shake, .45); } }
   blaze(dt); fx.marks(game.phase === 'play' ? horde.all.filter(z => z.state === 'smash' && z.t < SMASH.hit) : [], SMASH);
   const big = hero.move === 'special' ? hero.clock : -1, tense = big >= 0 && big < hero.moves.special.impact;  // ためから着地まで
@@ -169,7 +173,7 @@ function update(dt) {
 }
 /** ボス戦の手下。歩く型だけを、数をしぼって出す（必殺ゲージをためる相手になる） */
 function reinforce(dt) { if (game.boss !== 'fight' || (game.spawnT -= dt) > 0) return; const small = horde.all.filter(z => !z.boss && !z.k.leap && !z.k.smash), alive = small.filter(z => z.state !== 'off').length, off = small.filter(z => z.state === 'off'), most = game.crowd > 30 ? 9 : 5; if (off.length && (alive < most || game.pack > 0)) { horde.spawn(off[Math.random() * off.length | 0], hero.pos, LIMIT, 6, 11); game.pack--; } game.spawnT = game.pack > 0 ? .12 : 2.2; }
-const held = { attack: false, special: false, dodge: false, rise: false };
+const held = { attack: false, special: false, dodge: false, rise: false, swap: false };
 
 let prev = 0, frames = 0, since = 0, slow = 0;
 function frame(now) {
@@ -179,9 +183,9 @@ function frame(now) {
 
 // 主人公。選ばれたときに読み込み、2回目からは使い回す
 const cast = {}, fetchHero = async kit => { const [gltf, moves] = await Promise.all([load(kit.model), kit.motions && load(kit.motions)]); if (moves) gltf.animations = moves.animations; return gltf; }; let picked = 0;  // motions: 動きだけを別のファイルに分けた主人公
-function enlist(id, gltf) { const kit = HEROES[id], h = createHero(scene, gltf, kit), b = kit.blade ? null : createBow(scene, gltf.scene, horde, fx, pierced); h.reset(); return { hero: h, bow: b, flame: kit.fist ? createGravity(scene, h, horde, fx, createFlame(scene, gltf.scene, { ghost: true, wave: false })) : b ? createGlow(b, fx) : createFlame(scene, gltf.scene, kit.weapon && { ...kit.weapon, grip: new THREE.Vector3(...kit.weapon.grip), blade: new THREE.Vector3(...kit.weapon.blade).normalize() }) }; }
+function enlist(id, gltf) { const kit = HEROES[id], h = createHero(scene, gltf, kit), b = kit.gun ? createGun(scene, h, horde, fx, sound, gunAct) : kit.blade ? null : createBow(scene, gltf.scene, horde, fx, pierced); h.reset(); return { hero: h, bow: b, flame: kit.fist ? createGravity(scene, h, horde, fx, createFlame(scene, gltf.scene, { ghost: true, wave: false })) : b ? createGlow(b, fx) : createFlame(scene, gltf.scene, kit.weapon && { ...kit.weapon, grip: new THREE.Vector3(...kit.weapon.grip), blade: new THREE.Vector3(...kit.weapon.blade).normalize() }) }; }
 function take(id) {
-  const kit = HEROES[id]; for (const c of Object.values(cast)) { c.hero.root.visible = false; c.flame.burn = false; c.flame.rest?.(); c.bow?.clear(); } ({ hero, bow, flame } = cast[id]); hero.root.visible = true; hero.reset(); lastSwing = hero.swingId; game.prey = null; game.quake = null; game.paths = []; game.dashId = -1; fx.clear();
+  const kit = HEROES[id]; for (const c of Object.values(cast)) { c.hero.root.visible = false; c.flame.burn = false; c.flame.rest?.(); c.bow?.clear(); } ({ hero, bow, flame } = cast[id]); hero.root.visible = true; hero.reset(); if (kit.gun) { bow.select(0); showGun(); } lastSwing = hero.swingId; game.prey = null; game.quake = null; game.paths = []; game.dashId = -1; fx.clear();
   fx.cool = kit.cool; horde.cool.value = kit.cool; document.body.dataset.hero = id; document.title = `${kit.name} 無双（試作）`; $('#title').textContent = `${kit.name} 無双`; $('#lead').textContent = kit.lead; $('#help').innerHTML = kit.help; for (const e of document.querySelectorAll('[data-key]')) e.textContent = kit.keys[e.dataset.key]; $('[data-act=attack]').textContent = kit.act; $('[data-act=rise]').textContent = kit.rise; $('#go').textContent = $('#again').hidden ? 'はじめる' : 'はじめから'; $(`[name=hero][value=${id}]`).checked = true;
 }
 async function choose(id) {

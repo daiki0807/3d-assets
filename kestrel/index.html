@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>KESTREL 3Dビューア</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; color: #eaf3f5; background: #14181b; }
+canvas { position: fixed; inset: 0; display: block; touch-action: none; cursor: grab; }
+header { position: absolute; left: max(4vw, 16px); top: max(3vh, 14px); pointer-events: none; }
+h1 { margin: 0 0 4px; font-size: clamp(24px, 4vw, 42px); letter-spacing: .08em; color: #151c20; }
+header p { margin: 0; font-size: 13px; color: #263036; }
+aside { position: absolute; right: max(4vw, 16px); top: max(3vh, 14px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 46vw; }
+nav { position: absolute; left: 0; right: 0; bottom: max(2.5vh, env(safe-area-inset-bottom), 12px); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 12px; }
+button, a.button { min-height: 40px; padding: 8px 13px; font: inherit; font-size: 13px; line-height: 1.6; color: inherit; text-decoration: none; background: #1f262bD9; border: 1px solid #4a5a62; border-radius: 6px; cursor: pointer; }
+button:hover, a.button:hover { border-color: #e0925f; }
+button:focus-visible, a.button:focus-visible { outline: 2px solid #ffc29c; outline-offset: 2px; }
+button[aria-pressed="true"] { background: #7d4527; border-color: #e0925f; }
+#status { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+@media (max-width: 560px) { nav button { font-size: 12px; padding: 6px 9px; } header p { max-width: 40vw; } }
+/* 横向きのスマホ: 下に並べるとキャラの足元に重なるので、動きのボタンを左の列に置く（入りきらない分はスクロール） */
+@media (max-height: 480px) and (orientation: landscape) {
+  header { left: max(16px, env(safe-area-inset-left)); max-width: 32vw; } header p { font-size: 11px; }
+  nav { left: max(16px, env(safe-area-inset-left)); right: auto; top: 92px; width: 32vw; padding: 0; align-content: flex-start; overflow-y: auto; }
+  nav, nav div { justify-content: flex-start; gap: 5px; } nav div + div { margin-top: 5px; }
+  aside { right: max(16px, env(safe-area-inset-right)); max-width: 30vw; }
+  nav button, aside button, aside a.button { min-height: 32px; font-size: 12px; padding: 4px 8px; }
+}
+</style>
+</head>
+<body>
+<header><h1>KESTREL</h1><p>ドラッグで回転、ホイールかピンチで拡大</p></header>
+<aside><button id="turn" aria-pressed="false">正面・背面</button><button id="slow" aria-pressed="false">ゆっくり</button><a class="button" href="./Kestrel.glb" download>GLBを保存</a><a class="button" href="../">一覧へ戻る</a></aside>
+<div id="status" role="status">読み込み中…</div>
+<nav aria-label="動き"></nav>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// 動きの名前（GLBの中の名前, ボタンの文字, 1回で終わるか）
+const MOTIONS = [['Stance', '立ち姿'], ['Idle', 'かまえ'], ['Run', '走る'], ['Auto', '連写'], ['Shell', 'ショットガン', 1], ['Grenade', 'てき弾', 1], ['Slide', 'すべりこみ撃ち', 1], ['Burst', '必殺・旋回光線', 1], ['Evade', '回避', 1]];
+const $ = q => document.querySelector(q);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x868c93); scene.fog = new THREE.Fog(0x868c93, 7, 16);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .72;
+const key = new THREE.DirectionalLight(0xfff4ea, 1.9); key.position.set(-2.5, 4.5, 3.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .015;
+Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -2.2, far: 14 }); scene.add(key, key.target);
+const rim = new THREE.DirectionalLight(0xdff4ff, 1.3); rim.position.set(2.5, 3, -4); const rim2 = new THREE.DirectionalLight(0xa9c4ff, 1.2); rim2.position.set(-3, 2.5, -3); scene.add(rim, rim2, new THREE.HemisphereLight(0xe8eeff, 0x6f7480, .7));
+const floor = new THREE.Mesh(new THREE.CircleGeometry(20, 64), new THREE.MeshStandardMaterial({ color: 0x7d8289, roughness: .9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const camera = new THREE.PerspectiveCamera(32, 1, .05, 60), controls = new OrbitControls(camera, renderer.domElement);
+Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 1.1, maxDistance: 9, maxPolarAngle: Math.PI / 2 - .02 }); controls.target.set(0, .98, 0);
+// 画面の向きが変わったら、見ている角度と拡大の具合はそのままに、全身が入る距離へカメラを動かす
+let fit = 0, room = 1; const reach = () => Math.max(4.6, 3.6 / camera.aspect) * room;
+function resize() { const { clientWidth: w, clientHeight: h } = document.documentElement; camera.aspect = w / h; renderer.setSize(w, h);  // innerWidth は、スマホでは描画面がはみ出した分まで含むことがある
+  // 横長の画面で下にボタンが並ぶときは、ボタンより上の空いた所の真ん中にキャラを置く
+  const bar = document.querySelector('nav'), free = w > h && bar.offsetWidth === w ? bar.offsetTop : h; room = Math.max(1, .93 * h / free);
+  if (free < h) camera.setViewOffset(w, h, 0, (h - free) / 2, w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  const f = reach(); if (fit) camera.position.sub(controls.target).multiplyScalar(f / fit).add(controls.target); fit = f; }
+addEventListener('resize', resize); resize(); new ResizeObserver(resize).observe(document.querySelector('nav'));  // ボタンの段の数が変わったときも合わせ直す
+camera.position.set(-.42 * fit, 1.35, .9 * fit); controls.update();
+
+let rate = 1, spin = 0;
+$('#slow').onclick = e => { rate = rate === 1 ? .3 : 1; e.target.setAttribute('aria-pressed', rate !== 1); };
+$('#turn').onclick = () => { spin += Math.PI; };
+new GLTFLoader().load('./Kestrel.glb', gltf => {
+  $('#status').remove(); const hero = gltf.scene; scene.add(hero);
+  hero.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+  const mixer = new THREE.AnimationMixer(hero), hips = hero.getObjectByName('Hips'), at = new THREE.Vector3(), last = new THREE.Vector3(0, .98, 0), up = new THREE.Vector3(0, 1, 0); let now = null, back = 'Stance';
+  const actions = Object.fromEntries(MOTIONS.map(([name, , once]) => { const a = mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, name)); if (once) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } return [name, a]; }));
+  function play(name) {
+    const next = actions[name], prev = actions[now]; if (!MOTIONS.find(m => m[0] === name)[2]) back = name;
+    next.reset().play(); if (prev && prev !== next) next.crossFadeFrom(prev, .25); now = name;
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.name === name));
+  }
+  mixer.addEventListener('finished', e => { if (e.action === actions[now]) play(back); });
+  for (const [name, label] of MOTIONS) { const b = document.createElement('button'); b.textContent = label; b.dataset.name = name; b.onclick = () => play(name); $('nav').append(b); }
+  play(MOTIONS.some(m => m[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'Stance');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'); let wide = 0;
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), .05); mixer.update(dt * rate); hips.getWorldPosition(at); at.y = .98 + Math.max(0, at.y - 1.05) * .8;
+    const move = at.clone().sub(last).multiplyScalar(1 - Math.exp(-dt * 9)); last.add(move); controls.target.add(move); camera.position.add(move); key.position.x += move.x; key.position.z += move.z; key.target.position.set(last.x, 1, last.z);
+    if (Math.abs(spin) > .001) { const s = spin * (1 - Math.exp(-dt * 7)); spin -= s; camera.position.sub(controls.target).applyAxisAngle(up, s).add(controls.target); }
+    wide += ((MOTIONS.find(m => m[0] === now)[2] && !calm.matches ? 1 : 0) - wide) * (1 - Math.exp(-dt * rate * 4)); camera.fov = 32 + 6 * wide; camera.updateProjectionMatrix();  // 技のあいだは少し引いて、銃の先まで入れる
+    controls.update(); renderer.render(scene, camera);
+  });
+}, undefined, e => { console.error(e); $('#status').textContent = 'モデルを読み込めませんでした。ページを開き直してください。'; });
+</script>
+</body>
+</html>

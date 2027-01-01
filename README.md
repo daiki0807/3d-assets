@@ -16,8 +16,9 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 ├── kagero/             # KAGERO（刀を持つヒーロー・GLB・.blend）
 ├── hayate/             # HAYATE（弓を使うヒーロー・GLB・.blend）
 ├── aether/             # AETHER（槍を使うヒーロー・GLB・.blend）
+├── kestrel/            # KESTREL（銃を使うヒーロー・GLB・.blend）
 ├── zombies/            # ゾンビ（KAGERO の敵・全4種とボス・動き付き GLB・.blend）
-├── musou/              # KAGERO 無双（KAGERO・HAYATE・AETHER・GRAVIS でゾンビの群れと戦うゲームの試作）
+├── musou/              # KAGERO 無双（KAGERO・HAYATE・AETHER・GRAVIS・KESTREL でゾンビの群れと戦うゲームの試作）
 ├── city/               # 1. 街並み・建物アセット（全14種・.glb / .blend）
 ├── nature/             # 2. 自然・樹木アセット（全7種・Blender 5.3 .glb / .blend）
 ├── mountain/           # 3. 山岳・自然ジオラマ（全1セット・Blender 4.0 .glb / .blend）
@@ -37,6 +38,8 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 **[HAYATE を見る](hayate/)** ｜ [GLB](hayate/Hayate.glb) ｜ [中身と編集方法](hayate/README.md)
 
 **[AETHER を見る](aether/)** ｜ [GLB](aether/Aether.glb) ｜ [中身と編集方法](aether/README.md)
+
+**[KESTREL を見る](kestrel/)** ｜ [GLB](kestrel/Kestrel.glb) ｜ [中身と編集方法](kestrel/README.md)
 
 **[ゾンビを見る](zombies/)** ｜ [中身と編集方法](zombies/README.md)
 

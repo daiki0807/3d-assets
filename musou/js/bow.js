@@ -10,16 +10,16 @@ function look(length, width, head) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(k, 2)); return g;
 }
 
-/** onHit(当たった数, 倒した数, 強い矢か, たまるゲージ) は、矢が敵に当たったコマに呼ばれる */
-export function createBow(scene, root, horde, fx, onHit) {
-  const mesh = new THREE.InstancedMesh(look(2.6, .035, .075), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+/** onHit(当たった数, 倒した数, 強い矢か, たまるゲージ) は、矢が敵に当たったコマに呼ばれる。kind: 矢が出る骨と、光の色（KESTREL の弾にも使う。gun.js） */
+export function createBow(scene, root, horde, fx, onHit, { nock: from_ = 'Arrow', tint = { value: new THREE.Color(.05, .55, .95) } } = {}) {
+  const mesh = new THREE.InstancedMesh(look(2.6, .035, .075), new THREE.ShaderMaterial({ uniforms: { tint }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: 'attribute vec2 k; varying vec2 v; void main() { v = k; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 v; void main() { float c = 1. - abs(v.x); float a = v.y * v.y * (.35 + .65 * c); gl_FragColor = vec4(mix(vec3(.05, .55, .95), vec3(.75, 1., 1.), c * min(v.y, 1.)) * a * 1.5, 1.); }' }), MAX);
+    fragmentShader: 'uniform vec3 tint; varying vec2 v; void main() { float c = 1. - abs(v.x); float a = v.y * v.y * (.35 + .65 * c); gl_FragColor = vec4(mix(tint, vec3(.75, 1., 1.), c * min(v.y, 1.)) * a * 1.5, 1.); }' }), MAX);
   mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.count = 0; scene.add(mesh);
-  const nock = root.getObjectByName('Arrow'), list = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), from = new THREE.Vector3();
+  const nock = root.getObjectByName(from_), list = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), from = new THREE.Vector3();
   const live = z => !z.away && z.state !== 'off' && z.state !== 'dead' && !(z.state === 'rise' && z.t < .5), tall = z => z.pos.y + (z.boss ? 1.6 : z.kind === 'brute' ? 1.45 : 1.15), lying = z => !z.boss && z.pos.y < .4 && (z.state === 'down' && z.t > .35 && z.t < 2.2 || z.state === 'leap' && z.t > 1.1 && z.t < 2.2);
   const api = { list, lying, rain: 0, sky: 0 };
-  const add = o => { if (list.length < MAX) list.push({ age: 0, gone: 0, hit: new Set(), ...o }); };
+  const add = o => { if (list.length < MAX) list.push({ age: 0, gone: 0, hit: new Set(), ...o }); }; api.add = add;
   api.clear = () => { list.length = 0; mesh.count = 0; };
   api.nock = () => nock.getWorldPosition(new THREE.Vector3());
 
@@ -46,13 +46,13 @@ export function createBow(scene, root, horde, fx, onHit) {
   };
 
   function strike(o, z) {
-    o.hit.add(z); from.copy(o.falling ? a.set(z.pos.x - (Math.random() - .5), 0, z.pos.z - (Math.random() - .5)) : a.set(z.pos.x - o.v.x * .04, 0, z.pos.z - o.v.z * .04)); const t = o.shot, dead = horde.strike(z, from, z.boss ? t.lord ?? t.power : t.power, t.push, !!t.blow || !!t.rain, 0, t.rain ? 3 + Math.random() * 2 : t.seek ? z.pos.y > .5 ? -9 : 1.5 : 0, 0, t.rain ? 'pierce' : '');
+    o.hit.add(z); from.copy(o.falling ? a.set(z.pos.x - (Math.random() - .5), 0, z.pos.z - (Math.random() - .5)) : a.set(z.pos.x - o.v.x * .04, 0, z.pos.z - o.v.z * .04)); const t = o.shot, dead = horde.strike(z, from, z.boss ? t.lord ?? t.power : t.power, t.push, !!t.blow || !!t.rain, 0, t.rain ? 3 + Math.random() * 2 : t.seek ? z.pos.y > .5 ? -9 : 1.5 : 0, 0, t.rain ? 'pierce' : t.near && o.age < t.near / t.speed ? 'break' : '');
     if (z.guarded) { o.life = 0; return [0, 0]; }
     fx.hit(z, b.copy(z.pos).sub(from).setY(0).normalize(), !!t.blow || !!t.rain); return [dead ? 1 : 0, 1];
   }
   /** 矢を dt 秒進める */
   api.update = dt => {
-    let kill = 0, hits = 0, gain = 0, strong = false; const count = (r, o) => { kill += r[0]; hits += r[1]; if (!o.shot.rain) gain += r[1] * 2.5 + r[0] * 2; };
+    let kill = 0, hits = 0, gain = 0, strong = false; const count = (r, o) => { kill += r[0]; hits += r[1]; if (!o.shot.rain) gain += (r[1] * 2.5 + r[0] * 2) * (o.shot.gain ?? 1); };
     for (const o of list) {
       if (o.falling && o.life > 0 && o.to?.away && o.to.state !== 'off' && o.to.state !== 'dead') { o.wait = Math.max(o.wait - dt, .01); continue; }  // 骸大将が跳んでいる間は、降りるまで待って降らせる
       if (o.wait > 0) { if ((o.wait -= dt) > 0) continue; if (o.to) { if (!live(o.to)) o.to = null; else { o.x = o.to.pos.x; o.z = o.to.pos.z; } } o.p.set(o.x - .5, 15, o.z - 1.4); o.v.set(.5, -15, 1.4).normalize().multiplyScalar(52); }

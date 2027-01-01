@@ -45,9 +45,18 @@ const GRAVIS = {
   special: { clip: 'Collapse', from: 0, to: 2.48, rate: 1, hit: [9, 9], lunge: 1, fade: .1, steer: .85, impact: 1.5, reach: 8, power: 12, push: 9, blow: true, chain: 2.06, free: 2.12, next: 'cut1' },
 };
 
+// 銃の技: walk は撃ちながら歩く速さの倍率（体は hero.js の shoot が進める）、shots は弾を放つ時刻、near はこの距離より近ければ大型の構えも崩す、gain はゲージのたまり方の倍率、bomb はてき弾、beam は光線（until まで出る）。銃そのものは gun.js
+const KESTREL = {
+  cut1: { clip: 'Auto', from: 0, to: .4, rate: 1, hit: [9, 9], lunge: 1, walk: .52, shots: [.02, .12, .22, .32], shot: { count: 1, spread: .022, power: .7, push: 1.5, pierce: 1, lord: .17, speed: 62, range: 20, gain: .4 }, chain: .4, next: 'cut1' },
+  shell: { clip: 'Shell', from: 0, to: .68, rate: 1, hit: [9, 9], lunge: 1, walk: .36, shots: [.03], shot: { count: 10, spread: .30, power: 1, push: 9, pierce: 2, blow: true, lord: .6, speed: 46, range: 8.5, near: 4.5, gain: .45 }, chain: .68, next: 'cut1' },
+  dash: { clip: 'Slide', from: 0, to: 1.12, rate: 1.05, hit: [.13, .46], through: true, lunge: 1, loose: .36, shot: { count: 8, spread: .34, power: 1, push: 8, pierce: 2, blow: true, lord: .3, speed: 46, range: 8, near: 4, gain: .45 }, reach: 1.9, arc: 1.75, power: 1, push: 2, chain: .74, free: .86, next: 'cut1' },
+  rise: { clip: 'Grenade', from: .04, to: .96, rate: 1, hit: [9, 9], lunge: 1, loose: .295, shot: { bomb: true, range: 8, reach: 2.7, power: 1, push: 1.5, lift: 8 }, chain: .74, free: .78, next: 'cut1' },
+  special: { clip: 'Burst', from: 0, to: 2.52, rate: 1, hit: [9, 9], lunge: 1, fade: .1, steer: .9, loose: 1.30, shot: { beam: true, until: 2.02, reach: 11, power: 12, push: 9 }, impact: 1.30, chain: 2.34, free: 2.38, next: 'cut1' },
+};
+
 const dl = a => a.map(([k, t, touch]) => `<dt class="${touch ? 'touch' : 'mouse'}">${k}</dt><dd class="${touch ? 'touch' : 'mouse'}">${t}</dd>`).join('');
-const help = (act, rise, riseText) => dl([['WASD・矢印', '動く'], ['左クリック・J', `${act}（押しっぱなしで連続）`], ['F・L', riseText], ['スペース', '回避'], ['E・K', '必殺（ゲージ満タンのとき）'], ['右ドラッグ・Q・R', '見回す'], ['H', '遊んでいる間の、操作の表示を出す・消す'],
-  ['左のスティック', '動く', 1], [act, '押しっぱなしで連続', 1], [rise, riseText, 1], ['回避', 'すばやくかわす', 1], ['必殺', 'ゲージ満タンのとき', 1], ['画面をなぞる', '見回す', 1]]);
+const help = (act, rise, riseText, more = [], touch = []) => dl([...more, ['WASD・矢印', '動く'], ['左クリック・J', `${act}（押しっぱなしで連続）`], ['F・L', riseText], ['スペース', '回避'], ['E・K', '必殺（ゲージ満タンのとき）'], ['右ドラッグ・Q・R', '見回す'], ['H', '遊んでいる間の、操作の表示を出す・消す'],
+  ...touch, ['左のスティック', '動く', 1], [act, '押しっぱなしで連続', 1], [rise, riseText, 1], ['回避', 'すばやくかわす', 1], ['必殺', 'ゲージ満タンのとき', 1], ['画面をなぞる', '見回す', 1]]);
 
 export const HEROES = {
   kagero: { name: 'KAGERO', moves: KAGERO, clips: ['Slash', 'SpinSlash', 'DashSlash', 'RisingSlash', 'AirSlash', 'HelmSplit'], model: 'kagero/Kagero.glb', blade: true, cool: 0, aim: { near: 4.2, off: 1.9 }, back: 0, act: '斬る', rise: '打上', keys: { act: '斬る', run: '走って 斬る', dash: '突進斬り', up: '打ち上げ' }, press: '今のうちに斬りこめ', tip: '斬りどき',
@@ -60,4 +69,7 @@ export const HEROES = {
   // fist: 武器を持たず、両手と蹴り足に重力の光をまとう（gravity.js）。motions: 動きだけのファイル（モデルは街などでも使うので変えない）
   gravis: { name: 'GRAVIS', moves: GRAVIS, clips: ['Straight', 'Hook', 'Round', 'Strike', 'Upper', 'Meteor', 'Collapse', 'Evade'], model: 'gravis/Gravis.glb', motions: 'gravis/Fight.glb', blade: true, fist: true, smooth: true, cool: 1, aim: { near: 4.2, off: 1.9 }, back: 0, act: '打つ', rise: '打上', keys: { act: '打つ', run: '走って 打つ', dash: '飛びこみ', up: '打ち上げ' }, press: '今のうちに打ちこめ', tip: '打ちどき',
     lead: '押し寄せるゾンビを、重力をまとった拳と蹴りで打ちくだく、試作版。届く距離は短いが、技のつながりが早い。続けて打つと3回目は回し蹴り、走りこんで打つと飛びこみパンチになる。必殺は、まわりの敵を浮かせて引き寄せ、まとめて地面へたたきつける。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('打つ', '打上', '打ち上げ（続けて打つと、空中からたたきつける）') },
+  // gun: 連写とショットガンを切りかえる銃（gun.js）。strides: 撃ちながら歩くときの下半身の動き（0 が前、左回りに45度ずつ）。上半身に重ねる。runup: 走りこみの突進は出さず、走りながら撃てるようにする
+  kestrel: { name: 'KESTREL', moves: KESTREL, clips: ['Auto', 'Shell', 'Grenade', 'Slide', 'Burst', 'Evade'], strides: [0, 1, 2, 3, 4, 5, 6, 7].map(i => 'Stride' + i), model: 'kestrel/Kestrel.glb', blade: false, gun: true, smooth: true, runup: 1e9, cool: 1, aim: { near: 15, off: 1.35 }, back: 1, act: '撃つ', rise: 'てき弾', keys: { act: '撃つ（歩きながらでも）', run: '回避中に 撃つ', dash: 'すべりこみ', up: 'てき弾' }, press: '今のうちに撃ちこめ', tip: '撃ちどき',
+    lead: '押し寄せるゾンビを銃で撃ちまくる、試作版。銃は、遊んでいる間いつでも切りかえられる。連写は、歩きながら遠くの敵を撃ち続けられる。ショットガンは近いほど強く、まとめてふき飛ばす。大型の構えは連写の弾をはじくので、てき弾か、近くからのショットガンで崩す。赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('撃つ', 'てき弾', 'てき弾（爆発で打ち上げ、構えを崩す）', [['C', '連写とショットガンを切りかえる']], [['切替', '連写とショットガンを切りかえる', 1]]) },
 };
