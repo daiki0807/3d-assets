@@ -21,7 +21,8 @@ let rings=[]
 for(const r of [1.36,1.4,1.48]){let o=new T.Mesh(new T.RingGeometry(r,r+.009,128),new T.MeshBasicMaterial({color:0x5bdeed,transparent:true,opacity:r===1.4?.75:.24}));o.rotation.x=-Math.PI/2;o.position.y=.003;stage.add(o);rings.push(o)}
 let yaw=.74,target=yaw,zoom=1,drag=null,rate=1,paused=false,mode=0,elapsed=0,center=1.02,dist=1,vel=0,prev=0
 const $=s=>document.querySelector(s)
-function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.4));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+let viewH=1 // innerWidth・innerHeight は、スマホでは描画面がはみ出した分まで含むことがあるので使わない
+function resize(){const{clientWidth:w,clientHeight:h}=document.documentElement;viewH=h;renderer.setPixelRatio(Math.min(devicePixelRatio,1.4));renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 resize();onresize=resize
 canvas.onpointerdown=e=>{drag=e.clientX;canvas.setPointerCapture(e.pointerId)}
 canvas.onpointermove=e=>{if(drag!==null){target+=(drag-e.clientX)*.013;drag=e.clientX}}
@@ -123,8 +124,8 @@ function update(dt){
  const wide=cam.aspect<.82
  dist=follow(dist,1+.43*jump+.05*air-.066*down-.068*charge+.07*life+(wide?.32:.024)*fast,14)
  const pull=landing?env(.26,.61,.91,1.21):0
- const r=zoom*(dist+.63*pull)*Math.max(innerHeight<550?5.33:4.95,4.48/cam.aspect**.79)
- const y=center+1.34*pull-(innerHeight<550?.115:innerHeight<780?.216:.134)*dist
+ const r=zoom*(dist+.63*pull)*Math.max(viewH<550?5.33:4.95,4.48/cam.aspect**.79)
+ const y=center+1.34*pull-(viewH<550?.115:viewH<780?.216:.134)*dist
  const aView=yaw+arc
  const kick=shake*.052
  cam.fov=35+fast*5+hit*1.4
