@@ -64,7 +64,7 @@ export function createBow(scene, root, horde, fx, onHit, { nock: from_ = 'Arrow'
       if (o.left > 0) {  // 通った線の近くにいる敵へ、手前から順に
         const dx = o.p.x - a.x, dz = o.p.z - a.z, len = Math.hypot(dx, dz) || 1e-6, near = [];
         for (const z of horde.all) { if (!live(z) || o.hit.has(z) || lying(z)) continue; const x = z.pos.x - a.x, w = z.pos.z - a.z, t = THREE.MathUtils.clamp((x * dx + w * dz) / (len * len), 0, 1); if (Math.hypot(x - dx * t, w - dz * t) < z.k.r + .24 && a.y + (o.p.y - a.y) * t < z.pos.y + (z.boss ? 3 : z.kind === 'brute' ? 2.6 : 2.1) && a.y + (o.p.y - a.y) * t > z.pos.y - .2) near.push([t, z]); }
-        near.sort((x, y) => x[0] - y[0]); for (const [, z] of near) { count(strike(o, z), o); strong ||= !!o.shot.blow; if (--o.left <= 0 || o.life <= 0) { o.life = 0; break; } }
+        near.sort((x, y) => x[0] - y[0]); for (const [, z] of near) { count(strike(o, z), o); strong ||= !!o.shot.blow; if (!horde.still && --o.left <= 0 || o.life <= 0) { o.life = 0; break; } }
       }
       if (o.p.y < .05 && o.life > 0) { o.p.y = .05; fx.spark(o.p, 4); o.life = 0; o.gone = .25; o.stuck = true; }
       if (Math.hypot(o.p.x, o.p.z) > 30) o.life = 0;

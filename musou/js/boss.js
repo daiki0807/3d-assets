@@ -60,6 +60,13 @@ export function createBoss(scene, gltf, burnable) {
   };
   const hurt = (power, sure) => { b.power = power; b.onBite?.(b, sure); }, fury = createFury(b, marks, hurt);  // sure: つかまれていて、よけられない傷
 
+  /** いちばん早くとどく攻撃まで、あと何秒か。今の場所に当たる攻撃がなければ 9（見切りの判定に使う） */
+  b.danger = hero => {
+    let soon = 9; const see = (s, hit) => { if (hit && s > 0 && s < soon) soon = s; }; if (b.calm || b.state === 'off' || b.state === 'dead') return soon;
+    for (const w of b.waves) { const x = hero.x - w.at.x, z = hero.z - w.at.z, l = x * Math.sin(w.yaw) + z * Math.cos(w.yaw); if (!w.done) see((l - w.d) / BOSS.wave.speed, l < BOSS.wave.len && Math.abs(x * Math.cos(w.yaw) - z * Math.sin(w.yaw)) < BOSS.wave.half + .35); }
+    if (b.state !== 'act') return soon; const t = b.t * rate; if (act.fury) { fury.danger(b.move, act, t, hero, (s, hit) => see(s / rate, hit)); return soon; }
+    const dx = hero.x - b.pos.x, dz = hero.z - b.pos.z; see((act.hit[0] - t) / rate, act.fan ? Math.hypot(dx, dz) < act.fan[0] + 1 && Math.abs(angleTo(b.yaw, Math.atan2(dx, dz))) < act.fan[1] + .1 : Math.hypot(hero.x - b.aim.x, hero.z - b.aim.z) < act.spot[0] + .35); return soon;
+  };
   b.update = (dt, hero, limit) => {
     marks.clear(); if (b.state === 'off') return; if (dt > 0) { go.subVectors(hero, was).divideScalar(dt).clampLength(0, 7); was.copy(hero); }
     b.t += dt; const before = (b.t - dt) * rate, t = b.t * rate; u.flash.value *= Math.exp(-dt * 13); const dx = hero.x - b.pos.x, dz = hero.z - b.pos.z, far = Math.hypot(dx, dz), face = Math.atan2(dx, dz), off = Math.abs(angleTo(b.yaw, face)), turn = (s, to = face) => { b.yaw += clamp(angleTo(b.yaw, to), -s * dt, s * dt); }, cross = x => before < x && t >= x;

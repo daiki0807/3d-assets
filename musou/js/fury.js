@@ -25,6 +25,11 @@ export function createFury(b, marks, hurt) {
   /** つかみがはずれる。ふりほどいた・倒れた・勝負がついた */
   f.release = () => { if (!b.hold) return; b.hold = null; b.on?.('free', b.pos); };
 
+  /** とどくまでの秒と、今の場所に当たるかを see に知らせる（見切りの判定） */
+  f.danger = (n, act, t, hero, see) => {
+    if (n === 'Flurry') { act.slams.forEach((T, i) => { if (i < locked) see(T - t, Math.hypot(hero.x - aims[i].x, hero.z - aims[i].z) < act.r + .35); }); if (t > 2.1) see(act.hit[0] - t, Math.hypot(hero.x - b.aim.x, hero.z - b.aim.z) < act.spot[0] + .35); }
+    else if (n === 'Grab' && t > act.lock) { const x = hero.x - from.x, z = hero.z - from.z, l = x * Math.sin(b.yaw) + z * Math.cos(b.yaw); see(act.hit[0] - t, l > -.2 && l < act.len && Math.abs(x * Math.cos(b.yaw) - z * Math.sin(b.yaw)) < act.half + .4); }
+  };
   /** 戻り値: 次にすること（'end' 終わり、'Crush' つかんだ） */
   f.update = (dt, n, act, t, before, hero, go, turn) => {
     const cross = x => before < x && t >= x, dx = hero.x - b.pos.x, dz = hero.z - b.pos.z, far = Math.hypot(dx, dz), wait = act.hit[0]; b.u.warn.value = t < wait && n !== 'Crush' ? .06 + .26 * Math.abs(Math.sin(b.t * 10)) : Math.max(0, b.u.warn.value - dt * 4);

@@ -163,6 +163,12 @@ export function createSound(options={}) {
     deal(){for(const [i,f] of [523,659,880].entries())later(()=>{tone(f,f*.99,.16,.5,'triangle');noise(2600,4200,2,.10,.004,.06);},i*90);},
     take(){tone(440,880,.26,.35,'triangle');tone(1320,1310,.12,.7);noise(700,3800,.8,.35,.03,.35);},
     thunder(){noise(5200,300,.5,.8,.002,.35);tone(92,34,.7,.6,'triangle');later(()=>noise(300,90,.6,.45,.02,.7),60);},
+    /** 見切り: 時が遅くなる・ためる・次々にはじける（k は 0〜1 で、だんだん高くなる）・敵の攻撃が当たる寸前の合図。これも合成 */
+    still(){noise(4200,130,.7,.7,.004,.75);tone(620,58,.5,.8,'triangle');tone(1860,1840,.13,.5);},
+    snap(){noise(180,5200,.8,.6,.17,.05);tone(90,760,.34,.22,'triangle');},
+    pop(k){noise(3000,260,.6,.75,.002,.16);tone(150+k*130,46,.75,.17);tone(620*2**(k*1.2),600*2**(k*1.2),.16,.20,'triangle');},
+    glint(big){tone(big?2300:3100,big?2280:3080,big?.13:.045,big?.24:.1);},
+    bump(){noise(900,180,.8,.42,.002,.10);tone(190,62,.42,.11);},
     gust(){noise(240,1700,.8,.8,.07,.4);},
     charge(){play('charge');},slam(){play('slam');},hurt(){play('hurt');},
     dodge(){play('dodge');},blaze(){play('blaze');},thud(){play('slam',1,'',.55);},
