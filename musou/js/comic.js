@@ -26,7 +26,7 @@ export function createComic(scene, max = 9) {
       o.s.visible = true; },
     clear() { for (const o of pool) { o.t = 9; o.s.visible = false; } },
     /** 出た瞬間に大きく、すぐ縮んで止まり、消える */
-    update(dt) { for (const o of pool) { if (!o.s.visible) continue; o.t += dt; const k = o.t / o.life; if (k >= 1) { o.s.visible = false; continue; } const s = o.size * (k < .16 ? .5 + 1.0 * k / .16 : 1 + .5 * Math.exp(-(k - .16) * 22)); o.s.scale.set(s * o.ratio, s, 1); o.s.material.opacity = Math.min(1, (1 - k) * 3.2); o.s.position.y += dt * .5; } } };
+    update(dt, camera) { for (const o of pool) { if (!o.s.visible) continue; o.t += dt; const k = o.t / o.life; if (k >= 1) { o.s.visible = false; continue; } const far = o.s.position.distanceTo(camera.position), s = o.size * Math.min(1, far / 7.5) * Math.min(1, .45 + camera.aspect * .5) /* 手前の文字と、縦長の画面では小さく */ * (far < 1.5 ? 0 : 1) * (k < .16 ? .5 + 1.0 * k / .16 : 1 + .5 * Math.exp(-(k - .16) * 22)); o.s.scale.set(s * o.ratio, s, 1); o.s.material.opacity = Math.min(1, (1 - k) * 3.2); o.s.position.y += dt * .5; } } };
   return a;
 }
 

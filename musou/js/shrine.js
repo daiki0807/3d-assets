@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { masonry, skin, seeded, STONE, WOOD, BEAM, VERMILION, ROOF, PLAIN } from './masonry.js';
 
 export const FIELD = { limit: 20 /* 動ける広さ（半径） */, camera: 25 /* カメラが出られる広さ */, gate: 24.5 /* 鳥居の場所（手前） */, hall: -25.6 /* 拝殿の石段の上り口（奥） */ };
-const RED = 0xb03a22, GREY = 0x8d8f8a, TIMBER = 0xa08a70, BARK = 0x6a5c4c, NIGHT = new THREE.Color(0x26304a), BLOOD = new THREE.Color(0x3b1620);
+const RED = 0xb03a22, GREY = 0x8d8f8a, TIMBER = 0xa08a70, BARK = 0x6a5c4c, NIGHT = new THREE.Color(0x26304a), BLOOD = new THREE.Color(0x3b1620), MURK = new THREE.Color(0x3c475e);
 
 /** 明神鳥居。y は地面。broken を書くと、笠木の片側が落ちた形になる */
 function torii(m, k, broken) {
@@ -73,7 +73,7 @@ function earth(rnd, px, span) {
 
 /** nature: { tree 桜, cedar 杉, rock 岩, grass 草 } の GLB。light: { haze 霧の色, moon, sky, warm } */
 export function createShrine(scene, renderer, { tree, cedar, rock, grass }, light) {
-  const rnd = seeded(77), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), e = new THREE.Euler(), small = matchMedia('(pointer: coarse)').matches, time = { value: 0 }, omen = { value: 0 }, mistColor = { value: new THREE.Color() };
+  const rnd = seeded(77), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), e = new THREE.Euler(), small = matchMedia('(pointer: coarse)').matches, time = { value: 0 }, veil = { value: 0 }, omen = { value: 0 }, mistColor = { value: new THREE.Color() };
   scene.fog.near = 17; scene.fog.far = 64;
   // 地面
   const span = 52, [c, h] = earth(rnd, small ? 1536 : 2560, span), tex = (k, srgb) => { const t = new THREE.CanvasTexture(k); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }, far = new THREE.MeshLambertMaterial({ color: 0x1c2118 });
@@ -112,11 +112,11 @@ export function createShrine(scene, renderer, { tree, cedar, rock, grass }, ligh
   cloth.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(flags.map(f => f[1])), 1)); flags.forEach((f, i) => banner.setMatrixAt(i, f[0])); banner.frustumCulled = false; scene.add(banner);
 
   // 空と月。骸鬼が出ると赤くなる
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(95, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { time, omen, haze: mistColor }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec3 d; uniform float time, omen; uniform vec3 haze; float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); } float fbm(vec2 p) { return n(p) * .5 + n(p * 2.1 + 3.) * .27 + n(p * 4.3 + 9.) * .15 + n(p * 9.) * .08; }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(95, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { time, omen, veil, haze: mistColor }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 d; uniform float time, omen, veil; uniform vec3 haze; float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); } float fbm(vec2 p) { return n(p) * .5 + n(p * 2.1 + 3.) * .27 + n(p * 4.3 + 9.) * .15 + n(p * 9.) * .08; }
       void main() { vec3 v = normalize(d); float y = max(v.y, 0.); vec3 c = mix(haze, haze * .42, smoothstep(.05, .55, y)); vec3 m = normalize(vec3(-.34, .30, -.89)); float a = acos(clamp(dot(v, m), -1., 1.)), r = mix(.072, .098, omen); vec3 x = normalize(cross(m, vec3(0, 1, 0))), u = cross(x, m); vec2 q = vec2(dot(v, x), dot(v, u)) / r;
         vec3 tone = mix(vec3(.96, .93, .80), vec3(1., .20, .10), omen); float disc = smoothstep(1., .965, a / r), sea = fbm(q * 1.7 + 4.); c += tone * (exp(-a * 7.) * .26 + exp(-a * 24.) * .30); c = mix(c, tone * (.74 + .42 * smoothstep(.62, .36, sea)), disc);
-        vec2 s = v.xz / (v.y + .18); float cloud = smoothstep(.46, .80, fbm(s * 1.5 + time * .012)) * smoothstep(.02, .16, v.y); c = mix(c, haze * .75 + tone * exp(-a * 5.) * .34, cloud * .82); float w = atan(v.x, v.z), hill = .050 + .055 * n(vec2(w * 2.2 + 3., 1.)) + .02 * n(vec2(w * 7., 4.)), wood = .018 + .030 * n(vec2(w * 6., 7.)) + .030 * abs(fract(w * 21. + n(vec2(w * 11., 2.))) - .5) + .014 * abs(fract(w * 47.) - .5); c = mix(c, haze * .80, smoothstep(.004, -.004, v.y - hill) * .8); c = mix(c, haze * .46, smoothstep(.003, -.003, v.y - wood)); c += step(.9975, h(floor(v.xz / (v.y + .4) * 210.))) * .5 * (1. - cloud) * (1. - disc) * smoothstep(.13, .4, v.y) * (1. - omen); gl_FragColor = vec4(c, 1.); }` })); dome.renderOrder = 2; dome.frustumCulled = false; scene.add(dome);
+        vec2 s = v.xz / (v.y + .18); float cloud = smoothstep(.46, .80, fbm(s * 1.5 + time * .012)) * smoothstep(.02, .16, v.y); c = mix(c, haze * .75 + tone * exp(-a * 5.) * .34, cloud * .82); float w = atan(v.x, v.z), hill = .050 + .055 * n(vec2(w * 2.2 + 3., 1.)) + .02 * n(vec2(w * 7., 4.)), wood = .018 + .030 * n(vec2(w * 6., 7.)) + .030 * abs(fract(w * 21. + n(vec2(w * 11., 2.))) - .5) + .014 * abs(fract(w * 47.) - .5); c = mix(c, haze * .80, smoothstep(.004, -.004, v.y - hill) * .8); c = mix(c, haze * .46, smoothstep(.003, -.003, v.y - wood)); c += step(.9975, h(floor(v.xz / (v.y + .4) * 210.))) * .5 * (1. - cloud) * (1. - disc) * smoothstep(.13, .4, v.y) * (1. - omen); gl_FragColor = vec4(mix(c, haze, veil * .96), 1.); }` })); dome.renderOrder = 2; dome.frustumCulled = false; scene.add(dome);
 
   // 地をはう霧
   const N = small ? 12 : 22, mist = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time, haze: mistColor, omen }, vertexShader: 'attribute float seed; varying vec2 v; varying float s, far; void main() { v = uv; s = seed; vec4 c = viewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); far = -c.z; vec3 side = vec3(viewMatrix[0][0], 0., viewMatrix[2][0]); side = normalize(side); vec3 w = (instanceMatrix * vec4(0., 0., 0., 1.)).xyz + side * position.x * length(instanceMatrix[0].xyz) + vec3(0., position.y * length(instanceMatrix[1].xyz), 0.); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }',
@@ -128,10 +128,10 @@ export function createShrine(scene, renderer, { tree, cedar, rock, grass }, ligh
   const cold = new THREE.Color(0xc9d8ff), red = new THREE.Color(0xff7a62), skyBlue = new THREE.Color(0x8fa6dd), skyRed = new THREE.Color(0xa8525a);
 
   const api = {
-    omen: 0, night: new THREE.Color().copy(NIGHT),  // night: 今の霧の色（main.js が、必殺の暗さを混ぜて使う）
+    omen: 0, veil: 0 /* 事件の深い霧（events.js） */, night: new THREE.Color().copy(NIGHT),  // night: 今の霧の色（main.js が、必殺の暗さを混ぜて使う）
     /** wild: 骸鬼が出ている */
     update(dt, clock, at, wild, eye) {
-      time.value = clock; api.omen += ((wild ? 1 : 0) - api.omen) * (1 - Math.exp(-dt * (wild ? 1.6 : .9))); const o = omen.value = api.omen < .002 ? 0 : api.omen; api.night.lerpColors(NIGHT, BLOOD, o); light.moon.color.lerpColors(cold, red, o); light.sky.color.lerpColors(skyBlue, skyRed, o); ember.value = .5 + .12 * Math.sin(clock * 7) * Math.sin(clock * 3.1) + o * .8; flame.value.setRGB(1 - .85 * o, .42, .12 + .9 * o);
+      time.value = clock; api.omen += ((wild ? 1 : 0) - api.omen) * (1 - Math.exp(-dt * (wild ? 1.6 : .9))); const o = omen.value = api.omen < .002 ? 0 : api.omen; api.night.lerpColors(NIGHT, BLOOD, o).lerp(MURK, api.veil); veil.value = api.veil; banner.material.uniforms.fog.value.set(17 - 11 * api.veil, 64 - 51 * api.veil); light.moon.color.lerpColors(cold, red, o); light.sky.color.lerpColors(skyBlue, skyRed, o); ember.value = .5 + .12 * Math.sin(clock * 7) * Math.sin(clock * 3.1) + o * .8; flame.value.setRGB(1 - .85 * o, .42, .12 + .9 * o);
       light.haze.getRGB(mistColor.value, THREE.SRGBColorSpace); petals.material.color.lerpColors(PINK, HOT, o);
       drift.forEach(([a, r, w, t, v], i) => mist.setMatrixAt(i, M.compose(V.set(Math.sin(a + clock * v) * r, -.05, Math.cos(a + clock * v) * r), q.identity(), S.set(w, t, 1)))); mist.instanceMatrix.needsUpdate = true;
       const wrap = (v, k) => k + ((v - k + 15) % 30 + 30) % 30 - 15, rise = o > .5 ? 1 : -1; ps.forEach((p, i) => { p[0] = wrap(p[0] + dt * (.7 + Math.sin(clock + p[3]) * .5), at.x); p[2] = wrap(p[2] + dt * .25, at.z); p[1] += dt * .55 * rise; if (p[1] < 0) p[1] = 7; if (p[1] > 7) p[1] = 0; V.set(p[0], p[1], p[2]); petals.setMatrixAt(i, M.compose(V, q.setFromEuler(e.set(clock * 1.7 + p[3], clock + p[3] * 2, p[3])), S.setScalar(eye.distanceToSquared(V) < 6 ? 0 : 1 - .35 * o))); }); petals.instanceMatrix.needsUpdate = true;

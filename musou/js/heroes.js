@@ -55,8 +55,8 @@ const KESTREL = {
 };
 
 const dl = a => a.map(([k, t, touch]) => `<dt class="${touch ? 'touch' : 'mouse'}">${k}</dt><dd class="${touch ? 'touch' : 'mouse'}">${t}</dd>`).join('');
-const help = (act, rise, riseText, more = [], touch = []) => dl([...more, ['WASD・矢印', '動く'], ['左クリック・J', `${act}（押しっぱなしで連続）`], ['F・L', riseText], ['スペース', '回避'], ['E・K', '必殺（ゲージ満タンのとき）'], ['右ドラッグ・Q・R', '見回す'], ['H', '遊んでいる間の、操作の表示を出す・消す'],
-  ...touch, ['左のスティック', '動く', 1], [act, '押しっぱなしで連続', 1], [rise, riseText, 1], ['回避', 'すばやくかわす', 1], ['必殺', 'ゲージ満タンのとき', 1], ['画面をなぞる', '見回す', 1]]);
+const help = (act, rise, riseText, more = [], touch = []) => dl([...more, ['WASD・矢印', '動く'], ['左クリック・J', `${act}（押しっぱなしで連続）`], ['F・L', riseText], ['スペース', '回避（敵の目が光った瞬間なら「見切り」）'], ['E・K', '必殺（ゲージ満タンのとき）'], ['右ドラッグ・Q・R', '見回す'], ['H', '遊んでいる間の、操作の表示を出す・消す'],
+  ...touch, ['左のスティック', '動く', 1], [act, '押しっぱなしで連続', 1], [rise, riseText, 1], ['回避', 'すばやくかわす（光った瞬間なら「見切り」）', 1], ['必殺', 'ゲージ満タンのとき', 1], ['画面をなぞる', '見回す', 1]]);
 
 export const HEROES = {
   kagero: { name: 'KAGERO', moves: KAGERO, clips: ['Slash', 'SpinSlash', 'DashSlash', 'RisingSlash', 'AirSlash', 'HelmSplit'], model: 'kagero/Kagero.glb', blade: true, cool: 0, aim: { near: 4.2, off: 1.9 }, back: 0, act: '斬る', rise: '打上', keys: { act: '斬る', run: '走って 斬る', dash: '突進斬り', up: '打ち上げ' }, press: '今のうちに斬りこめ', tip: '斬りどき',
