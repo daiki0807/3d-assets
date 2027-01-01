@@ -1,7 +1,8 @@
 // 刀の炎。刀身で燃える炎、斬った軌道に残る炎、前へ飛ぶ斬撃、地面を走る火柱、噴き出す炎と火の粉、まわりを照らす明かり。
 //   const flame = createFlame(scene, hero);  毎フレーム flame.update(秒, camera)
 //   flame.burn = true で火がつき、false で消える。flame.level は今の火の強さ（0〜1）。
-//   flame.charge（0〜1）で刀の炎をふくらませる。flame.shock は斬った衝撃の強さ（1から0へ減る）。画面のゆれなどに使う。
+//   flame.charge（0〜1）で刀の炎をふくらませる。flame.ring = true のあいだに斬り終わると、斬撃が前ではなく四方へ輪になって広がる。
+//   flame.shock は斬った衝撃の強さ（1から0へ減る）。画面のゆれなどに使う。
 import * as THREE from 'three';
 
 const GRIP = new THREE.Vector3(-.201, .838, .008), BLADE = new THREE.Vector3(-.16, -.56, .81).normalize();  // rig.py と同じ値
@@ -90,7 +91,7 @@ export function createFlame(scene, hero) {
   const A = new THREE.Vector3(), B = new THREE.Vector3(), A0 = new THREE.Vector3(), B0 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), d0 = new THREE.Vector3(), d1 = new THREE.Vector3(), at = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3(), view = new THREE.Vector3(), axis = new THREE.Vector3(), swing = new THREE.Vector3();
   const trail = []; let fresh = true, owed = 0, nextWave = 0, across = new THREE.Vector3(), length = 0, flash = 0, hot = false;
   const api = {
-    burn: false, charge: 0, level: 0, flash: 0, shock: 0,
+    burn: false, ring: false, charge: 0, level: 0, flash: 0, shock: 0,
     update(dt, camera) {
       if (!hand || dt <= 0) return; hand.updateWorldMatrix(true, false); A.copy(root).applyMatrix4(hand.matrixWorld); B.copy(tip).applyMatrix4(hand.matrixWorld); if (fresh) { A0.copy(A); B0.copy(B); fresh = false; }
       time.value += dt; api.level = level.value = THREE.MathUtils.clamp(level.value + (api.burn ? dt / .38 : -dt / .7), 0, 1); const lit = level.value, L = B.distanceTo(A);
@@ -117,14 +118,14 @@ export function createFlame(scene, hero) {
       }
       if (power < .25 && hot) {
         hot = false; api.shock = 1; const w = waves[nextWave]; nextWave = (nextWave + 1) % waves.length; w.age = 0; w.owed = 0; w.dir.set(0, 0, 1).transformDirection(hero.matrixWorld).setY(0).normalize(); w.mid.set(0, 0, 0); let k = 0;
-        for (const q of trail) if (q.power > .3) { w.mid.addScaledVector(q.a, 1).addScaledVector(q.d, q.L * .7); k++; } w.mid.divideScalar(Math.max(k, 1)); w.foot.copy(A).setY(0);
+        for (const q of trail) if (q.power > .3) { w.mid.addScaledVector(q.a, 1).addScaledVector(q.d, q.L * .7); k++; } w.mid.divideScalar(Math.max(k, 1)); w.foot.copy(A).setY(0); w.ring = api.ring; if (w.ring) { hand.getWorldPosition(w.foot); for (let o = hand; o; o = o.parent) if (o.name === 'Hips') o.getWorldPosition(w.foot); w.foot.y = 0; w.mid.set(w.foot.x, w.mid.y, w.foot.z); w.dir.set(0, 0, 0); }
         const g = w.mesh.geometry; g.attributes.position.array.set(tPos.array); g.attributes.info.array.set(tInfo.array); g.attributes.position.needsUpdate = g.attributes.info.needsUpdate = true; g.setDrawRange(0, Math.max(0, trail.length - 1) * 6);
         for (let i = 0; i < 64; i++) { const c = i / 64 * Math.PI * 2; at.copy(w.foot).addScaledVector(w.dir, -.35); at.x += Math.cos(c) * .3; at.z += Math.sin(c) * .3; at.y = .05; v.set(Math.cos(c), 0, Math.sin(c)).multiplyScalar(rnd(4.2, 6.4)); v.y = rnd(.1, .9); puffs.add(at, v, rnd(.07, .13), rnd(.3, .5), 1); if (i % 2) { v.y = rnd(1, 3.4); sparks.add(at, v, rnd(.005, .010), rnd(.5, 1.2), 1); } }
       }
       for (const w of waves) {
-        w.age += dt; const x = w.age / WAVE_LIFE; w.mesh.visible = x < 1; if (x >= 1) continue; const gone = WAVE_REACH * (1 - (1 - x) ** 1.35), size = 1 + .4 * x; w.old.value = .10 + x * .88;
-        w.mesh.scale.setScalar(size); w.mesh.position.copy(w.mid).multiplyScalar(1 - size).addScaledVector(w.dir, gone); across.set(w.dir.z, 0, -w.dir.x);
-        w.owed += dt * 260 * (1 - x * .5); while (w.owed > 1) { w.owed--; at.copy(w.foot).addScaledVector(w.dir, .2 + gone + rnd(.22)).addScaledVector(across, rnd(.12 + x * .22)); at.y = .03; v.copy(w.dir).multiplyScalar(rnd(.2, 1.4)); v.x += rnd(.4); v.z += rnd(.4); v.y = rnd(2.2, 6.2) * (1 - x * .45); puffs.add(at, v, rnd(.08, .17), rnd(.3, .62), 1); if (Math.random() < .35) { v.y *= 1.1; v.x += rnd(1); v.z += rnd(1); sparks.add(at, v, rnd(.005, .011), rnd(.5, 1.3), 1); } }
+        w.age += dt; const x = w.age / WAVE_LIFE; w.mesh.visible = x < 1; if (x >= 1) continue; const gone = WAVE_REACH * (1 - (1 - x) ** (w.ring ? 2.2 : 1.35)), size = 1 + (w.ring ? .62 * gone : .4 * x); w.old.value = .10 + x * .88;
+        w.mesh.scale.setScalar(size); w.mesh.position.copy(w.mid).multiplyScalar(1 - size).addScaledVector(w.dir, w.ring ? 0 : gone); across.set(w.dir.z, 0, -w.dir.x); if (w.ring) w.mesh.scale.y = 1 + .25 * x, w.mesh.position.y = w.mid.y * (1 - w.mesh.scale.y);
+        w.owed += dt * (w.ring ? 620 : 260) * (1 - x * .5); while (w.owed > 1) { w.owed--; if (w.ring) { const c = Math.random() * Math.PI * 2; w.dir.set(Math.cos(c), 0, Math.sin(c)); } at.copy(w.foot).addScaledVector(w.dir, (w.ring ? 1.1 : .2) + gone + rnd(.22)).addScaledVector(across, rnd(.12 + x * .22)); at.y = .03; v.copy(w.dir).multiplyScalar(rnd(.2, 1.4)); v.x += rnd(.4); v.z += rnd(.4); v.y = rnd(2.2, 6.2) * (1 - x * .45); puffs.add(at, v, rnd(.08, .17), rnd(.3, .62), 1); if (w.ring) { const e = puffs.list[puffs.list.length - 1]; e.vel.y *= .55; } if (Math.random() < .35) { v.y *= 1.1; v.x += rnd(1); v.z += rnd(1); sparks.add(at, v, rnd(.005, .011), rnd(.5, 1.3), 1); } }
       }
       api.shock *= Math.exp(-dt * 7);
       flash *= Math.exp(-dt * 4.2); api.flash = flash; puffs.update(dt, 4.2, 2.6, .9); sparks.update(dt, 1.7, -3.2, 0);

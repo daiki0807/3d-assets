@@ -47,9 +47,9 @@ export function createHorde(scene, models, blobs) {
     for (let i = 0; i < 20; i++) { const a = Math.random() * 6.283, r = near + Math.random() * (far - near); z.pos.set(hero.x + Math.sin(a) * r, 0, hero.z + Math.cos(a) * r); if (Math.hypot(z.pos.x, z.pos.z) < limit - .5) break; } if (Math.hypot(z.pos.x, z.pos.z) > limit) z.pos.setLength(limit - 1);
     z.hp = z.k.hp; z.wait = Math.random() * .5; z.poise = 0; z.yaw = Math.atan2(hero.x - z.pos.x, hero.z - z.pos.z); z.vel.set(0, 0, 0); z.u.gone.value = z.u.flash.value = 0; z.root.visible = true; z.mixer.stopAllAction(); z.now = null; enter(z, 'rise'); play(z, 'Rise', 0, 1.7);
   };
-  /** 斬る。power 威力、blow ふき飛ばす。倒したら true */
-  h.strike = (z, from, power, push, blow) => {
-    d.subVectors(z.pos, from).setY(0); if (d.lengthSq() < .01) d.set(Math.random() - .5, 0, Math.random() - .5); d.normalize(); z.hp -= power; z.u.flash.value = 1; const big = z.kind === 'brute', dead = z.hp <= 0;
+  /** 斬る。power 威力、blow ふき飛ばす、swirl 左回りに巻きこむ強さ。倒したら true */
+  h.strike = (z, from, power, push, blow, swirl = 0) => {
+    d.subVectors(z.pos, from).setY(0); d.set(d.x + d.z * swirl, 0, d.z - d.x * swirl); if (d.lengthSq() < .01) d.set(Math.random() - .5, 0, Math.random() - .5); d.normalize(); z.hp -= power; z.u.flash.value = 1; const big = z.kind === 'brute', dead = z.hp <= 0;
     z.yaw = Math.atan2(-d.x, -d.z); z.vel.copy(d).multiplyScalar(push * (big ? .3 : 1) * (.8 + Math.random() * .4));
     if (dead) { enter(z, 'dead'); const fly = blow || Math.random() < .35; if (fly) z.vel.multiplyScalar(big ? 2 : 1.15); play(z, fly ? 'Blow' : pick(['DeathBack', 'DeathBack', 'DeathFront']), .05, fly ? 1.05 : 1.35); return true; }
     if (big) { z.poise += power; if (z.poise >= 4 && z.state !== 'rise') { z.poise = 0; enter(z, 'hit'); play(z, 'Hit', .05, .9); } return false; }

@@ -23,6 +23,6 @@
 | `js/main.js` | 進行・当たり判定・カメラ・背景 | 斬った瞬間の止まり（`game.stop`）、ゆれ（`game.shake`） |
 | `js/effects.js` `js/sound.js` `js/input.js` | 火花と灰、効果音（その場で合成）、入力 | |
 
-モデルは `../kagero/Kagero.glb`、`../zombies/models/*_far.glb`、`../nature/models/` をそのまま使います。技の動きは「斬る」（`Slash`）を切り分けたもので、回転斬りは1太刀目の姿勢で体を回しています。
+モデルは `../kagero/Kagero.glb`、`../zombies/models/*_far.glb`、`../nature/models/` をそのまま使います。技の動きは「斬る」（`Slash`）を切り分けたもので、3回目の回転斬りは専用の動き（`SpinSlash`）です。`sweep: true` の技は、全員に同時に当たるのではなく、刀が通りすぎた順に当たります。必殺技はまだ「斬る」の姿勢で体を回しています。
 
 ファイルを直接開くと読み込めません。リポジトリの一番上で `python3 -m http.server` を動かし、`http://localhost:8000/musou/` を開いてください。
