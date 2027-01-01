@@ -5,7 +5,7 @@
 | 使用ファイル | 作品・作者 | 取得先・許諾 | 使用案 |
 |---|---|---|---|
 | knifeSlice.ogg | [RPG Audio](https://kenney.nl/assets/rpg-audio) / Kenney Vleugels | [配布][r]・[CC0][rl] | ABC |
-| knifeSlice2.ogg | RPG Audio / Kenney Vleugels | [配布][r]・[CC0][rl] | BC |
+| knifeSlice2.ogg | RPG Audio / Kenney Vleugels | [配布][r]・[CC0][rl] | ABC |
 | impactMetal_light_000.ogg | [Impact Sounds](https://kenney.nl/assets/impact-sounds) / Kenney | [配布][i]・[CC0][il] | ABC |
 | impactPunch_medium_001.ogg | Impact Sounds / Kenney | [配布][i]・[CC0][il] | ABC |
 | impactPunch_heavy_000.ogg | Impact Sounds / Kenney | [配布][i]・[CC0][il] | B |
@@ -14,6 +14,8 @@
 [i]: https://github.com/GeorgeQLe/assets-sfx-combat/tree/9662dc1bed3b06ae753045915f9accfac044c7ce/assets/kenney/impact-sounds/Audio
 [rl]: https://github.com/GeorgeQLe/assets-sfx-combat/blob/9662dc1bed3b06ae753045915f9accfac044c7ce/LICENSES/kenney-rpg-audio-license.txt
 [il]: https://github.com/GeorgeQLe/assets-sfx-combat/blob/9662dc1bed3b06ae753045915f9accfac044c7ce/LICENSES/kenney-impact-sounds-license.txt
+
+改訂版では全案に刃が抜ける音を追加。knifeSlice2 は初版では B・C のみ、impactMetal_light_000 は改訂版では A・B のみ。first_a〜c は初版（再生成には ce9b718 の make_hits.py を使用）。hit_a〜c は改訂版。
 
 合成部分は全案の下降する低音と短い破裂音、Aの金属の余韻、Cの炎と火の粉。試聴ページの「現行」はゲームの sound.js の合成音。
 

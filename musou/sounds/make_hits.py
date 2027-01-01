@@ -39,19 +39,31 @@ def fall(top,bottom,sweep,decay):
 def air(lo,hi,decay):
     return unit(band(rng.normal(size=len(t)),lo,hi)*np.exp(-t/decay))
 
-slash = sample('knifeSlice',.222,1.38,780,8500,.061)
 edge = sample('knifeSlice2',.012,1.14,560,7200,.043)
 steel = sample('impactMetal_light_000',0,1.21,1100,6900,.036)
 snap = sample('impactPunch_medium_001',.016,1.16,160,4300,.063)
 body = sample('impactPunch_heavy_000',.019,.94,65,2400,.09)
 ring = sum(np.sin(2*np.pi*f*t)*np.exp(-t/d) for f,d in [(1710,.054),(2733,.037),(4110,.019)])
 crack = air(640,3500,.009)
-a = 1.1*slash+.41*steel+.63*snap+.24*fall(390,109,.014,.042)+.085*ring+.36*crack
-b = .78*edge+.48*steel+.55*slash+.65*body+.56*snap+.50*fall(246,67,.018,.064)+.45*crack
-# A short flare followed by a receding, crackling flame.
-flame = air(125,1250,.105)*(1-np.exp(-t/.017))*(1+.24*np.sin(2*np.pi*32*t))
+# Moving steel: let the scrape pass through the impact, then drop in pitch.
+def blade(speed, weight):
+    u = t*speed
+    drag = sample('knifeSlice',.172,1.02*speed,550,8500,.15)
+    tip = sample('knifeSlice2',.19,1.06*speed,700,7900,.19)
+    # A descending resonant band follows the trailing edge of the blade.
+    phase = 2*np.pi*(470*u+1480*.067*(1-np.exp(-u/.067)))
+    rasp = band(rng.normal(size=len(t)),65,330)
+    sweep = unit(rasp*np.sin(phase)*np.exp(-u/.083))
+    exit_air = air(340,1650,.087)*(1-np.exp(-u/.017))
+    shimmer = sum(np.sin(phase*r+q) for q,r in enumerate([1.42,1.465,2.13]))
+    tail = np.exp(-u/.082)*(1-np.exp(-u/.007))
+    return .81*drag+.68*tip+.53*sweep+.43*exit_air+weight*shimmer*tail
+
+a = blade(1.26,.068)+.43*edge+.16*steel+.34*snap+.25*fall(360,105,.018,.042)+.061*ring+.075*np.sin(2*np.pi*(2120*t+12*(1-np.exp(-t/.038))))*np.exp(-t/.102)+.29*crack
+b = blade(.95,.052)+.45*edge+.12*steel+.49*body+.36*snap+.47*fall(243,74,.022,.060)+.38*crack
+flame = air(140,1150,.14)*(1-np.exp(-t/.036))*(1+.24*np.sin(2*np.pi*32*t))
 sparks = sum(air(1800,5500,1)*np.exp(-abs(t-u)/.0016) for u in [.042,.068,.11,.134,.18])
-c = .90*slash+.35*steel+.35*edge+.47*snap+.42*fall(310,83,.026,.071)+.80*flame+.25*sparks+.30*crack
+c = blade(.84,.024)+.52*edge+.32*snap+.26*fall(310,83,.026,.071)+.83*flame+.21*sparks+.33*crack
 
 def loud(x):
     return meter.integrated_loudness(np.pad(x,(0,sr//5)))

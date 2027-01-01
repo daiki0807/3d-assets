@@ -2,12 +2,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>KAGERO 無双｜命中音の試聴</title>
 <style>
 *{box-sizing:border-box}body{background:radial-gradient(ellipse at top right,#431f16,transparent 58%),#131315;color:#fff7e7;font:16px system-ui;margin:0}main{margin:auto;max-width:640px;padding:6vh 18px}small,b{color:#ffab77;letter-spacing:.15em}h1{font:700 32px serif;margin:10px 0 24px}article{padding:17px 0;border-top:1px solid #ffffff27;display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center}strong{font:700 23px serif}p{font-size:14px;color:#d4c7bf;margin:6px 0}button{border:1px solid #766257;color:inherit;background:#282222;border-radius:8px;font:600 16px system-ui;cursor:pointer;padding:12px}button:hover,button.active{background:#713623;border-color:coral}nav{display:flex;gap:10px;margin:14px 0}nav button:first-child{background:#ffab77;color:#28150b;flex:1}output{color:#ffbd85}@media(max-width:480px){article div{grid-column:1/-1}article{grid-template-columns:1fr 1fr;padding:12px 0}main{padding-top:20px}p{display:inline;margin-left:10px;font-size:13px}strong{font-size:20px}}
-</style><main><small>KAGERO　無双　 /　 01</small><h1>斬撃の命中音</h1><section></section>
+</style><main><small>KAGERO　無双　 /　 02</small><h1>斬撃の命中音　改訂版</h1><section></section>
 <nav><button id="all">▶　A → B → C</button><button id="stop">停止</button></nav>
 <output aria-live="polite">小さめの音量からお試しください。</output></main>
 <script type="module">
 import {createSound} from '../js/sound.js';
-const titles={a:['剣豪','鋭い刃と短い金属音'],b:['豪剣','斬り込む重い衝撃'],c:['炎刃','炎が広がる余韻'],o:['現行','ゲームの合成音']};
+const titles={a:['剣豪','鋭く抜ける刃の響き'],b:['豪剣','重く断ち切る一撃'],c:['炎刃','斬り抜いた後の炎'],o:['現行','ゲームの合成音']};
 let ctx,seq=0,sources=[],timers=[],cache={},legacy;
 const out=document.querySelector('output');
 function stopAll(){
@@ -34,19 +34,24 @@ async function play(keys,btn){keys=Array.from(keys);
  keys.forEach((k,i)=>timers.push(setTimeout(()=>sound.hit(1),i*360)));
  }else{
  ctx??=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
- const buffers=await Promise.all(keys.map(k=>cache[k]??=fetch('./hit_'+k+'.mp3').then(r=>r.arrayBuffer()).then(raw=>ctx.decodeAudioData(raw)).then(trimHit)));
+ const buffers=await Promise.all(keys.map(k=>cache[k]??=fetch((k===k.toUpperCase()?'./first_':'./hit_')+k.toLowerCase()+'.mp3').then(r=>r.arrayBuffer()).then(raw=>ctx.decodeAudioData(raw)).then(trimHit)));
  if(id!==seq)return;
  const t=ctx.currentTime+.02;
  buffers.forEach((buf,i)=>{const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.start(t+i*(keys[0]===keys[1]?.36:.95));sources.push(s)});
  }
  const interval=keys[0]===keys[1]?360:950;
- keys.forEach((k,i)=>timers.push(setTimeout(()=>out.textContent='再生中　'+titles[k][0]+'　'+(i+1)+' / '+keys.length,i*interval)));
+ keys.forEach((k,i)=>timers.push(setTimeout(()=>out.textContent='再生中　'+(k==='o'?'':titles[k]?'改訂 ':'初版 ')+titles[k.toLowerCase()][0]+'　'+(i+1)+' / '+keys.length,i*interval)));
  timers.push(setTimeout(()=>{btn.classList.remove('active');out.textContent='再生終了'},(keys.length-1)*interval+360));
  }catch(e){out.textContent='再生できませんでした。ブラウザで開いてください。';console.error(e)}
 }
 for(const [k,[name,desc]] of Object.entries(titles)){
  const row=document.createElement('article');row.innerHTML='<div><strong><b>'+(k==='o'?'':k.toUpperCase()+' ')+'</b>'+name+'</strong><p>'+desc+'</p></div>';
  for(const n of [1,5]){let b=document.createElement('button');b.textContent=n===1?'▶ 単発':'5連続';b.onclick=()=>play(k.repeat(n),b);row.append(b)}
+ if(k!=='o'){
+ const compare=document.createElement('button');compare.textContent='初版 → 改訂版';
+ compare.style.gridColumn='1/-1';compare.style.fontSize='14px';compare.style.padding='7px';
+ compare.onclick=()=>play(k.toUpperCase()+k,compare);row.append(compare)
+ }
  document.querySelector('section').append(row)
 }
 document.querySelector('#all').onclick=e=>play('abc',e.currentTarget);
