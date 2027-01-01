@@ -12,19 +12,45 @@
 
 ## 参加者の進め方
 
-参加者には書きこみの権限がありません。自分の写し（フォーク）に送り、プルリクエスト（取り込みのお願い）を出します。
+まず、書きこみの権限があるかを確かめます。`true` なら「招待された人」、`false` なら「招待されていない人」の進め方にします。招待されたはずなのに `false` のときは、届いた招待をまだ承認していないことがあります（https://github.com/daiki0807/3d-assets/invitations で承認できる）。
 
-1. **始める前**: 最新にして、ほかの人の作業と重ならないか見ます。元のリポジトリは、フォークを作る前は `origin`、作ったあとは `upstream` です（`git remote -v` で確かめる）。
+```bash
+gh api repos/daiki0807/3d-assets --jq .permissions.push
+```
+
+### 招待された人（main に直接入れてよい）
+
+1. **始める前**: 最新にして、ほかの人の作業と重ならないか見ます。
 
    ```bash
-   git fetch origin
+   git switch main
+   git pull --no-rebase origin main
+   git log --oneline -10
    gh issue list --repo daiki0807/3d-assets
-   gh pr list --repo daiki0807/3d-assets
    ```
 
-2. **枝を作る**: 元のリポジトリの最新の main から作ります。`main` では作業しません。例: `git switch -c new-zombie origin/main`（フォークを作ったあとは `upstream/main`。1の `git fetch` も `upstream` にする）
-3. **直して、遊んで確かめる**: 下の「確かめ方」を行います。
-4. **送る**: 本人に変更の内容を見せ、送ってよいか聞いてから行います。初回だけフォークを作ります。
+2. **直して、遊んで確かめる**: 下の「確かめ方」を行います。**持ち主の確認なしで公開されるので、ここを省きません。**
+3. **送る**: 本人に変更の内容を見せ、「公開中のゲームに反映してよいか」を聞いてから行います。`git add` には、直したファイルだけを指定します。
+
+   ```bash
+   git add 直したファイル
+   git commit
+   git pull --no-rebase origin main
+   git push origin main
+   ```
+
+   取りこみで新しい変更が入ったら、送る前にもう一度ゲームを動かして確かめます。送るのを断られたら、もう一度 `git pull --no-rebase origin main` をしてから送ります。**ぶつかったら（conflict）、どちらも消さずに止まり、両方の内容を見せて本人に聞きます。**
+4. **公開を確かめる**: 1〜2分待ってから、公開中のゲームを開いて動くか見ます。動かなくなっていたら、本人に伝え、`git revert` で前の状態に戻す変更を作って送ります。
+
+大きな変更や、自信がない変更は、枝を作って `git push -u origin 枝の名前` で送り、`gh pr create` で持ち主に見てもらうこともできます。
+
+### 招待されていない人（提案を送る）
+
+自分の写し（フォーク）に送り、プルリクエスト（取り込みのお願い）を出します。入れるかどうかは持ち主が決めます。
+
+1. 最新の main から枝を作ります。例: `git fetch origin` のあと `git switch -c new-zombie origin/main`（フォークを作ったあとは、どちらも `origin` を `upstream` にする）
+2. 直して、遊んで確かめます。
+3. 本人に変更の内容を見せ、送ってよいか聞いてから送ります。初回だけフォークを作ります。
 
    ```bash
    gh repo fork --remote
@@ -32,9 +58,9 @@
    gh pr create --repo daiki0807/3d-assets
    ```
 
-   プルリクエストには、変えたこと・その理由・確かめたこと・確かめていないことを書きます。
+プルリクエストには、変えたこと・その理由・確かめたこと・確かめていないことを書きます。
 
-main に入ると、そのまま https://city-building-assets.vercel.app/musou/ に公開されます。入れるかどうかは持ち主が決めます。
+**main に入ると、そのまま https://city-building-assets.vercel.app/musou/ に公開されます。**
 
 ## 動かし方
 
