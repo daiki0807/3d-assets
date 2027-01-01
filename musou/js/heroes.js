@@ -1,0 +1,35 @@
+// 主人公ごとの技・モデル・画面の言葉。動きの進め方は hero.js、矢は bow.js が受け持つ
+
+// 技: 使う動き（書かなければ「斬る」）とその動きの範囲（秒）、速さ、当たる時刻（元の動きの秒）、届く距離と角度（片側・ラジアン）、威力、ふき飛ばし、sweep は刀が通った順に当たる、through は駆けぬけた道の両わきに当たる、lunge はふみこみの倍率、steer はこの時刻まで向きを変えられる、impact は地面をたたく時刻、lift は打ち上げる速さ、aloft は浮いた敵だけに当たる、sky は宙にいて攻撃を受けない時刻、until は次の技へつなげる終わり（すぎたら free から3連撃へ）、free は動ける時刻
+const KAGERO = {
+  cut1: { from: .70, to: 1.30, rate: 1.35, hit: [.97, 1.10], reach: 2.5, arc: 1.0, power: 1, push: 3.2, chain: 1.14, next: 'cut2' },
+  cut2: { from: 1.72, to: 2.50, rate: 1.45, hit: [2.06, 2.20], reach: 2.8, arc: 1.0, power: 1, push: 4.6, chain: 2.24, next: 'spin' },
+  spin: { clip: 'SpinSlash', from: 0, to: 1.28, rate: 1.12, hit: [.20, .62], sweep: true, lunge: 1, fade: .05, reach: 3.1, arc: Math.PI, power: 2, push: 8.5, blow: true, chain: .76, next: 'cut1' },
+  dash: { clip: 'DashSlash', from: 0, to: 1.12, rate: 1, hit: [.13, .46], through: true, lunge: 1, fade: .05, reach: 2.1, arc: 1.75, power: 1, push: 2, chain: .68, next: 'cut1' },
+  rise: { clip: 'RisingSlash', from: 0, to: 1.5, rate: 1.05, hit: [.24, .42], lunge: 1, reach: 3, arc: 1.3, power: 1, push: 0, blow: true, lift: 8, sky: [.24, 1.12], chain: .6, until: .92, free: 1.2, next: 'air' },
+  air: { clip: 'AirSlash', from: 0, to: 1.22, rate: 1, hit: [.08, .30], aloft: true, lunge: 1, fade: .06, impact: .62, reach: 3, arc: Math.PI, power: 1, push: .6, blow: true, lift: 2.6, sky: [0, .62], chain: .9, free: .95, next: 'cut1' },
+  special: { clip: 'HelmSplit', from: 0, to: 2.42, rate: 1, hit: [9, 9], lunge: 1, fade: .1, steer: .85, impact: 1.5, reach: 8, power: 12, push: 9, blow: true, chain: 2.02, next: 'cut1' },
+};
+
+// 弓の技: time は [技の時刻, 動きの時刻] の対応（引ききって止まる所を縮め、速く射る）、loose は矢を放つ時刻、shot は放つ矢（count 本数、spread 左右の広がり（片側・ラジアン）、power、push、pierce 貫く数、blow、speed 秒速、range 飛ぶ距離、lord 骸大将への1本ごとの威力、seek 浮いた敵を追う、rain 空から降らせる）
+const quick = [[0, .66], [.15, 1.10], [.18, 1.42], [.21, 1.455], [.29, 1.53], [.62, 1.86], [1.15, 2.55]];
+const HAYATE = {
+  cut1: { clip: 'Shoot', time: quick, from: 0, to: 1.1, rate: 1, hit: [9, 9], lunge: 1, fade: .07, loose: .205, shot: { count: 1, spread: 0, power: 2, push: 3.4, pierce: 3, lord: .8, speed: 40, range: 19 }, chain: .33, next: 'cut2' },
+  cut2: { clip: 'Shoot', time: quick, from: 0, to: 1.1, rate: 1, hit: [9, 9], lunge: 1, fade: .07, loose: .205, shot: { count: 1, spread: 0, power: 2, push: 3.4, pierce: 3, lord: .8, speed: 40, range: 19 }, chain: .33, next: 'spin' },
+  spin: { clip: 'Shoot', time: [[0, .60], [.24, 1.12], [.34, 1.40], [.38, 1.455], [.48, 1.54], [.80, 1.86], [1.35, 2.55]], from: 0, to: 1.3, rate: 1, hit: [9, 9], lunge: 1, fade: .08, loose: .375, shot: { count: 7, spread: .52, power: 2, push: 8, pierce: 2, blow: true, lord: .36, speed: 38, range: 13 }, chain: .62, next: 'cut1' },
+  dash: { clip: 'Dash', from: .16, to: 1.10, rate: 1.15, hit: [.22, .60], through: true, lunge: 1, fade: .05, reach: 1.9, arc: 1.75, power: 1, push: 2, chain: .72, next: 'cut1' },
+  rise: { clip: 'Leap', from: .04, to: 1.44, rate: 1.05, hit: [.22, .38], lunge: 1, fade: .05, reach: 3.3, arc: Math.PI, power: 1, push: 0, blow: true, lift: 6, sky: [.20, 1.08], chain: .58, until: .88, free: 1.16, next: 'air' },
+  air: { clip: 'AirShot', from: 0, to: 1.2, rate: 1, hit: [9, 9], lunge: 1, fade: .08, loose: .345, shot: { count: 9, spread: .7, power: 2, push: 5, pierce: 1, blow: true, lord: .33, speed: 34, range: 9, seek: true }, sky: [0, .72], chain: .88, free: .92, next: 'cut1' },
+  special: { clip: 'SkyShot', from: 0, to: 2.35, rate: 1, hit: [9, 9], lunge: 1, fade: .1, steer: .9, loose: 1.405, shot: { rain: true, count: 64, reach: 9.5, power: 12, push: 3 }, impact: 1.405, chain: 1.84, next: 'cut1' },
+};
+
+const dl = a => a.map(([k, t, touch]) => `<dt class="${touch ? 'touch' : 'mouse'}">${k}</dt><dd class="${touch ? 'touch' : 'mouse'}">${t}</dd>`).join('');
+const help = (act, rise, riseText) => dl([['WASD・矢印', '動く'], ['左クリック・J', `${act}（押しっぱなしで連続）`], ['F・L', riseText], ['スペース', '回避'], ['E・K', '必殺（ゲージ満タンのとき）'], ['右ドラッグ・Q・R', '見回す'],
+  ['左のスティック', '動く', 1], [act, '押しっぱなしで連続', 1], [rise, riseText, 1], ['回避', 'すばやくかわす', 1], ['必殺', 'ゲージ満タンのとき', 1], ['画面をなぞる', '見回す', 1]]);
+
+export const HEROES = {
+  kagero: { name: 'KAGERO', moves: KAGERO, clips: ['Slash', 'SpinSlash', 'DashSlash', 'RisingSlash', 'AirSlash', 'HelmSplit'], model: 'kagero/Kagero.glb', blade: true, cool: 0, aim: { near: 4.2, off: 1.9 }, back: 0, act: '斬る', rise: '打上', press: '今のうちに斬りこめ', tip: '斬りどき',
+    lead: '押し寄せるゾンビを斬りまくる、試作版。続けて斬ると3回目は回転斬り、走りこんで斬ると突進斬りになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('斬る', '打上', '打ち上げ（続けて斬ると空中斬り）') },
+  hayate: { name: 'HAYATE', moves: HAYATE, clips: ['Shoot', 'Dash', 'Leap', 'AirShot', 'SkyShot'], model: 'hayate/Hayate.glb', blade: false, cool: 1, aim: { near: 17, off: 1.05 }, back: 1.3, act: '射る', rise: '跳ぶ', press: '今のうちに射ぬけ', tip: '射どき',
+    lead: '押し寄せるゾンビを光の矢で射ぬく、試作版。矢は敵を貫き、続けて射ると3回目は扇射ちになる。走りこんで射ると突進。囲まれたら跳んで巻き上げ、空中から射落とす。大型の構えは矢をはじくので、跳んで崩すか、背中をねらう。赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('射る', '跳ぶ', '跳んで敵を巻き上げる（続けて射ると空中射ち）') },
+};

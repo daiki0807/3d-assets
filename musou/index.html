@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>KAGERO 無双（試作）</title>
-<meta name="claude:search" content="鎧武者の剣士KAGEROが、月夜の桜の野原で押し寄せるゾンビの群れを炎の刀で斬る3Dアクションゲームの試作。三国無双のような一対多の戦いで、決まった数を倒すと、大太刀を持つ武者のボス「骸大将」が現れる。キーボード、マウス、タッチで遊べる。" />
+<meta name="claude:search" content="鎧武者の剣士KAGEROか弓使いのHAYATEを選び、月夜の桜の野原で押し寄せるゾンビの群れと戦う3Dアクションゲームの試作。三国無双のような一対多の戦いで、決まった数を倒すと、大太刀を持つ武者のボス「骸大将」が現れる。キーボード、マウス、タッチで遊べる。" />
 <link rel="stylesheet" href="./style.css" />
 <script type="importmap">
 { "imports": {
@@ -27,10 +27,8 @@
 <main id="menu">
   <h1 id="title">KAGERO 無双</h1>
   <p id="lead">押し寄せるゾンビを斬りまくる、試作版。続けて斬ると3回目は回転斬り、走りこんで斬ると突進斬りになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。</p>
-  <dl>
-    <dt class="mouse">WASD・矢印</dt><dd class="mouse">動く</dd><dt class="mouse">左クリック・J</dt><dd class="mouse">斬る（押しっぱなしで連続）</dd><dt class="mouse">F・L</dt><dd class="mouse">打ち上げ（続けて斬ると空中斬り）</dd><dt class="mouse">スペース</dt><dd class="mouse">回避</dd><dt class="mouse">E・K</dt><dd class="mouse">必殺（ゲージ満タンのとき）</dd><dt class="mouse">右ドラッグ・Q・R</dt><dd class="mouse">見回す</dd>
-    <dt class="touch">左のスティック</dt><dd class="touch">動く</dd><dt class="touch">斬る</dt><dd class="touch">押しっぱなしで連続</dd><dt class="touch">打上</dt><dd class="touch">打ち上げ（続けて斬ると空中斬り）</dd><dt class="touch">回避</dt><dd class="touch">すばやくかわす</dd><dt class="touch">必殺</dt><dd class="touch">ゲージ満タンのとき</dd><dt class="touch">画面をなぞる</dt><dd class="touch">見回す</dd>
-  </dl>
+  <fieldset id="heroes"><legend>主人公</legend><label><input type="radio" name="hero" value="kagero" checked />KAGERO（刀）</label><label><input type="radio" name="hero" value="hayate" />HAYATE（弓）</label></fieldset>
+  <dl id="help"></dl>
   <fieldset><legend>同時に出る敵の数</legend><label><input type="radio" name="crowd" value="30" checked />30体（100体で大将）</label><label><input type="radio" name="crowd" value="60" />60体（200体で大将）</label></fieldset>
   <p id="load" role="status">読み込み中…</p>
   <button id="again" hidden>骸大将からやり直す</button>

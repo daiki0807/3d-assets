@@ -19,26 +19,27 @@ const BREAK = 1.9, WEAK = 1.5;  // 崩れている時間、隙と背中への威
 const ONCE = new Set(['Attack', 'Leap', 'Smash', 'Break', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp', 'Rise']), pick = a => a[Math.random() * a.length | 0], angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 /** 斬られた光り方と、ふちから燃えて消える表現を材質に足す */
+const cool = { value: 0 };  // 1 なら、光り方を青緑に（HAYATE の矢）
 export function burnable(base) {
-  const m = base.clone(), u = { flash: { value: 0 }, gone: { value: 0 }, warn: { value: 0 }, ward: { value: 0 } }; m.userData.u = u;
+  const m = base.clone(), u = { flash: { value: 0 }, gone: { value: 0 }, warn: { value: 0 }, ward: { value: 0 }, cool }; m.userData.u = u;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uFlash: u.flash, uGone: u.gone, uWarn: u.warn, uWard: u.ward });
+    Object.assign(s.uniforms, { uFlash: u.flash, uGone: u.gone, uWarn: u.warn, uWard: u.ward, uCool: cool });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vBody; uniform float uFlash, uGone, uWarn, uWard;
+      varying vec3 vBody; uniform float uFlash, uGone, uWarn, uWard, uCool;
       float h3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
       float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.), f.x), f.y), f.z); }`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       float near = length(vViewPosition); if (near < 3.4 && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584)))) > smoothstep(1.6, 3.4, near)) discard;  // カメラの手前にいる体は透かす
-      if (uGone > 0.) { float k = n3(vBody * 9.) * .65 + n3(vBody * 27.) * .35 - uGone * 1.15 + .1; if (k < 0.) discard; float e = 1. - smoothstep(0., .13, k); gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uGone * .7), mix(vec3(.9, .16, .02), vec3(1., .78, .3), e), e); }
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .72, .38), uFlash * .55);
+      if (uGone > 0.) { float k = n3(vBody * 9.) * .65 + n3(vBody * 27.) * .35 - uGone * 1.15 + .1; if (k < 0.) discard; float e = 1. - smoothstep(0., .13, k); gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uGone * .7), mix(mix(vec3(.9, .16, .02), vec3(1., .78, .3), e), mix(vec3(.02, .36, .8), vec3(.55, 1., 1.), e), uCool), e); }
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(1., .72, .38), vec3(.45, .95, 1.), uCool), uFlash * .55);
       float rim = 1. - abs(dot(normalize(normal), normalize(vViewPosition))); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .07, .02), uWarn * (.28 + .72 * rim * rim)); gl_FragColor.rgb += vec3(.62, .78, 1.) * uWard * rim * rim;`);
   };
   m.customProgramCacheKey = () => 'zombie-burn'; return m;
 }
 
 export function createHorde(scene, models, blobs) {
-  const all = [], spare = [], MAX_ATTACKERS = 5, h = { all, alive: 0, attackers: 0, leapers: 0, smashers: 0, pass: false, onLeap: null, onBrute: null }, was = new THREE.Vector3(), go = new THREE.Vector3(), d = new THREE.Vector3();
+  const all = [], spare = [], MAX_ATTACKERS = 5, h = { all, alive: 0, attackers: 0, leapers: 0, smashers: 0, pass: false, cool, onLeap: null, onBrute: null }, was = new THREE.Vector3(), go = new THREE.Vector3(), d = new THREE.Vector3();
   function make(kind) {
     const k = KINDS[kind], src = models[kind], root = clone(src.scene), mixer = new THREE.AnimationMixer(root), acts = {}; let u; root.visible = false; scene.add(root);
     root.traverse(o => { if (o.isMesh) { o.material = burnable(o.material); u = o.material.userData.u; o.frustumCulled = false; o.castShadow = true; } });

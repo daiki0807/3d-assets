@@ -148,6 +148,11 @@ export function createSound(options={}) {
     },
     swing(move){play(move);},
     hit(n,move){play(move==='spin'?'heavy':'hit',n,'',move==='special'?settings().quake/100:1);},
+    /** 弓の音はその場で合成する（録った素材はまだない） */
+    shot(wide){noise(5200,900,.7,wide?.55:.42,.002,wide?.24:.15);tone(wide?250:310,wide?96:140,wide?.5:.36,wide?.2:.13,'triangle');tone(1500,620,.10,.07);},
+    draw(){noise(260,1900,1.6,.4,1.0,.25);tone(110,440,.28,1.35,'triangle');},
+    storm(){noise(700,6000,.6,.8,.01,.7);tone(220,900,.4,.5,'triangle');later(()=>noise(5200,700,.5,.55,.25,1.3),420);},
+    gust(){noise(240,1700,.8,.8,.07,.4);},
     charge(){play('charge');},slam(){play('slam');},hurt(){play('hurt');},
     dodge(){play('dodge');},blaze(){play('blaze');},thud(){play('slam',1,'',.55);},
     guard(){play('guard');},breach(){play('breach');},
