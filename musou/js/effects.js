@@ -19,7 +19,15 @@ export function createEffects(scene, max = 900) {
       float e = min(edge(vec2(a * 2.2, log(d + .03) * 2.3)) * 1.1, edge(p * 6.) * 1.8 + .02), w = .075 * fade * grow, line = smoothstep(w, w * .25, e) * step(.001, w), glow = smoothstep(w + .22, 0., e) * fade * grow, heat = exp(-t * 1.15), end = 1. - smoothstep(2.6, 3.8, t);
       vec3 c = mix(vec3(.05, .03, .025), mix(vec3(1., .22, .03), vec3(1., .86, .5), heat * heat), smoothstep(.03, .5, heat)) * line + vec3(1., .25, .04) * glow * heat * .55; gl_FragColor = vec4(c, (line * .92 + glow * heat * .15 + (1. - smoothstep(0., .5, d)) * .35) * end); }`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   const crack = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), crackM); crack.rotation.x = -Math.PI / 2; crack.visible = false; crack.renderOrder = 1; scene.add(crack);
+  // 突進斬りが通った道。地面に赤く光る筋が残って冷える
+  const streakM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { t: { value: 9 }, len: { value: 1 } }, vertexShader: 'varying vec2 p; void main() { p = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `
+    varying vec2 p; uniform float t, len; float h(float x) { return fract(sin(x * 127.1) * 43758.5); } float n(float x) { float i = floor(x), f = fract(x); return mix(h(i), h(i + 1.), f * f * (3. - 2. * f)); }
+    void main() { float s = p.y * len, x = (p.x - .5) * 2., bend = (n(s * 2.3) - .5) * .16 + (n(s * 9.) - .5) * .07, taper = smoothstep(0., .9, s) * smoothstep(0., .7, len - s), d = abs(x - bend), w = (.05 + .05 * n(s * 6. + 4.)) * taper, heat = exp(-t * 1.5), line = smoothstep(w, w * .3, d) * step(.001, w), glow = smoothstep(.6, 0., d) * taper * heat, end = 1. - smoothstep(1.6, 2.6, t);
+      vec3 c = mix(vec3(.05, .03, .025), mix(vec3(1., .25, .03), vec3(1., .88, .55), heat), smoothstep(.05, .5, heat)) * line + vec3(1., .28, .05) * glow * glow * .8; gl_FragColor = vec4(c * end, (line * .9 + glow * .15) * end); }`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  const streak = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(Math.PI), streakM); streak.visible = false; streak.renderOrder = 1; scene.add(streak);
   return {
+    /** from から dir の向きへ、長さ len の焼けた筋をのばす */
+    streak(from, dir, len) { streak.position.copy(from).addScaledVector(dir, len / 2).setY(.03); streak.rotation.y = Math.atan2(dir.x, dir.z); streak.scale.set(1.5, 1, len); streakM.uniforms.len.value = len; streakM.uniforms.t.value = 0; streak.visible = true; },
     crack(at, size) { crack.position.set(at.x, .025, at.z); crack.scale.setScalar(size); crackM.uniforms.t.value = 0; crackM.uniforms.seed.value = Math.random() * 50; crack.visible = true; },
     /** まわりの火の粉が at に吸いこまれる */
     gather(at, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = 1.6 + Math.random() * 2.2, y = r(1) - .5, life = .35 + Math.random() * .25, x = Math.cos(a) * d, z = Math.sin(a) * d; add(at.x + x, Math.max(.05, at.y + y), at.z + z, -x / life, -y / life, -z / life, .05 + Math.random() * .06, life, .7, 0); } },
@@ -29,6 +37,7 @@ export function createEffects(scene, max = 900) {
     update(dt, height) {
       m.uniforms.scale.value = height; for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; o.age += dt; if (o.age >= o.life) { list[i] = list[list.length - 1]; list.pop(); continue; } o.vy -= o.fall * dt; o.x += o.vx * dt; o.y = Math.max(.02, o.y + o.vy * dt); o.z += o.vz * dt; }
       if (next >= list.length) next = 0; list.forEach((o, i) => { pos[i * 3] = o.x; pos[i * 3 + 1] = o.y; pos[i * 3 + 2] = o.z; info[i * 3] = o.size; info[i * 3 + 1] = o.age / o.life; info[i * 3 + 2] = o.heat; }); g.setDrawRange(0, list.length); g.attributes.position.needsUpdate = g.attributes.info.needsUpdate = true;
+      if (streak.visible && (streakM.uniforms.t.value += dt) > 2.6) streak.visible = false;
       if (crack.visible && (crackM.uniforms.t.value += dt) > 3.8) crack.visible = false;
       if (ring.visible) { const x = ringM.uniforms.x.value += dt / .45; ring.scale.setScalar(wide * (1 - (1 - Math.min(x, 1)) ** 3) + .01); if (x >= 1) ring.visible = false; }
     }

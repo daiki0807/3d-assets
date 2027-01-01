@@ -35,7 +35,7 @@ function build([tree, cedar, rock, grass]) {
   return (dt, time, at) => { const wrap = (v, c) => c + ((v - c + 15) % 30 + 30) % 30 - 15; ps.forEach((p, i) => { p[0] = wrap(p[0] + dt * (.7 + Math.sin(time + p[3]) * .5), at.x); p[2] = wrap(p[2] + dt * .25, at.z); p[1] -= dt * .55; if (p[1] < 0) p[1] = 7; petals.setMatrixAt(i, m.compose(spot.set(p[0], p[1], p[2]), q.setFromEuler(e.set(time * 1.7 + p[3], time + p[3] * 2, p[3])), size.setScalar(camera.position.distanceToSquared(spot.set(p[0], p[1], p[2])) < 6 ? 0 : 1))); }); petals.instanceMatrix.needsUpdate = true; };
 }
 
-const sound = createSound(), input = createInput(canvas, $('#stick'), $('#knob'), document.querySelectorAll('[data-act]')), game = { phase: 'load', ko: 0, combo: 0, best: 0, comboT: 0, time: 0, stop: 0, shake: 0, crowd: 30, goal: 100, wide: 0, dark: 0, low: 0, flash: 0, gather: 0, quake: null, spawnT: 0 };
+const sound = createSound(), input = createInput(canvas, $('#stick'), $('#knob'), document.querySelectorAll('[data-act]')), game = { phase: 'load', ko: 0, combo: 0, best: 0, comboT: 0, time: 0, stop: 0, shake: 0, crowd: 30, goal: 100, wide: 0, dark: 0, low: 0, flash: 0, gather: 0, quake: null, paths: [], spawnT: 0 };
 let hero, horde, fx, flame, scenery; const dir = new THREE.Vector3(), look = new THREE.Vector3(), eye = new THREE.Vector3(), jolt = new THREE.Vector3(), angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 /** 前にいる近い敵へ、斬る向きを合わせる */
@@ -45,10 +45,10 @@ function swing(name) {
   for (const z of horde.all) {
     if (z.state === 'off' || z.state === 'dead' || hero.struck.has(z) || z.state === 'rise' && z.t < .5) continue; const x = z.pos.x - hero.pos.x, w = z.pos.z - hero.pos.z, d = Math.hypot(x, w); if (d > m.reach + z.k.r || m.arc < 3 && d > .6 && Math.abs(angleTo(hero.yaw, Math.atan2(x, w))) > m.arc) continue;
     if (m.sweep) { const past = angleTo(Math.atan2(x, w), hero.blade), turned = Math.max(hero.swept, 0); if (past < -.06 || past > turned + .1) continue; }  // 刀が今のコマで通ったところだけ
-    hero.struck.add(z); n++; const away = new THREE.Vector3(x, 0, w).normalize(); if (horde.strike(z, hero.pos, m.power, m.push, m.blow, m.sweep ? .55 : 0)) kill++; fx.hit(z, away, m.blow);
+    hero.struck.add(z); n++; const away = new THREE.Vector3(x, 0, w).normalize(); if (horde.strike(z, hero.pos, m.power, m.push, m.blow, m.sweep ? .55 : 0)) kill++; fx.hit(z, away, m.blow); if (m.through) game.paths.at(-1)?.hit.add(z);
   }
   if (!n) return; tally(n, kill); hero.gauge = Math.min(100, hero.gauge + n * 2.5 + kill * 2); sound.hit(n);
-  const more = m.sweep && hero.struck.size > n; game.stop = Math.max(game.stop, more ? .022 : Math.min(.11, .045 + n * .008 + (m.blow ? .02 : 0))); game.shake = Math.min(1, game.shake + .25 + n * .05);
+  const more = m.sweep && hero.struck.size > n; game.stop = Math.max(game.stop, m.through || more ? .022 : Math.min(.11, .045 + n * .008 + (m.blow ? .02 : 0))); game.shake = Math.min(1, game.shake + .25 + n * .05);
 }
 function tally(n, kill) { game.combo += n; game.comboT = 2.6; game.best = Math.max(game.best, game.combo); game.ko += kill; if (game.ko >= game.goal && game.phase === 'play') finish(true); }
 /** 必殺技の着地。火柱の輪が広がり、とどいた順に敵を打ち上げる */
@@ -58,11 +58,23 @@ function quake(dt) {
   for (const z of horde.all) { if (z.state === 'off' || z.state === 'dead' || q.hit.has(z)) continue; const d = Math.hypot(z.pos.x - q.at.x, z.pos.z - q.at.z); if (d > q.r) continue; q.hit.add(z); hits++; const near = 1 - d / m.reach; if (horde.strike(z, q.at, m.power, m.push * (.55 + near * .6), true, 0, 4.2 + near * 4.5 + Math.random() * 1.5)) kill++; fx.hit(z, dir.subVectors(z.pos, q.at).setY(0).normalize(), true); }
   if (hits) { tally(hits, kill); sound.hit(hits); } if (q.r >= m.reach) game.quake = null;
 }
+/** 突進斬りが駆けぬけた道。ひと呼吸おいて、手前から順に火を噴いて敵を打ち上げる */
+function blaze(dt) {
+  if (hero.move === 'dash' && game.dashId !== hero.swingId) { game.dashId = hero.swingId; game.paths.push({ from: hero.pos.clone(), dir: new THREE.Vector3(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)), len: 0, lit: 0, wait: .16, open: true, id: hero.swingId, hit: new Set() }); }
+  for (const q of game.paths) burnPath(q, dt); game.paths = game.paths.filter(q => q.lit < q.len);
+}
+function burnPath(q, dt) {
+  if (q.open) { q.len = Math.max(.1, hero.pos.distanceTo(q.from)); fx.streak(q.from, q.dir, q.len); if (hero.move === 'dash' && hero.swingId === q.id && hero.clock < .5) return; q.open = false; }
+  if ((q.wait -= dt) > 0) return; const was = q.lit; q.lit = Math.min(q.len, was + dt * 26); for (let s = Math.ceil(was / .32) * .32; s < q.lit; s += .32) flame.erupt(dir.copy(q.from).addScaledVector(q.dir, s), .1, 3, .72); let hits = 0, kill = 0;
+  for (const z of horde.all) { if (z.state === 'off' || z.state === 'dead') continue; const x = z.pos.x - q.from.x, w = z.pos.z - q.from.z, s = x * q.dir.x + w * q.dir.z, side = Math.abs(x * q.dir.z - w * q.dir.x); if (s > q.lit || s <= was && was > 0 || s < -.8 || side > (q.hit.has(z) ? 3.2 : .7) + z.k.r) continue; hits++; eye.copy(q.from).addScaledVector(q.dir, s - .5); if (horde.strike(z, eye, q.hit.has(z) ? 2 : 1, 5.5, true, 0, 4 + Math.random() * 1.6)) kill++; fx.hit(z, dir.subVectors(z.pos, eye).setY(0).normalize(), true); }
+  if (hits) { tally(hits, kill); hero.gauge = Math.min(100, hero.gauge + hits * 1.5 + kill * 2); game.shake = Math.min(1, game.shake + .3); game.stop = Math.max(game.stop, .03);
+    sound.hit(hits); }
+}
 function bite(z) { if (game.phase !== 'play') return; if (hero.hurt(z.k.power)) { game.combo = 0; game.shake = Math.min(1, game.shake + .5); sound.hurt(); $('#hurt').classList.remove('on'); void $('#hurt').offsetWidth; $('#hurt').classList.add('on'); if (hero.hp <= 0) finish(false); } }
 
 const clock = t => `${Math.floor(t / 60)}分${String(Math.floor(t % 60)).padStart(2, '0')}秒`;
 function finish(win) { game.phase = win ? 'win' : 'lose'; input.on = false; input.clear(); sound.end(win); setTimeout(() => { $('#title').textContent = win ? `${game.goal}体斬り 達成` : '力つきた'; $('#lead').textContent = `${game.ko}体を${clock(game.time)}で撃破。最大${game.best}連続ヒット。`; $('#go').textContent = 'もう一度'; $('#menu').hidden = false; document.body.classList.remove('playing'); $('#go').focus(); }, win ? 1600 : 900); }
-function begin() { sound.start(); Object.assign(game, { phase: 'play', ko: 0, combo: 0, best: 0, comboT: 0, time: 0, stop: 0, shake: 0, quake: null, spawnT: 0 }); hero.reset(); horde.fill(game.crowd); horde.all.slice(0, Math.ceil(game.crowd * .6)).forEach(z => horde.spawn(z, hero.pos, LIMIT, 4, 10)); input.yaw = 0; input.pitch = .36; input.clear(); input.on = true; $('#menu').hidden = true; document.body.classList.add('playing'); canvas.focus(); }
+function begin() { sound.start(); Object.assign(game, { phase: 'play', ko: 0, combo: 0, best: 0, comboT: 0, time: 0, stop: 0, shake: 0, quake: null, paths: [], spawnT: 0 }); hero.reset(); horde.fill(game.crowd); horde.all.slice(0, Math.ceil(game.crowd * .6)).forEach(z => horde.spawn(z, hero.pos, LIMIT, 4, 10)); input.yaw = 0; input.pitch = .36; input.clear(); input.on = true; $('#menu').hidden = true; document.body.classList.add('playing'); canvas.focus(); }
 
 let last = {}; const put = (q, v) => { if (last[q] !== v) { last[q] = v; $(q).textContent = v; } }, bar = (q, v) => { v = Math.round(v); if (last[q] !== v) { last[q] = v; $(q).style.transform = `scaleX(${v / 100})`; } };
 function hud() { put('#ko', game.ko); put('#goal', game.goal); put('#combo b', game.combo); $('#combo').classList.toggle('on', game.combo > 1); bar('#hp i', hero.hp); bar('#gauge i', hero.gauge); document.body.classList.toggle('full', hero.gauge >= 100); }
@@ -74,12 +86,13 @@ function update(dt) {
   if (game.stop > 0) { held.attack ||= want.attack; held.special ||= want.special; held.dodge ||= want.dodge; want.attack = want.special = want.dodge = false; } else for (const k in held) { want[k] ||= held[k]; held[k] = false; }
   if (game.phase !== 'play') Object.assign(want, { x: 0, z: 0, attack: false, special: false, dodge: false }); const rolled = hero.dodge > 0, live = hero.update(dt, want, aim, LIMIT); if (!rolled && hero.dodge > 0) sound.dodge();
   if (hero.swingId !== lastSwing) { lastSwing = hero.swingId; if (hero.move === 'special') { sound.charge(); horde.repel(hero.pos, 3.6, 17); fx.ring(hero.pos, 4); game.shake = .5; } else sound.swing(); } if (live) swing(live); if (hero.landed) slam(); quake(dt);
+  blaze(dt);
   const big = hero.move === 'special' ? hero.clock : -1, tense = big >= 0 && big < MOVES.special.impact;  // ためから着地まで
   if (tense && big > .1 && big < .95) { game.gather += dt * 90; const n = Math.floor(game.gather); game.gather -= n; fx.gather(flame.tip(), n); }
   horde.update(dt * (tense ? (big < .22 ? 1 : .22) : 1), hero.pos, LIMIT, bite, fx.ash); if (game.phase === 'play') { game.spawnT -= dt; if (game.spawnT <= 0) { const off = horde.all.filter(z => z.state === 'off'); if (off.length) horde.spawn(off[Math.random() * off.length | 0], hero.pos, LIMIT); game.spawnT = off.length > game.crowd * .5 ? .12 : .32; } }
-  flame.burn = game.phase === 'play' || !!hero.move; flame.cut = !!hero.move; flame.ring = hero.move === 'spin'; flame.charge = tense ? .6 + 2.2 * Math.min(1, big / .8) : big >= 0 ? 1 : hero.gauge >= 100 ? .45 : 0; fx.update(dt, renderer.domElement.height); scenery(real, time, hero.pos);
+  flame.burn = game.phase === 'play' || !!hero.move; flame.cut = !!hero.move; flame.ring = hero.move === 'spin'; flame.charge = tense ? .6 + 2.2 * Math.min(1, big / .8) : big >= 0 || hero.move === 'dash' ? 1 : hero.gauge >= 100 ? .45 : 0; fx.update(dt, renderer.domElement.height); scenery(real, time, hero.pos);
   // 視点。動く向きへゆっくり回りこむ
-  if (game.phase === 'play' && Math.abs(want.side) > .2 && !hero.move) input.yaw -= want.side * .55 * real; game.low += ((!calm.matches && tense ? 1 : 0) - game.low) * (1 - Math.exp(-real * 5)); const p = input.pitch + (Math.min(input.pitch, .13) - input.pitch) * game.low, far = (camera.aspect < 1 ? 8.2 : 6.8) + (game.crowd > 30 ? .8 : 0) + game.wide; const back = calm.matches ? 0 : hero.move === 'spin' && hero.clock < .7 ? 1.1 : big < 0 ? 0 : big < .85 ? -2 : big < 1.42 ? .4 : 2.4; game.wide += (back - game.wide) * (1 - Math.exp(-real * (big > 1.42 ? 12 : 6))); look.lerp(dir.set(hero.pos.x, 1.15 + (big > .9 && big < 1.42 ? .7 : 0), hero.pos.z), 1 - Math.exp(-real * 9)); eye.set(Math.sin(input.yaw) * Math.cos(p), Math.sin(p), Math.cos(input.yaw) * Math.cos(p)).multiplyScalar(far).add(look); game.shake *= Math.exp(-real * 7); const s = calm.matches ? 0 : game.shake * .13; jolt.set(Math.sin(time * 91) * s, Math.sin(time * 117 + 1) * s, 0);
+  if (game.phase === 'play' && Math.abs(want.side) > .2 && !hero.move) input.yaw -= want.side * .55 * real; game.low += ((!calm.matches && tense ? 1 : 0) - game.low) * (1 - Math.exp(-real * 5)); const p = input.pitch + (Math.min(input.pitch, .13) - input.pitch) * game.low, far = (camera.aspect < 1 ? 8.2 : 6.8) + (game.crowd > 30 ? .8 : 0) + game.wide; const back = calm.matches ? 0 : hero.move === 'spin' && hero.clock < .7 || hero.move === 'dash' ? 1.1 : big < 0 ? 0 : big < .85 ? -2 : big < 1.42 ? .4 : 2.4; game.wide += (back - game.wide) * (1 - Math.exp(-real * (big > 1.42 ? 12 : 6))); look.lerp(dir.set(hero.pos.x, 1.15 + (big > .9 && big < 1.42 ? .7 : 0), hero.pos.z), 1 - Math.exp(-real * 9)); eye.set(Math.sin(input.yaw) * Math.cos(p), Math.sin(p), Math.cos(input.yaw) * Math.cos(p)).multiplyScalar(far).add(look); game.shake *= Math.exp(-real * 7); const s = calm.matches ? 0 : game.shake * .13; jolt.set(Math.sin(time * 91) * s, Math.sin(time * 117 + 1) * s, 0);
   camera.position.copy(eye).add(jolt); camera.lookAt(look.x + jolt.x, look.y + .25 + jolt.y, look.z); camera.updateMatrixWorld(); flame.update(dt, camera); game.dark += ((tense ? 1 : 0) - game.dark) * (1 - Math.exp(-real * (tense ? 5 : 9))); game.flash *= Math.exp(-real * 6); moon.intensity = 2.5 * (1 - .6 * game.dark); scene.environmentIntensity = .42 * (1 - .6 * game.dark); sky.intensity = .9 * (1 - .6 * game.dark); haze.lerpColors(NIGHT, ABYSS, game.dark); scene.fog.color.copy(haze); warm.intensity = .9 + (calm.matches ? 2 : 7) * game.flash;
   moon.position.set(hero.pos.x - 7, 12, hero.pos.z - 5); moon.target.position.copy(hero.pos); hud();
 }
