@@ -24,12 +24,12 @@ const HAYATE = {
 };
 
 const dl = a => a.map(([k, t, touch]) => `<dt class="${touch ? 'touch' : 'mouse'}">${k}</dt><dd class="${touch ? 'touch' : 'mouse'}">${t}</dd>`).join('');
-const help = (act, rise, riseText) => dl([['WASD・矢印', '動く'], ['左クリック・J', `${act}（押しっぱなしで連続）`], ['F・L', riseText], ['スペース', '回避'], ['E・K', '必殺（ゲージ満タンのとき）'], ['右ドラッグ・Q・R', '見回す'],
+const help = (act, rise, riseText) => dl([['WASD・矢印', '動く'], ['左クリック・J', `${act}（押しっぱなしで連続）`], ['F・L', riseText], ['スペース', '回避'], ['E・K', '必殺（ゲージ満タンのとき）'], ['右ドラッグ・Q・R', '見回す'], ['H', '遊んでいる間の、操作の表示を出す・消す'],
   ['左のスティック', '動く', 1], [act, '押しっぱなしで連続', 1], [rise, riseText, 1], ['回避', 'すばやくかわす', 1], ['必殺', 'ゲージ満タンのとき', 1], ['画面をなぞる', '見回す', 1]]);
 
 export const HEROES = {
-  kagero: { name: 'KAGERO', moves: KAGERO, clips: ['Slash', 'SpinSlash', 'DashSlash', 'RisingSlash', 'AirSlash', 'HelmSplit'], model: 'kagero/Kagero.glb', blade: true, cool: 0, aim: { near: 4.2, off: 1.9 }, back: 0, act: '斬る', rise: '打上', press: '今のうちに斬りこめ', tip: '斬りどき',
+  kagero: { name: 'KAGERO', moves: KAGERO, clips: ['Slash', 'SpinSlash', 'DashSlash', 'RisingSlash', 'AirSlash', 'HelmSplit'], model: 'kagero/Kagero.glb', blade: true, cool: 0, aim: { near: 4.2, off: 1.9 }, back: 0, act: '斬る', rise: '打上', keys: { act: '斬る', run: '走って 斬る', dash: '突進斬り', up: '打ち上げ' }, press: '今のうちに斬りこめ', tip: '斬りどき',
     lead: '押し寄せるゾンビを斬りまくる、試作版。続けて斬ると3回目は回転斬り、走りこんで斬ると突進斬りになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('斬る', '打上', '打ち上げ（続けて斬ると空中斬り）') },
-  hayate: { name: 'HAYATE', moves: HAYATE, clips: ['Shoot', 'Dash', 'Leap', 'AirShot', 'SkyShot'], model: 'hayate/Hayate.glb', blade: false, cool: 1, aim: { near: 17, off: 1.05 }, back: 1.3, act: '射る', rise: '跳ぶ', press: '今のうちに射ぬけ', tip: '射どき',
+  hayate: { name: 'HAYATE', moves: HAYATE, clips: ['Shoot', 'Dash', 'Leap', 'AirShot', 'SkyShot'], model: 'hayate/Hayate.glb', blade: false, cool: 1, aim: { near: 17, off: 1.05 }, back: 1.3, act: '射る', rise: '跳ぶ', keys: { act: '射る', run: '走って 射る', dash: '突進', up: '跳んで巻き上げ' }, press: '今のうちに射ぬけ', tip: '射どき',
     lead: '押し寄せるゾンビを光の矢で射ぬく、試作版。矢は敵を貫き、続けて射ると3回目は扇射ちになる。走りこんで射ると突進。囲まれたら跳んで巻き上げ、空中から射落とす。大型の構えは矢をはじくので、跳んで崩すか、背中をねらう。赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('射る', '跳ぶ', '跳んで敵を巻き上げる（続けて射ると空中射ち）') },
 };

@@ -26,6 +26,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #26304a; col
 @media (pointer: fine) { .duel #fps { bottom: 72px; } }
 #fps { left: max(16px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); font-size: 13px; }
 #mute { position: fixed; right: max(16px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-height: 40px; }
+#guide { position: fixed; right: calc(max(16px, env(safe-area-inset-right)) + 88px); top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-height: 40px; } body:not(.playing) #guide { display: none; }
+#keys { position: fixed; left: max(16px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 92px); display: none; grid-template-columns: auto auto; gap: 3px 14px; margin: 0; padding: 9px 13px; font-size: 13px; background: #0d1020a6; pointer-events: none; } .playing.keys #keys { display: grid; }
 body:not(.playing) #mute { top: auto; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 1; }
 button { font: inherit; font-size: 15px; color: inherit; background: #10131fcc; border: 1px solid #c79a4b; padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, label:focus-within { outline: 3px solid #ffe09a; outline-offset: 2px; }

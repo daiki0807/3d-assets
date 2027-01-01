@@ -181,7 +181,7 @@ const cast = {}; let picked = 0;
 function enlist(id, gltf) { const kit = HEROES[id], h = createHero(scene, gltf, kit), b = kit.blade ? null : createBow(scene, gltf.scene, horde, fx, pierced); h.reset(); return { hero: h, bow: b, flame: b ? createGlow(b, fx) : createFlame(scene, gltf.scene) }; }
 function take(id) {
   const kit = HEROES[id]; for (const c of Object.values(cast)) { c.hero.root.visible = false; c.flame.burn = false; c.bow?.clear(); } ({ hero, bow, flame } = cast[id]); hero.root.visible = true; hero.reset(); lastSwing = hero.swingId; game.prey = null; game.quake = null; game.paths = []; game.dashId = -1; fx.clear();
-  fx.cool = !!kit.cool; horde.cool.value = kit.cool; document.body.dataset.hero = id; document.title = `${kit.name} 無双（試作）`; $('#title').textContent = `${kit.name} 無双`; $('#lead').textContent = kit.lead; $('#help').innerHTML = kit.help; $('[data-act=attack]').textContent = kit.act; $('[data-act=rise]').textContent = kit.rise; $('#go').textContent = $('#again').hidden ? 'はじめる' : 'はじめから'; $(`[name=hero][value=${id}]`).checked = true;
+  fx.cool = !!kit.cool; horde.cool.value = kit.cool; document.body.dataset.hero = id; document.title = `${kit.name} 無双（試作）`; $('#title').textContent = `${kit.name} 無双`; $('#lead').textContent = kit.lead; $('#help').innerHTML = kit.help; for (const e of document.querySelectorAll('[data-key]')) e.textContent = kit.keys[e.dataset.key]; $('[data-act=attack]').textContent = kit.act; $('[data-act=rise]').textContent = kit.rise; $('#go').textContent = $('#again').hidden ? 'はじめる' : 'はじめから'; $(`[name=hero][value=${id}]`).checked = true;
 }
 async function choose(id) {
   const mine = ++picked; if (!cast[id]) { $('#go').disabled = $('#again').disabled = true; $('#load').textContent = '読み込んでいます…'; $('#load').hidden = false; try { const gltf = await load(HEROES[id].model); if (!cast[id]) { cast[id] = enlist(id, gltf); cast[id].hero.root.visible = false; } } catch (e) { console.error(e); if (mine === picked) { $('#load').textContent = '読み込めませんでした。もう一度選んでください。'; $(`[name=hero][value=${document.body.dataset.hero}]`).checked = true; $('#go').disabled = $('#again').disabled = false; } return; } }
@@ -191,6 +191,11 @@ document.querySelectorAll('[name=hero]').forEach(e => e.addEventListener('change
 document.querySelectorAll('[name=crowd]').forEach(e => e.addEventListener('change', () => { game.crowd = +e.value; game.goal = game.crowd > 30 ? 200 : 100; })); {
   const pick = e => { game.level = LEVELS[e.value]; }, all = [...document.querySelectorAll('[name=level]')]; let kept = ''; try { kept = localStorage.getItem('musou-level'); } catch {}
   for (const e of all) { if (LEVELS[kept]) e.checked = e.value === kept; if (e.checked) pick(e); e.addEventListener('change', () => { pick(e); try { localStorage.setItem('musou-level', e.value); } catch {} }); }  // 前に選んだ難しさをおぼえておく
+}
+{ // 操作キーの表示（PC）。ボタンか H で切りかえ、次に開いたときもおぼえておく
+  const show = on => { document.body.classList.toggle('keys', on); const b = $('#guide'); b.textContent = on ? '操作 ON' : '操作 OFF'; b.setAttribute('aria-pressed', on); }, flip = () => { const on = !document.body.classList.contains('keys'); show(on); try { localStorage.setItem('musou-keys', on ? 'on' : 'off'); } catch {} canvas.focus(); };
+  let on = true; try { on = localStorage.getItem('musou-keys') !== 'off'; } catch {} show(on); $('#guide').addEventListener('click', flip);
+  addEventListener('keydown', e => { if (e.code === 'KeyH' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && document.body.classList.contains('playing')) flip(); });
 }
 $('#go').addEventListener('click', () => begin(false)); $('#again').addEventListener('click', () => begin(true)); $('#mute').addEventListener('click', e => { sound.on = !sound.on; e.target.textContent = sound.on ? '音 ON' : '音 OFF'; e.target.setAttribute('aria-pressed', !sound.on); canvas.focus(); });
 try {
