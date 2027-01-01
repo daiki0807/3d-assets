@@ -14,6 +14,7 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 ├── index.html          # 統合ポータル（9カテゴリのビューア、GRAVIS、3Dの街へ移動）
 ├── gravis/             # GRAVIS 05（操作版・GLB・音付き動画）
 ├── kagero/             # KAGERO（刀を持つヒーロー・GLB・.blend）
+├── zombies/            # ゾンビ（KAGERO の敵・全4種・動き付き GLB・.blend）
 ├── city/               # 1. 街並み・建物アセット（全14種・.glb / .blend）
 ├── nature/             # 2. 自然・樹木アセット（全7種・Blender 5.3 .glb / .blend）
 ├── mountain/           # 3. 山岳・自然ジオラマ（全1セット・Blender 4.0 .glb / .blend）
@@ -29,6 +30,8 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 **[GRAVIS 05 を操作する](https://city-building-assets.vercel.app/gravis/)** ｜ [音付き動画](https://city-building-assets.vercel.app/gravis/GRAVIS-05.mp4) ｜ [GLB](gravis/Gravis.glb) ｜ [操作と編集方法](gravis/README.md)
 
 **[KAGERO を見る](kagero/)** ｜ [GLB](kagero/Kagero.glb) ｜ [中身と編集方法](kagero/README.md)
+
+**[ゾンビを見る](zombies/)** ｜ [中身と編集方法](zombies/README.md)
 
 ## 収録パック一覧
 
