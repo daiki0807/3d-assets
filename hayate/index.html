@@ -26,6 +26,14 @@ button:focus-visible, a.button:focus-visible { outline: 2px solid #7fe4f5; outli
 button[aria-pressed="true"] { background: #14566a; border-color: #4fc6dc; }
 #status { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 @media (max-width: 560px) { nav button { font-size: 12px; padding: 6px 9px; } header p { max-width: 40vw; } }
+/* 横向きのスマホ: 下に並べるとキャラの足元に重なるので、動きのボタンを左の列に置く（入りきらない分はスクロール） */
+@media (max-height: 480px) and (orientation: landscape) {
+  header { left: max(16px, env(safe-area-inset-left)); max-width: 32vw; } header p { font-size: 11px; }
+  nav { left: max(16px, env(safe-area-inset-left)); right: auto; top: 92px; width: 32vw; padding: 0; align-content: flex-start; overflow-y: auto; }
+  nav, nav div { justify-content: flex-start; gap: 5px; } nav div + div { margin-top: 5px; }
+  aside { right: max(16px, env(safe-area-inset-right)); max-width: 30vw; }
+  nav button, aside button, aside a.button { min-height: 32px; font-size: 12px; padding: 4px 8px; }
+}
 </style>
 </head>
 <body>
