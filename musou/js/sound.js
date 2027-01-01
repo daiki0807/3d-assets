@@ -1,7 +1,8 @@
 // Seconds and number of takes. Paths are relative to this module, not the model CDN.
 export const bank = {
   cut1:[.4,2], cut2:[.5,2], spin:[1.1,1], hit:[.3,4], heavy:[.5,2],
-  charge:[1.5,1], slam:[2.5,1], dodge:[.3,1], hurt:[.3,2], win:[2,1], lose:[2,1]
+  charge:[1.5,1], slam:[2.5,1], dodge:[.3,1], hurt:[.3,2], win:[2,1], lose:[2,1],
+  dash:[.7,1], blaze:[.8,1], rise:[.9,1], air:[1,1], leap:[1.1,1]
 };
 export const files = Object.entries(bank).flatMap(([key,[,n]]) =>
   Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
@@ -81,9 +82,11 @@ export function createSound(options={}) {
     } catch { return Promise.resolve(); }
   }
   function fallback(key,n) {
-    if(['cut1','cut2','spin'].includes(key)) synth.swing();
+    if(['cut1','cut2','spin','dash','rise','air'].includes(key)) synth.swing();
     else if(key==='hit'||key==='heavy') synth.hit(n);
     else if(key==='win'||key==='lose') synth.end(key==='win');
+    else if(key==='blaze') synth.hit(n);
+    else if(key==='leap') synth.dodge();
     else synth[key]();
   }
   function play(key,n=1,take='',scale=1) {
@@ -137,9 +140,10 @@ export function createSound(options={}) {
       if(master) master.gain.value=on?1:0;
       if(on&&c) c.resume().catch(()=>{});
     },
-    swing(move){play(move==='dash'?'cut1':move);},
+    swing(move){play(move);},
     hit(n,move){play(move==='spin'?'heavy':'hit',n,'',move==='special'?settings().quake/100:1);},
     charge(){play('charge');},slam(){play('slam');},hurt(){play('hurt');},
-    dodge(){play('dodge');},end(win){play(win?'win':'lose');}
+    dodge(){play('dodge');},blaze(){play('blaze');},thud(){play('slam',1,'',.55);},
+    leap(far){play('leap',1,'',Math.min(1,Math.max(.35,1.25-far/8)));},end(win){play(win?'win':'lose');}
   };
 }

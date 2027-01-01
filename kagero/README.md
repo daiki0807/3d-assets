@@ -12,7 +12,7 @@
 | 骨 | GRAVIS と同じ名前の骨に、腰布用の `SashL0〜4`・`SashR0〜4` と、左手で柄をにぎるための指の節（`FingerR0b` など・`ThumbR`）を追加 |
 | 刀 | 本人の右手（骨の名前は `HandL`）に固定。`R` の骨は `+X` 側で、本人の左手にあたる |
 
-## 動き（15種）
+## 動き（17種）
 
 | GLBの中の名前 | 内容 |
 | :--- | :--- |
@@ -20,16 +20,18 @@
 | `Slash` | 斬る。両手で右の袈裟斬り → 左の袈裟斬り → 残心 → 立ち姿（KAGERO 専用） |
 | `SpinSlash` | 回転斬り。脇構えで沈み、ふみこみながら左へ1回転してなぎ払う。`Slash` の2太刀目の終わりから始まる（KAGERO 専用） |
 | `DashSlash` | 突進斬り。脇構えで低く沈み、横一文字に斬りながら5.6m駆けぬける。0.40秒で着地してすべる（KAGERO 専用） |
+| `RisingSlash` | 打ち上げ斬り。深く沈み、下から上へ斬り上げながら約1.8m跳ぶ。1.14秒で着地（KAGERO 専用） |
+| `AirSlash` | 空中斬り。打ち上げの頂点から始まり、空中で1回転して横に斬り、縦に斬り下ろして0.62秒で着地する（KAGERO 専用） |
 | `HelmSplit` | 必殺技「業火・兜割り」。上段でためて跳び上がり、落ちる勢いで地面へたたきつける。1.50秒で着地（KAGERO 専用） |
 | `Run` | 走る。深く前に倒れ、刀を右うしろへ流す。秒速6.2mで進めると足がすべらない（KAGERO 専用） |
 | `Idle` / `Walk` / `Jump` / `Hover` / `Flight` | かまえ / 歩く / ジャンプ / 空中静止 / 飛ぶ |
 | `Gravity` / `Shockwave` / `Dash` / `HeroLanding` | 刀をかかげる / 踏みこむ / 突進 / 着地 |
 
-`Stance`・`Slash`・`SpinSlash`・`DashSlash`・`HelmSplit`・`Run` のほかは GRAVIS の動きを受けつぎ、刀が急に跳ねないよう上半身の動きをならしています。刀が地面や体に当たるコマは、書き出すときに手首の角度を自動で直します。腰布の揺れも、書き出すときに計算して動きに入れます。
+`Stance`・`Slash`・`SpinSlash`・`DashSlash`・`RisingSlash`・`AirSlash`・`HelmSplit`・`Run` のほかは GRAVIS の動きを受けつぎ、刀が急に跳ねないよう上半身の動きをならしています。刀が地面や体に当たるコマは、書き出すときに手首の角度を自動で直します。腰布の揺れも、書き出すときに計算して動きに入れます。
 
 ## 刀の炎
 
-見るページでは、`斬る` ・`回転斬り`・`突進斬り`・`必殺技` のあいだ刀が燃えます。「炎」ボタンを押すと、ほかの動きでも燃え続けます。炎は GLB には入っておらず、[`flame.js`](flame.js)（three.js 用）がその場で描きます。
+見るページでは、`斬る` ・`回転斬り`・`突進斬り`・`打ち上げ斬り`・`空中斬り`・`必殺技` のあいだ刀が燃えます。「炎」ボタンを押すと、ほかの動きでも燃え続けます。炎は GLB には入っておらず、[`flame.js`](flame.js)（three.js 用）がその場で描きます。
 
 ```js
 import { createFlame } from './flame.js';
@@ -84,6 +86,7 @@ blender -b --factory-startup --python kagero/blender/make_showcase.py
 - `blender/slash.py`：斬る動き。刀の通り道・体重移動・足の運びの表。`TEMPO` を大きくするとゆっくりになる
 - `blender/spin.py`：回転斬り。体の回転・刀・軸足の移りかわりの表。姿勢は作り手が決めたもので、計測値ではない
 - `blender/dash.py`：突進斬りの表。組み立ては `spin.py` と共通
+- `blender/rise.py`：打ち上げ斬りと空中斬りの表。足は腰から見た位置で書く。組み立ては `spin.py` と共通
 - `blender/helmsplit.py`：必殺技の表。組み立ては `spin.py` と共通
 - `blender/run.py`：走る。足の運びと左手の表、前への倒れ方
 - `blender/make_showcase.py`：元ファイル `kagero.blend` と紹介画像。`kagero.blend` を手で直しても、もう一度実行すると上書きされます

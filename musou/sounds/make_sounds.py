@@ -198,6 +198,32 @@ def bell(f):
 save('win',(drum(86)+.62*delay(drum(108),.173),delay(drum(87),.39),delay(bell(529),.39)),-22)
 save('lose',(drum(71),.55*bell(149),.35*fall(190,49,.48,.72)+.35*fire(.59)),-23)
 
+# 突進斬り・道の炎・打ち上げ・空中斬り・飛びかかり（前の18音の乱数を変えないよう、最後に作る）
+def sweep(peak,width,freq,bend,high=6200):
+    q = (t-peak)/width
+    hz = np.maximum(40,freq*(1+bend*np.tanh(q)))
+    return np.exp(-.5*q*q)*(air(150,1550,3)+.5*air(1750,high,3)+.3*oscillate(hz))
+clock(.7)
+steel = sample('knifeSlice',.175,.92,750,8300,.16)
+save('dash',(sweep(.27,.085,420,-.5)+.4*sweep(.15,.05,210,.4),.55*delay(steel,.2)+.3*delay(sample('knifeSlice2',.19,.8,700,7900,.2),.25),
+     .5*fire(3)*env((0,0),(.12,.3),(.27,1),(.45,.5),(.7,0))),-22.5)
+clock(.8)
+pops = sum(w*delay(air(160,3900,.05)+.8*fall(190,58,.03,.09),u) for w,u in [(1,0),(.85,.045),(.8,.088),(.7,.13),(.62,.172),(.5,.21)])
+save('blaze',(pops,1.25*fire(.32)*env((0,.5),(.2,1),(.45,.5),(.8,0)),.4*fall(96,45,.1,.25)),-20.5,True)
+clock(.9)
+steel = sample('knifeSlice2',.19,1.1,700,8600,.22)
+save('rise',(sweep(.27,.09,330,.55)+.45*sweep(.42,.13,620,.3),.6*delay(steel,.2)+.1*env((0,0),(.25,1),(.9,0))*oscillate(1180+420*np.tanh((t-.3)/.12)),
+     .8*fire(3)*env((0,0),(.2,.15),(.27,1),(.5,.55),(.9,0))+.5*delay(fall(150,52,.03,.11),.235)),-21.5)
+clock(1)
+steel = sample('knifeSlice',.175,1,750,8300,.12)
+save('air',(sweep(.19,.075,300,-.4)+1.15*sweep(.53,.075,430,-.55),.5*delay(steel,.13)+.6*delay(steel,.47),
+     .45*fire(3)*env((0,0),(.2,.8),(.36,.3),(.56,1),(.7,.3),(1,0))),-22.5)
+clock(1.1)
+strain = env((0,0),(.05,.5),(.4,1),(.46,0),(1.1,0))
+creak = strain*band(np.sign(oscillate(31+38*t))*.5+air(180,900,3),140,1400)
+save('leap',(.8*creak,1.1*sweep(.56,.085,260,-.35,3600)+.3*delay(sample('cloth1',0,1,280,7700,.2),.47),
+     .8*delay(fall(140,50,.03,.07)+.4*air(120,1500,.06),.98)),-24)
+
 if not config:
     (root/'editor').mkdir(exist_ok=True)
     stems = np.concatenate(layers)*.5

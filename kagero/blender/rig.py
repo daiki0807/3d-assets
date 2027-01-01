@@ -6,7 +6,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from armor_kit import unit
 import kagero_materials as mats
-import slash, spin, helmsplit, dash, run
+import slash, spin, helmsplit, dash, rise, run
 
 SOURCE = Path(__file__).resolve().parents[2] / 'gravis' / 'Gravis.glb'
 ARM_X, GRAVIS_ARM_X = .262, .285  # 肩の位置
@@ -133,7 +133,7 @@ class Rig:
                     if n == 'HandL' and c['target']['path'] == 'rotation': v = qmul(v, euler(16, 0, 0))  # 刀先を下げて持つ
                     ch[n, c['target']['path']] = (src.read(s['input']).ravel(), v)
             self.clips[a['name']] = ch
-        st = self.stance(); self.clips = {'Stance': st, 'Slash': self.clear_blade('Slash', slash.build(self, st, sys.modules[__name__])), **{m.NAME: self.clear_blade(m.NAME, m.build(self, st, sys.modules[__name__])) for m in (spin, helmsplit, dash)}, **{k: self.clear_blade(k, run.build(self, st, sys.modules[__name__]) if k == run.NAME else self.soften(k, v)) for k, v in self.clips.items()}}
+        st = self.stance(); self.clips = {'Stance': st, 'Slash': self.clear_blade('Slash', slash.build(self, st, sys.modules[__name__])), **{m.NAME: self.clear_blade(m.NAME, m.build(self, st, sys.modules[__name__])) for m in (spin, helmsplit, dash)}, **{m.NAME: self.clear_blade(m.NAME, spin.build(self, st, sys.modules[__name__], m)) for m in (rise.RISE, rise.AIR)}, **{k: self.clear_blade(k, run.build(self, st, sys.modules[__name__]) if k == run.NAME else self.soften(k, v)) for k, v in self.clips.items()}}
 
     def world(self, ch, count):
         """各コマの、骨の位置と向き"""

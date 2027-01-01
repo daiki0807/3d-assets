@@ -1,4 +1,4 @@
-"""ゾンビの動き（10種）。角度は度、長さは m。戻り値は 30コマ/秒 の姿勢。
+"""ゾンビの動き（10種と、走る型だけの「飛びかかり」）。角度は度、長さは m。戻り値は 30コマ/秒 の姿勢。
 
 姿勢の部品:
   h* 腰 (hx hy hz ずれ / hp 前傾 / hw 向き / hr 横傾き)、s* 腰の上、c* 胸、n* 頭 (p 前傾 / w 向き / r 横傾き)、jaw 口
@@ -88,7 +88,7 @@ both_ = lambda **k: {a + s: v for a, v in k.items() for s in 'LR'}
 
 def clips(w):
     """型ごとの全部の動き。w['style'] で、猫背の強さ・腕の上げ方・歩はばを変える"""
-    S = {'hunch': 1., 'afL': 82, 'afR': 50, 'ab': 9, 'ae': 34, 'walk': 1.5, 'stride': .22, 'run': .62, 'rstride': .36, 'heavy': 0, 'tilt': 14, **w.get('style', {})}; u = S['hunch']; spread = .015 + .03 * S['heavy']
+    S = {'hunch': 1., 'afL': 82, 'afR': 50, 'ab': 9, 'ae': 34, 'walk': 1.5, 'stride': .22, 'run': .62, 'rstride': .36, 'heavy': 0, 'tilt': 14, 'leap': 0, **w.get('style', {})}; u = S['hunch']; spread = .015 + .03 * S['heavy']
     base = dict(hy=-.035, hz=-.01, hp=7 * u, sp=9 * u, cp=12 * u, np=-15 * u, nr=S['tilt'], jaw=4, afL=S['afL'], afR=S['afR'], abL=S['ab'], abR=S['ab'] + 4, aeL=S['ae'], aeR=S['ae'] + 12, atL=70, atR=55, ahL=34, ahR=48, fxL=-spread, fxR=spread, fzL=.05, fzR=-.07, fwL=-8, fwR=20, tfL=8, tfR=4, tkL=12, tkR=14)
     out = {}
 
@@ -118,6 +118,14 @@ def clips(w):
     else:  # ふみこんで、両手でつかみかかり、かみつく
         out['Attack'] = frames([(0, base), (.28, dict(hz=-.06, hy=-.05, hp=0, sp=2, cp=0, cw=-22, np=-4, nr=4, jaw=14, afL=72, aeL=92, afR=118, aeR=84, abR=34, abL=20, ahL=10, ahR=8)), (.46, dict(hz=.17, hy=-.10, hp=17, sp=15, cp=17, cw=24, np=-30, fzL=.30, fyL=0, jaw=24, afL=126, aeL=12, afR=132, aeR=10, abL=6, abR=0, ahL=42, ahR=50)), (.58, dict(hz=.20, cw=30, afR=112, abR=-12, aeR=18)),
                                  (.74, dict(hp=21, cp=21, np=-16, jaw=27, afL=116, aeL=58, afR=112, aeR=62, cw=4)), (.84, dict(jaw=-7, np=-6)), (1.0, dict(jaw=14)), (1.4, base)])
+
+    # 飛びかかる。沈んでためる（0.45秒まで）→ 両手をのばして飛ぶ → 0.98秒に腹から落ちてすべる → 起き上がる。前へ進む分はゲームの側で動かす
+    if S['leap']:
+        belly = dict(ik=0, ground=1, hp=84, hw=0, hr=0, sp=-8, sw=0, sr=0, cp=-12, cw=0, cr=0, np=-34, nw=0, nr=0, jaw=24, hz=.30, hy=-.84, afL=158, afR=150, abL=12, abR=14, aeL=14, aeR=22, tfL=-4, tfR=2, tbL=12, tbR=10, tkL=8, tkR=14, taL=60, taR=58)
+        out['Leap'] = frames([(0, base | dict(jaw=12)), (.16, dict(hy=-.26, hz=-.10, hp=34, sp=20, cp=14, np=-52, nr=0, jaw=18, afL=10, afR=4, abL=34, abR=36, aeL=46, aeR=50, fzL=.16, fzR=-.20, fpR=22)), (.40, dict(hy=-.36, hz=-.14, hp=42, sp=24, cp=16, np=-66, jaw=34, afL=-28, afR=-34, abL=44, abR=46, aeL=34, aeR=38, fpR=34)),
+                              (.47, dict(hy=-.10, hz=.06, hp=34, sp=10, cp=4, np=-40, afL=50, afR=42, abL=26, abR=28, aeL=30, aeR=34, fpL=40, fpR=52)), (.56, dict(ik=0, hy=.24, hz=.16, hp=54, sp=2, cp=-6, np=-44, jaw=40, afL=122, afR=114, abL=14, abR=16, aeL=14, aeR=18, tfL=-14, tfR=-4, tkL=22, tkR=46, taL=50, taR=50, fpL=0, fpR=0)),
+                              (.72, dict(hy=.20, hp=72, sp=-6, cp=-12, np=-46, afL=142, afR=134, abL=8, abR=8, aeL=8, aeR=10, tfL=-18, tfR=-10, tkL=34, tkR=26)), (.88, dict(hy=-.34, hp=80, np=-40, afL=150, afR=142)), (.98, belly), (1.10, dict(np=-14, cp=-4, jaw=8, tkL=26, tkR=34)), (1.50, dict(np=6, nw=24, tkL=6, tkR=8)),
+                              (1.80, dict(np=-26, nw=0, cp=-26, sp=-16, afL=62, afR=54, abL=34, abR=36, aeL=70, aeR=76, jaw=16)), (2.10, dict(ik=.7, ground=.4, hp=56, hy=-.50, hz=.05, sp=12, cp=6, np=-40, afL=70, afR=60, aeL=22, aeR=26, tfL=80, tkL=96, tfR=30, tkR=70, fzL=.18, fzR=-.22)), (2.40, dict(ik=1, ground=0, hp=34, hy=-.24, hz=.02, sp=18, cp=14, np=-34)), (2.75, base)])
 
     # 斬られてのけぞる（短い。続けて当てられる）
     k = .55 if S['heavy'] else 1
@@ -150,4 +158,4 @@ def clips(w):
     return out
 
 
-ONCE = {'Attack', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp', 'Rise'}
+ONCE = {'Attack', 'Leap', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp', 'Rise'}
