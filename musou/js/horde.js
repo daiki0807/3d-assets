@@ -20,8 +20,8 @@ const ONCE = new Set(['Attack', 'Leap', 'Smash', 'Break', 'Hit', 'Blow', 'DeathB
 
 /** 斬られた光り方と、ふちから燃えて消える表現を材質に足す */
 const cool = { value: 0 };  // 光り方の色: 0 炎、1 青緑（HAYATE の矢）、2 紫（AETHER の槍）
-export function burnable(base) {
-  const m = base.clone(), u = { flash: { value: 0 }, gone: { value: 0 }, warn: { value: 0 }, ward: { value: 0 }, cool }; m.userData.u = u;
+export function burnable(base, same /* 別の姿と、光り方・燃え方をそろえるときの値 */) {
+  const m = base.clone(), u = same ?? { flash: { value: 0 }, gone: { value: 0 }, warn: { value: 0 }, ward: { value: 0 }, cool }; m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uFlash: u.flash, uGone: u.gone, uWarn: u.warn, uWard: u.ward, uCool: cool });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = position;');

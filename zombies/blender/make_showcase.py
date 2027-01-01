@@ -19,7 +19,7 @@ def bring(name, x, y, turn, clip):
     top = bpy.data.objects.new('View_' + name, None); s.collection.objects.link(top); top.location = x, y, 0; top.rotation_euler.z = math.radians(turn)
     for o in new:
         if o.parent is None: o.parent = top
-        if o.type == 'MESH' and o.name.startswith('Icosphere'): o.hide_render = o.hide_viewport = True
+        if o.type == 'MESH' and o.name.startswith(('Icosphere', 'oni')): o.hide_render = o.hide_viewport = True
     return arm
 
 

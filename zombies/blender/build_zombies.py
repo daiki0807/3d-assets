@@ -7,7 +7,7 @@ import json, os, struct, sys, tempfile
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from zombie_looks import *  # noqa
+from zombie_skin import *  # noqa
 import zombie_motion as mo
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -21,9 +21,6 @@ def jpeg(a, quality=88):
     """(縦, 横, 3) の 0〜1 の画像を JPEG にする"""
     h, w, _ = a.shape; im = bpy.data.images.new('t', w, h); px = np.ones((h, w, 4), np.float32); px[..., :3] = np.clip(a[::-1], 0, 1); im.pixels.foreach_set(px.ravel())
     f = Path(tempfile.gettempdir()) / f'zombie_{os.getpid()}.jpg'; im.file_format = 'JPEG'; im.filepath_raw = str(f); im.save(quality=quality); bpy.data.images.remove(im); d = f.read_bytes(); f.unlink(); return d
-
-
-srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055)
 
 
 def noise(n, power, seed, sx=1., sy=1.):
@@ -69,6 +66,18 @@ def round_uv(P, T, w):
     uv = skull_uv(P, w); u = uv[:, 0][T]; far = (u.max(1) - u.min(1) > .5)[:, None] & (u < .5); ids, inv = np.unique(T + far * len(P), return_inverse=True); v = ids % len(P); return v, uv[v] + np.c_[ids // len(P), 0 * v], inv.reshape(-1, 3)
 
 
+def bones(w): return JN + [n for n, _, _ in w.get('extra', ())]
+
+
+def pull(P, mode, w):
+    """重み。背中のうで（Oni*）は、左右それぞれの骨に丸ごとつける"""
+    names = bones(w); extra = mode.startswith('Oni'); W = np.zeros((len(P), len(names)))
+    if extra:
+        for s, m in (('L', P[:, 0] < 0), ('R', P[:, 0] >= 0)): W[m, names.index(mode + s)] = 1
+    else: W[:, :len(JN)] = weights(P, mode, w)
+    return W
+
+
 def shapes(w, detail):
     """服に隠れて見えない面は捨てる"""
     L = w['layers'](w); raw = [(l, *surface(l['fn'], l['lo'], l['hi'], l['cell'] * (1 if detail > .5 else 1.25), max(int(l['tris'] * detail), 60))) for l in L]; ao = shade([r[1:] for r in raw], rays=36 if detail > .5 else 24); out = []
@@ -94,37 +103,24 @@ def unfold(groups):
     uv = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', uv); assert len(me.polygons) == len(T); bpy.data.objects.remove(o); return uv.reshape(-1, 3, 2)
 
 
-def bake_color(parts, n):
-    """parts: [(面の角の座標, 面の角の位置, 色をぬる関数), ...]。画像の点ごとに体の上の位置を求めて、色をぬる"""
-    im, got = np.zeros((n, n, 3)), np.zeros((n, n), bool)
-    for uv, X, paint in parts:
-        ij, pos = [], []
-        for q, x in zip(uv * n - .5, X):
-            lo, hi = np.maximum(np.floor(q.min(0)).astype(int), 0), np.minimum(np.ceil(q.max(0)).astype(int), n - 1); e, f = q[1] - q[0], q[2] - q[0]; det = e[0] * f[1] - e[1] * f[0]
-            if abs(det) < 1e-9 or (hi < lo).any(): continue
-            gx, gy = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1)); dx, dy = gx - q[0, 0], gy - q[0, 1]; b, c = (dx * f[1] - dy * f[0]) / det, (e[0] * dy - e[1] * dx) / det; m = (b > -.02) & (c > -.02) & (b + c < 1.02); ij.append(np.c_[gy[m], gx[m]]); pos.append(x[0] + np.outer(b[m], x[1] - x[0]) + np.outer(c[m], x[2] - x[0]))
-        ij = np.concatenate(ij); im[ij[:, 0], ij[:, 1]] = paint(np.concatenate(pos)); got[ij[:, 0], ij[:, 1]] = True
-    mean = im[got].mean(0)
-    for _ in range(6):  # 島の外へ色をのばして、合わせ目を見えなくする
-        s, k = np.zeros_like(im), np.zeros((n, n))
-        for ax, d in ((0, 1), (0, -1), (1, 1), (1, -1)): g = np.roll(got, d, ax); s += np.roll(im, d, ax) * g[..., None]; k += g
-        new = ~got & (k > 0); im[new] = s[new] / k[new][:, None]; got |= new
-    im[~got] = mean; return im[::-1]
+def pack(im, far):
+    """焼きつけた画像を、GLB に入れる JPEG にする。でこぼこは大勢用だけ（近く用は布目の画像を使う）"""
+    small = half(im); gl = np.dstack([np.ones(small.shape[:2]), small[..., 6], small[..., 7]]); return {'body': jpeg(im[..., :3], 86), 'gloss': jpeg(gl, 84), **({'relief': jpeg(im[..., 3:6], 86), 'glow': jpeg(small[..., 8:], 84)} if far else {})}
 
 
 def mesh(w, far=False):
-    """材質ごとの [位置, 法線, 画像の座標, 布目の座標, 重み, 色, 面] と、体の画像。far: 全部を1つの材質にまとめる"""
-    w = {**w, 'far': far}; S = shapes(w, .24 if far else 1.); pick = [i for i, s in enumerate(S) if far or s[0]['mat'] in BAKED]; out, parts = {}, []; zoom = {'Head': 1.9, 'Eye': 1.9, 'Bone': 1.3} if far else {}
+    """材質ごとの [位置, 法線, 画像の座標, 布目の座標, 重み, 色, 面] と、体の画像（色・でこぼこ・つや・光る所）。far: 全部を1つの材質にまとめる"""
+    w = {**w, 'far': far}; S = shapes(w, w.get('thin', .34) if far else 1.); pick = [i for i, s in enumerate(S) if far or s[0]['mat'] in BAKED]; out, parts = {}, []; zoom = {'Head': 1.9, 'Eye': 1.9, 'Bone': 1.3} if far else {}
     flat = dict(zip(pick, np.split(U := unfold([(S[i][1], S[i][3], zoom.get(S[i][0]['mat'], 1.)) for i in pick]), np.cumsum([len(S[i][3]) for i in pick])[:-1])))
     for i, (l, P, N, T, s) in enumerate(S):
-        mat = l['mat']; base = l.get('col', (1, 1, 1)); tint = l.get('paint') or (lambda P, N, c: c); low = {'Head': .45, 'Flesh': .35, 'Eye': .8}.get(mat, .22); ao = (low + (1 - low) * np.clip(s * 1.12, 0, 1) ** 1.25)[:, None]; col = np.ones((len(P), 3)); W = weights(P, l['bone'], w); uv = np.zeros((len(P), 2)); v, tile, t = np.arange(len(P)), uv, T
+        mat = l['mat']; base = l.get('col', (1, 1, 1)); tint = l.get('paint') or (lambda P, N, c: c); low = {'Head': .45, 'Flesh': .35, 'Eye': .8}.get(mat, .22); ao = (low + (1 - low) * np.clip(s * 1.12, 0, 1) ** 1.25)[:, None]; col = np.ones((len(P), 3)); W = pull(P, l['bone'], w); uv = np.zeros((len(P), 2)); v, tile, t = np.arange(len(P)), uv, T
         if i in flat:
-            gain = 1.5 if mat == 'Eye' else 1.; parts.append((flat[i], P[T], (lambda q, w=w: paint_head(np.stack(hp(q.T, w), 1), w)) if mat == 'Head' else (lambda q, f=tint, b=base, g=gain: f(q, None, np.ones((len(q), 3)) * b) * g)))
+            gain = 1.5 if mat == 'Eye' else 1.; parts.append(dict(uv=flat[i], P=P[T], N=N[T], mat=mat, fn=l['fn'], glow=l.get('glow') or (eye_glow(w, w.get('eye', (1., .42, .07))) if mat == 'Eye' else None), paint=(lambda q, w=w: paint_head(np.stack(hp(q.T, w), 1), w)) if mat == 'Head' and 'paint' not in l else (lambda q, f=tint, b=base, g=gain: f(q, None, np.ones((len(q), 3)) * b) * g)))
             v, tile, t = cube_uv(P, T, MATS[mat][3]) if not far else (v, tile, t); key = np.c_[v[t].ravel(), np.round(flat[i].reshape(-1, 2) * 8192), np.round(tile[t].reshape(-1, 2) * 64)]; _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); tile = tile[t].reshape(-1, 2)[first]; v = v[t].ravel()[first]; uv = flat[i].reshape(-1, 2)[first] * [1, -1] + [0, 1]; t = inv.reshape(-1, 3)
         elif mat == 'Head': col[in_mouth(np.stack(hp(P.T, w), 1))] = [.16, .025, .025]; v, uv, t = round_uv(P, T, w); tile = uv * [5, 3]
         else: col = tint(P, N, col * base); tile = np.c_[np.abs(np.arctan2(P[:, 0], P[:, 2] + .02)) * .085, P[:, 1] / 2.5] / MATS[mat][3]
         P, N = lower_arms(P, N, W, w['sx']); out.setdefault('One' if far else mat, []).append((P[v], N[v], uv, tile, W[v], (col * ao)[v], t))
-    return {k: [np.concatenate([q[i] for q in L]) for i in range(6)] + [np.concatenate([q[6] + o for q, o in zip(L, np.cumsum([0] + [len(q[0]) for q in L[:-1]]))])] for k, L in out.items()}, jpeg(srgb(bake_color(parts, 512 if far else 1024)), 88)
+    return {k: [np.concatenate([q[i] for q in L]) for i in range(6)] + [np.concatenate([q[6] + o for q, o in zip(L, np.cumsum([0] + [len(q[0]) for q in L[:-1]]))])] for k, L in out.items()}, pack(bake_skin(parts, [s[0] for s in S], w, w.get('pixels', 1024) if far else 2048), far)
 
 
 # ---------- 動き ----------
@@ -168,28 +164,32 @@ def material(G, mat, w, name, skin):
     rough, nor, k, _, glow = MATS.get(mat, (.85, None, 0, 1, None)); p = {'metallicFactor': METAL.get(mat, 0), 'roughnessFactor': rough}; m = {'name': 'Zombie' if mat == 'One' else mat, 'pbrMetallicRoughness': p}
     if nor: m['normalTexture'] = {'index': G.image(nor + '_n', PICS[nor + '_n']), 'scale': k, 'texCoord': 1}
     if mat == 'Head': p['baseColorTexture'] = {'index': G.image(name + '_head', head_picture(w))}
-    elif mat == 'One' or mat in BAKED: p['baseColorTexture'] = {'index': G.image(name + '_body', skin)}
+    elif mat == 'One' or mat in BAKED: p.update(baseColorTexture={'index': G.image(name + '_body', skin['body'])}, metallicRoughnessTexture={'index': G.image(name + '_gloss', skin['gloss'])}, metallicFactor=1, roughnessFactor=1)
+    if mat == 'One': m.update(normalTexture={'index': G.image(name + '_relief', skin['relief'])}, emissiveTexture={'index': G.image(name + '_glow', skin['glow'])}, emissiveFactor=[1, 1, 1])
     if glow: m['emissiveFactor'] = list(glow)
     return m
 
 
-def write(path, name, w, model, motion):
-    prims, skin = model
-    G = Glb(); g = G.g; h = w['height']; at = mo.joints(w); tri = 0; C = lambda v: [float(v[0]), float(-v[2]), float(v[1])]  # 骨の向きは GRAVIS と同じ（骨の中では Z が上）
-    for n in JN: g['nodes'].append({'name': n, **({'translation': C((at[n] - at[mo.UPB[n]]) * h)} if n in mo.UPB else {'translation': (at[n] * h).tolist(), 'rotation': [-.5 ** .5, 0, 0, .5 ** .5]})})
-    for n in JN:
-        c = [J[k] for k in JN if mo.UPB.get(k) == n]
-        if c: g['nodes'][J[n]]['children'] = c
+def write(path, name, w, models, motion):
+    """models: [(部品の名前, mesh の戻り値), ...]。2つ目からは同じ骨につく別の姿"""
+    G = Glb(); g = G.g; h = w['height']; at = mo.joints(w); tri = 0; names, more = bones(w), w.get('extra', ()); at.update({n: p for n, _, p in more}); up = {**mo.UPB, **{n: b for n, b, _ in more}}; at_ = {n: i for i, n in enumerate(names)}; C = lambda v: [float(v[0]), float(-v[2]), float(v[1])]  # 骨の向きは GRAVIS と同じ（骨の中では Z が上）
+    for n in names: g['nodes'].append({'name': n, **({'translation': C((at[n] - at[up[n]]) * h)} if n in up else {'translation': (at[n] * h).tolist(), 'rotation': [-.5 ** .5, 0, 0, .5 ** .5]})})
+    for n in names:
+        c = [at_[k] for k in names if up.get(k) == n]
+        if c: g['nodes'][at_[n]]['children'] = c
     r = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float); ib = []
-    for n in JN: M = np.eye(4); M[:3, :3] = r; M[:3, 3] = at[n] * h; ib.append(np.linalg.inv(M).T.ravel())
-    g['skins'].append({'joints': list(range(len(JN))), 'skeleton': 0, 'inverseBindMatrices': G.acc(f32(ib), 'MAT4')}); ps = []
-    for mat, (P, N, uv, tile, W, col, T) in prims.items():
-        top = np.argsort(-W, 1)[:, :4]; q = np.take_along_axis(W, top, 1); b = np.round(q / q.sum(1, keepdims=True) * 255).astype(int); b[:, 0] += 255 - b.sum(1); top = np.where(b > 0, top, 0); V = 34962
-        a = {'POSITION': G.acc(f32(P * h), 'VEC3', V, bounds=True), 'NORMAL': G.acc(f32(N), 'VEC3', V), 'COLOR_0': G.acc(np.round(np.c_[np.clip(col, 0, 1), np.ones(len(P))] * 65535).astype(np.uint16), 'VEC4', V, True), 'JOINTS_0': G.acc(top.astype(np.uint8), 'VEC4', V), 'WEIGHTS_0': G.acc(b.astype(np.uint8), 'VEC4', V, True)}
-        if mat not in ('Hair', 'Eye', 'Bone'): a['TEXCOORD_0'] = G.acc(f32(uv), 'VEC2', V)
-        if mat != 'One' and MATS[mat][1]: a.setdefault('TEXCOORD_0', G.acc(f32(tile), 'VEC2', V)); a['TEXCOORD_1'] = G.acc(f32(tile), 'VEC2', V)
-        g['materials'].append(material(G, mat, w, name, skin)); ps.append({'attributes': a, 'indices': G.acc(T.ravel().astype(np.uint16 if len(P) < 65535 else np.uint32), 'SCALAR', 34963), 'material': len(g['materials']) - 1}); tri += len(T)
-    g['meshes'].append({'name': name, 'primitives': ps}); g['nodes'].append({'name': name, 'mesh': 0, 'skin': 0}); g['nodes'].append({'name': 'Zombie', 'children': [0, len(g['nodes']) - 1]}); g['scenes'] = [{'nodes': [len(g['nodes']) - 1]}]
+    for n in names: M = np.eye(4); M[:3, :3] = r; M[:3, 3] = at[n] * h; ib.append(np.linalg.inv(M).T.ravel())
+    g['skins'].append({'joints': list(range(len(names))), 'skeleton': 0, 'inverseBindMatrices': G.acc(f32(ib), 'MAT4')}); kids = []
+    for label, (prims, skin) in models:
+        ps = []
+        for mat, (P, N, uv, tile, W, col, T) in prims.items():
+            top = np.argsort(-W, 1)[:, :4]; q = np.take_along_axis(W, top, 1); b = np.round(q / q.sum(1, keepdims=True) * 255).astype(int); b[:, 0] += 255 - b.sum(1); top = np.where(b > 0, top, 0); V = 34962
+            a = {'POSITION': G.acc(f32(P * h), 'VEC3', V, bounds=True), 'NORMAL': G.acc(f32(N), 'VEC3', V), 'COLOR_0': G.acc(np.round(np.c_[np.clip(col, 0, 1), np.ones(len(P))] * 65535).astype(np.uint16), 'VEC4', V, True), 'JOINTS_0': G.acc(top.astype(np.uint8), 'VEC4', V), 'WEIGHTS_0': G.acc(b.astype(np.uint8), 'VEC4', V, True)}
+            if mat not in ('Hair', 'Eye', 'Bone'): a['TEXCOORD_0'] = G.acc(f32(uv), 'VEC2', V)
+            if mat != 'One' and MATS[mat][1]: a.setdefault('TEXCOORD_0', G.acc(f32(tile), 'VEC2', V)); a['TEXCOORD_1'] = G.acc(f32(tile), 'VEC2', V)
+            g['materials'].append(material(G, mat, w, label, skin)); ps.append({'attributes': a, 'indices': G.acc(T.ravel().astype(np.uint16 if len(P) < 65535 else np.uint32), 'SCALAR', 34963), 'material': len(g['materials']) - 1}); tri += len(T)
+        g['meshes'].append({'name': label, 'primitives': ps}); g['nodes'].append({'name': label, 'mesh': len(g['meshes']) - 1, 'skin': 0}); kids.append(len(g['nodes']) - 1)
+    g['nodes'].append({'name': 'Zombie', 'children': [0, *kids]}); g['scenes'] = [{'nodes': [len(g['nodes']) - 1]}]
     for clip, (q, hip) in motion.items():
         t = {}; an = {'name': clip, 'samplers': [], 'channels': []}; n = len(q); tk = G.acc(f32(np.arange(n) / mo.FPS), 'SCALAR', bounds=True); s5 = .5 ** .5
         for i, b in enumerate(JN):
@@ -200,12 +200,13 @@ def write(path, name, w, model, motion):
             else: an['samplers'].append({'input': tk, 'output': G.acc(f32(v), 'VEC4'), 'interpolation': 'LINEAR'})
             an['channels'].append({'sampler': len(an['samplers']) - 1, 'target': {'node': i, 'path': 'rotation'}})
         an['samplers'].append({'input': tk, 'output': G.acc(f32(hip * h), 'VEC3'), 'interpolation': 'LINEAR'}); an['channels'].append({'sampler': len(an['samplers']) - 1, 'target': {'node': 0, 'path': 'translation'}}); g['animations'].append(an)
-    G.save(path); print(f'{path.name:26} {tri:6} 面  描画 {len(ps)} 回  {path.stat().st_size / 1e6:.2f} MB', flush=True)
+    G.save(path); print(f'{path.name:26} {tri:6} 面  描画 {sum(len(m['primitives']) for m in g['meshes'])} 回  {path.stat().st_size / 1e6:.2f} MB', flush=True)
 
 
 if __name__ == '__main__':
     PICS = pictures()
     for name in ONLY:
-        w = LOOKS[name]; near, far = mesh(w), mesh(w, True); body = [q for k, q in near[0].items() if k != 'Steel']; P = np.concatenate([q[0] for q in body]); W = np.concatenate([q[4] for q in body]); pick = np.arange(0, len(P), 3); motion, rep = bake(w, P[pick], W[pick])
+        w = LOOKS[name]; near, far = [(name, mesh(w))], [(name + '_far', mesh(w, True))]; body = [q for k, q in near[0][1][0].items() if k != 'Steel']; P = np.concatenate([q[0] for q in body]); W = np.concatenate([q[4] for q in body])[:, :len(JN)]; pick = np.arange(0, len(P), 3); motion, rep = bake(w, P[pick], W[pick])
+        if 'extra' in w: near.append(('oni', mesh({**w, 'rage': True}))); far.append(('oni_far', mesh({**w, 'rage': True}, True)))
         for k, (a, b, n) in rep.items(): print(f'   {k:11} {(n - 1) / mo.FPS:.2f}秒  一番低い所 {a * 100:+.1f}〜{b * 100:+.1f} cm')
         write(OUT / f'zombie_{name}.glb', name, w, near, motion); write(OUT / f'zombie_{name}_far.glb', name + '_far', w, far, motion)

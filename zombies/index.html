@@ -49,8 +49,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { createOni } from '../musou/js/oni.js';
+import { ACTS } from '../musou/js/boss.js';
 
-const TYPES = { walker: ['会社員', '基本の型。ゆっくり歩いて、つかみかかる'], runner: ['パーカー', '速い型。前のめりで走ってくる'], drifter: ['長い髪', 'ふらつく型。首をかしげて、ゆっくり近づく'], brute: ['大型', '重い型。両手を振り上げて、たたきつける'], boss: ['骸大将', 'KAGERO 無双のボス。さびた鎧と大太刀の武者'] };
+const TYPES = { walker: ['会社員', '基本の型。ゆっくり歩いて、つかみかかる'], runner: ['パーカー', '速い型。前のめりで走ってくる'], drifter: ['長い髪', 'ふらつく型。首をかしげて、ゆっくり近づく'], brute: ['大型', '重い型。両手を振り上げて、たたきつける'], boss: ['骸大将', 'KAGERO 無双のボス。大角のかぶとと鬼の面、大太刀の武者'], oni: ['骸鬼', '骸大将が怒った姿。「咆哮」で、よろいの姿から変わるところが見られる'] };
+const lord = t => t === 'boss' || t === 'oni', file = t => t === 'oni' ? 'boss' : t;  // 骸鬼は、骸大将と同じファイルに入っている
 // 動きの名前（GLBの中の名前, ボタンの文字, 1回で終わるか）
 const MOTIONS = [['Idle', '立つ'], ['Walk', '歩く'], ['Run', '走る'], ['Attack', '襲う', 1], ['Leap', '飛びかかる', 1], ['Guard', '構える'], ['Break', '構えを崩される', 1], ['Smash', '大振り', 1], ['Sweep', '横なぎ', 1], ['Back', '返し', 1], ['Cleave', '縦割り', 1], ['Vault', '跳び斬り', 1], ['Howl', '咆哮', 1], ['Hit', 'のけぞる', 1], ['Blow', '吹き飛ぶ', 1], ['DeathBack', '後ろに倒れる', 1], ['DeathFront', '前に倒れる', 1], ['GetUp', '起き上がる', 1], ['Rise', '地面から出る', 1], ['Death', '力尽きる', 1]];
 const once = n => !!MOTIONS.find(m => m[0] === n)[2], $ = q => document.querySelector(q), press = (e, on) => e.setAttribute('aria-pressed', on);
@@ -75,30 +78,31 @@ addEventListener('resize', resize); resize(); new ResizeObserver(resize).observe
 function view(d, x, y, z, ty) { const k = Math.max(1, 1.05 / camera.aspect) * room; controls.target.set(0, ty, 0); camera.position.set(x * d * k, y, z * d * k); near = Math.hypot(x * d, y - ty, z * d); fit = reach(); controls.update(); }
 
 const loader = new GLTFLoader(), files = {}, load = url => files[url] ??= loader.loadAsync(url).catch(e => { delete files[url]; throw e; });
-let bodies = [], type = 'walker', motion = 'Idle', crowd = false, hero = null, beside = false, rate = 1, turn = 0;
+let wild = null /* 骸鬼の姿と、背中のうで */, bodies = [], type = 'walker', motion = 'Idle', crowd = false, hero = null, beside = false, rate = 1, turn = 0;
 function body(gltf, x = 0, z = 0, ry = 0, lag = 0) {
-  const o = clone(gltf.scene); o.position.set(x, 0, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
+  const o = clone(gltf.scene); o.position.set(x, 0, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) { if (m.name.startsWith('oni')) m.visible = false; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
   const mixer = new THREE.AnimationMixer(o), acts = Object.fromEntries(gltf.animations.map(c => { const a = mixer.clipAction(c); if (MOTIONS.some(m => m[0] === c.name) && once(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } return [c.name, a]; }));
   const b = { o, mixer, acts, now: null, lag, play(n, fade = .18) { const a = acts[n], p = acts[b.now]; a.reset().play(); if (!once(n)) a.time = lag % a.getClip().duration; if (p && p !== a) a.crossFadeFrom(p, n === 'Rise' ? 0.001 : fade); b.now = n; } }; scene.add(o); return b;
 }
 // 1回で終わる動きのあとは、少し待って立ち姿へ戻る。倒れたときは起き上がる
 const after = n => ({ Blow: 'GetUp', DeathBack: 'GetUp', DeathFront: 'Rise', Death: 'Rise' })[n] ?? 'Idle';
-const OWN = { Leap: ['runner'], Guard: ['brute'], Break: ['brute', 'boss'], Smash: ['brute'], Sweep: ['boss'], Back: ['boss'], Cleave: ['boss'], Vault: ['boss'], Howl: ['boss'], Death: ['boss'], ...Object.fromEntries(['Attack', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp'].map(n => [n, ['walker', 'runner', 'drifter', 'brute']])) };  // 一部の種類だけが持つ動き
-function play(n) { for (const [k, who] of Object.entries(OWN)) { const has = crowd ? who.length === 4 : who.includes(type); document.querySelector(`#motions [data-name=${k}]`).hidden = !has; if (n === k && !has) n = 'Idle'; } motion = n; bodies.forEach(b => b.play(n)); document.querySelectorAll('#motions button').forEach(e => press(e, e.dataset.name === n)); }
+const OWN = { Leap: ['runner'], Guard: ['brute'], Break: ['brute', 'boss', 'oni'], Smash: ['brute'], ...Object.fromEntries(['Sweep', 'Back', 'Cleave', 'Vault', 'Howl', 'Death'].map(n => [n, ['boss', 'oni']])), ...Object.fromEntries(['Attack', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp'].map(n => [n, ['walker', 'runner', 'drifter', 'brute']])) };  // 一部の種類だけが持つ動き
+function play(n) { for (const [k, who] of Object.entries(OWN)) { const has = crowd ? who.length === 4 : who.includes(type); document.querySelector(`#motions [data-name=${k}]`).hidden = !has; if (n === k && !has) n = 'Idle'; } motion = n; if (n === 'Howl') wild?.reset(); bodies.forEach(b => b.play(n)); document.querySelectorAll('#motions button').forEach(e => press(e, e.dataset.name === n)); }
 async function show() {
-  const want = ++turn; $('#about').textContent = crowd ? '大勢用の軽いモデルを60体並べています。' : TYPES[type][1]; $('#near').href = `./models/zombie_${type}.glb`; $('#far').href = `./models/zombie_${type}_far.glb`; document.querySelectorAll('#types button').forEach(e => press(e, !crowd && e.dataset.name === type)); $('#status').textContent = '読み込み中…';
+  const want = ++turn; $('#about').textContent = crowd ? '大勢用の軽いモデルを60体並べています。' : TYPES[type][1]; $('#near').href = `./models/zombie_${file(type)}.glb`; $('#far').href = `./models/zombie_${file(type)}_far.glb`; document.querySelectorAll('#types button').forEach(e => press(e, !crowd && e.dataset.name === type)); $('#status').textContent = '読み込み中…';
   try {
-    const list = crowd ? await Promise.all(Object.keys(TYPES).filter(t => t !== 'boss').map(t => load(`./models/zombie_${t}_far.glb`))) : [await load(`./models/zombie_${type}.glb`)], k = beside ? await load('../kagero/Kagero.glb') : null; if (want !== turn) return;
-    bodies.forEach(b => { scene.remove(b.o); b.mixer.stopAllAction(); }); if (hero) scene.remove(hero.o); hero = null; $('#status').textContent = '';
+    const list = crowd ? await Promise.all(Object.keys(TYPES).filter(t => !lord(t)).map(t => load(`./models/zombie_${t}_far.glb`))) : [await load(`./models/zombie_${file(type)}.glb`)], k = beside ? await load('../kagero/Kagero.glb') : null; if (want !== turn) return;
+    bodies.forEach(b => { scene.remove(b.o); b.mixer.stopAllAction(); }); if (hero) scene.remove(hero.o); hero = null; wild?.drop(); wild = null; $('#status').textContent = '';
     if (crowd) { const r = i => { const s = Math.sin(i * 127.1 + 3) * 43758.5; return s - Math.floor(s); }; bodies = Array.from({ length: 60 }, (_, i) => body(list[i % 15 === 7 ? 3 : Math.floor(r(i) * 3)], (i % 10 - 4.5) * 1.15 + r(i + 99) * .6, 1.2 - Math.floor(i / 10) * 1.5 + r(i + 200) * .7, (r(i + 300) - .5) * .7, r(i + 400) * 3)); }
     else bodies = [body(list[0], beside ? .75 : 0)];
+    if (type === 'oni' && !crowd) wild = createOni(scene, bodies[0].o, { flash: { value: 0 } });
     if (k) { hero = body(k, crowd ? 0 : -.75, crowd ? 3 : 0, crowd ? Math.PI : 0); hero.acts.Stance.play(); }
-    shade(crowd ? 9 : type === 'boss' ? 4.4 : 2.8); play(motion);
+    shade(crowd ? 9 : lord(type) ? 5 : 2.8); play(motion);
   } catch (e) { console.error(e); if (want === turn) $('#status').textContent = 'モデルを読み込めませんでした。ページを開き直してください。'; }
 }
 const button = (to, name, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.dataset.name = name; b.onclick = fn; $(to).append(b); };
-const frame = () => crowd ? view(10, -.28, 3.4, .96, .8) : type === 'boss' ? view(beside ? 9.4 : 8.8, -.45, 2.1, .9, 1.5) : view(beside ? 5.4 : 4.9, -.45, 1.45, .9, .95);
-for (const t in TYPES) button('#types', t, TYPES[t][0], () => { const c = crowd || (type === 'boss') !== (t === 'boss'); type = t; crowd = false; press($('#crowd'), false); if (c) frame(); show(); });
+const frame = () => crowd ? view(10, -.28, 3.4, .96, .8) : type === 'oni' ? view(beside ? 11.4 : 10.8, -.3, 2.3, .95, 1.9) : type === 'boss' ? view(beside ? 10.6 : 10, -.45, 2.3, .9, 1.75) : view(beside ? 5.4 : 4.9, -.45, 1.45, .9, .95);
+for (const t in TYPES) button('#types', t, TYPES[t][0], () => { const c = crowd || type !== t && (lord(type) || lord(t)); type = t; crowd = false; press($('#crowd'), false); if (c) frame(); show(); });
 for (const [n, label] of MOTIONS) button('#motions', n, label, () => play(n));
 $('#crowd').onclick = e => { crowd = !crowd; press(e.target, crowd); if (crowd && once(motion)) motion = 'Walk'; frame(); show(); };
 $('#kagero').onclick = e => { beside = !beside; press(e.target, beside); frame(); show(); };
@@ -107,7 +111,7 @@ const at = new URLSearchParams(location.hash.slice(1)); if (TYPES[at.get('type')
 frame(); show(); const clock = new THREE.Clock(); let rest = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05) * rate; bodies.forEach(b => b.mixer.update(dt)); hero?.mixer.update(dt);
-  const a = bodies[0]?.acts[motion]; if (a && once(motion) && a.paused) { rest += dt; if (rest > (after(motion) === 'Idle' ? 0 : .9)) { rest = 0; play(after(motion)); } } else rest = 0;
+  const a = bodies[0]?.acts[motion]; wild?.update(dt, { rage: true, pos: bodies[0].o.position, state: motion === 'Howl' ? 'howl' : motion === 'Break' ? 'down' : motion === 'Death' ? 'dead' : '', t: a.time }, ACTS[motion], a.time); if (a && once(motion) && a.paused) { rest += dt; if (rest > (after(motion) === 'Idle' ? 0 : .9)) { rest = 0; play(after(motion)); } } else rest = 0;
   controls.update(); renderer.render(scene, camera);
 });
 window.__ready = () => bodies.length > 0;  // 自動チェック用
