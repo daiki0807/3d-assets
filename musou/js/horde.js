@@ -19,7 +19,7 @@ const BREAK = 1.9, WEAK = 1.5;  // 崩れている時間、隙と背中への威
 const ONCE = new Set(['Attack', 'Leap', 'Smash', 'Break', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp', 'Rise']), pick = a => a[Math.random() * a.length | 0], angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 /** 斬られた光り方と、ふちから燃えて消える表現を材質に足す */
-const cool = { value: 0 };  // 1 なら、光り方を青緑に（HAYATE の矢）
+const cool = { value: 0 };  // 光り方の色: 0 炎、1 青緑（HAYATE の矢）、2 紫（AETHER の槍）
 export function burnable(base) {
   const m = base.clone(), u = { flash: { value: 0 }, gone: { value: 0 }, warn: { value: 0 }, ward: { value: 0 }, cool }; m.userData.u = u;
   m.onBeforeCompile = s => {
@@ -31,8 +31,8 @@ export function burnable(base) {
       float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.), f.x), f.y), f.z); }`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       float near = length(vViewPosition); if (near < 3.4 && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584)))) > smoothstep(1.6, 3.4, near)) discard;  // カメラの手前にいる体は透かす
-      if (uGone > 0.) { float k = n3(vBody * 9.) * .65 + n3(vBody * 27.) * .35 - uGone * 1.15 + .1; if (k < 0.) discard; float e = 1. - smoothstep(0., .13, k); gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uGone * .7), mix(mix(vec3(.9, .16, .02), vec3(1., .78, .3), e), mix(vec3(.02, .36, .8), vec3(.55, 1., 1.), e), uCool), e); }
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(1., .72, .38), vec3(.45, .95, 1.), uCool), uFlash * .55);
+      if (uGone > 0.) { float k = n3(vBody * 9.) * .65 + n3(vBody * 27.) * .35 - uGone * 1.15 + .1; if (k < 0.) discard; float e = 1. - smoothstep(0., .13, k); gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uGone * .7), mix(mix(mix(vec3(.9, .16, .02), vec3(1., .78, .3), e), mix(vec3(.02, .36, .8), vec3(.55, 1., 1.), e), min(uCool, 1.)), mix(vec3(.30, .06, .85), vec3(.84, .66, 1.), e), max(uCool - 1., 0.)), e); }
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(mix(vec3(1., .72, .38), vec3(.45, .95, 1.), min(uCool, 1.)), vec3(.76, .58, 1.), max(uCool - 1., 0.)), uFlash * .55);
       float rim = 1. - abs(dot(normalize(normal), normalize(vViewPosition))); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .07, .02), uWarn * (.28 + .72 * rim * rim)); gl_FragColor.rgb += vec3(.62, .78, 1.) * uWard * rim * rim;`);
   };
   m.customProgramCacheKey = () => 'zombie-burn'; return m;
@@ -61,6 +61,8 @@ export function createHorde(scene, models, blobs) {
   };
   /** 宙にいる敵を、生死をとわず地面へたたき落とす */
   h.smash = (at, r) => { for (const z of all) if (z.state !== 'off' && z.pos.y > .3 && Math.hypot(z.pos.x - at.x, z.pos.z - at.z) < r) { z.up = -11; z.hang = 0; } };
+  /** at のまわり reach の中にいる敵を浮かせ、near の輪まで引き寄せる（毎コマ呼ぶ。傷はつかない）。大型は重いので、地面を引きずられる */
+  h.draw = (at, reach, near, high, dt) => { for (const z of all) { if (z.boss || !ready(z) || z.state === 'rise' && z.t < .6) continue; d.subVectors(at, z.pos).setY(0); const far = d.length(); if (far > reach) continue; d.divideScalar(far || 1); const big = z.kind === 'brute', v = THREE.MathUtils.clamp((far - near) * 4.5, -4, 11) * (big ? .3 : 1); if (big) { z.pos.addScaledVector(d, v * dt); continue; } if (z.state !== 'down' || z.now !== 'Blow') { enter(z, 'down'); play(z, 'Blow', .2, .8); } z.vel.lerp(d.multiplyScalar(v), 1 - Math.exp(-dt * 12)); z.hang = 0; z.up = (high * (.7 + .5 * (z.pace - .88) / .25) - z.pos.y) * 7; } };
   /** 斬る。power 威力、blow ふき飛ばす、swirl 左回りに巻きこむ強さ、lift 打ち上げる速さ、hang 頂点でとどまる秒数、
    *  way 構えた大型への効き方（'' はじかれる / 'break' 構えを崩す / 'pierce' 構えを無視する）。倒したら true。はじかれたら z.guarded が true になる */
   h.strike = (z, from, power, push, blow, swirl = 0, lift = 0, hang = 0, way = '') => {

@@ -1,10 +1,11 @@
-// KAGERO 無双・HAYATE 無双（試作）。斬る手ごたえと、大勢を出したときの重さを確かめるためのもの
+// KAGERO 無双・HAYATE 無双・AETHER 無双（試作）。斬る手ごたえと、大勢を出したときの重さを確かめるためのもの
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createHero } from './hero.js';
 import { HEROES } from './heroes.js';
 import { createBow, createGlow } from './bow.js';
+import { createGravity } from './gravity.js';
 import { createHorde, burnable, KINDS, SMASH } from './horde.js';
 import { createBoss, BOSS, BLADE } from './boss.js';
 import { createEffects } from './effects.js';
@@ -47,7 +48,7 @@ const sound = createSound(), input = createInput(canvas, $('#stick'), $('#knob')
 let hero, horde, fx, flame, bow, scenery, boss, ghost, createFlame; const dir = new THREE.Vector3(), look = new THREE.Vector3(), eye = new THREE.Vector3(), jolt = new THREE.Vector3(), angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 /** 前にいる近い敵へ、斬る向きを合わせる */
-function aim(yaw) { if (bow) return sight(yaw); let best = 9, to = yaw; for (const z of horde.all) { if (z.away || z.state === 'off' || z.state === 'dead') continue; const d = z.pos.distanceTo(hero.pos) - (z.boss ? .5 : 0), a = Math.atan2(z.pos.x - hero.pos.x, z.pos.z - hero.pos.z), off = Math.abs(angleTo(yaw, a)), s = d + off * 1.1; if (d < 4.2 && off < 1.9 && s < best) { best = s; to = a; } } return to; }
+function aim(yaw) { if (bow) return sight(yaw); let best = 9, to = yaw; for (const z of horde.all) { if (z.away || z.state === 'off' || z.state === 'dead') continue; const d = z.pos.distanceTo(hero.pos) - (z.boss ? .5 : 0), a = Math.atan2(z.pos.x - hero.pos.x, z.pos.z - hero.pos.z), off = Math.abs(angleTo(yaw, a)), s = d + off * 1.1; if (d < hero.kit.aim.near && off < hero.kit.aim.off && s < best) { best = s; to = a; } } return to; }
 /** 弓: 向いている先の敵へ。遠くより近く、ななめより正面を選ぶ。正面にいなければ、そばまで来た敵へふり向く */
 function sight(yaw) {
   const { near, off: wide } = hero.kit.aim; let best = 99, to = yaw; game.prey = null;
@@ -100,9 +101,9 @@ function bossCue(what, at, more) {
 /** ボスの一撃に巻きこまれたゾンビは吹き飛ぶ */
 function toss(at, r) { for (const z of horde.all) if (!z.boss && z.state !== 'off' && z.state !== 'dead' && z.state !== 'rise' && Math.hypot(z.pos.x - at.x, z.pos.z - at.z) < r) horde.strike(z, at, .5, 7, true, 0, 5, 0, 'pierce'); }
 /** 必殺技の着地。火柱の輪が広がり、とどいた順に敵を打ち上げる */
-function slam() { const at = new THREE.Vector3(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)).multiplyScalar(1.1).add(hero.pos).setY(0); game.quake = { at, r: 0, owed: 0, k: 1, m: hero.moves.special, hit: new Set() }; fx.crack(at, 5.2); fx.ring(at, 8.5); flame.erupt(at, .3, 34, 1.25); sound.slam(); game.stop = .15; game.shake = 1.7; game.flash = 1; }
+function slam() { const at = new THREE.Vector3(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)).multiplyScalar(1.1).add(hero.pos).setY(0); game.quake = { at, r: 0, owed: 0, k: 1, m: hero.moves.special, hit: new Set() }; fx.crack(at, 5.2, true); fx.ring(at, 8.5); flame.erupt(at, .3, 34, 1.25); sound.slam(); game.stop = .15; game.shake = 1.7; game.flash = 1; }
 /** 空中斬りの着地。必殺技の輪を小さくしたもの。浮いている敵は地面へたたき落とす */
-function thud() { const at = new THREE.Vector3(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)).multiplyScalar(1).add(hero.pos).setY(0); game.quake = { at, r: 0, owed: 0, k: .45, m: { reach: 3.4, power: 2, push: 6 }, hit: new Set() }; horde.smash(at, 4); fx.crack(at, 2.3); fx.ring(at, 3.8); flame.erupt(at, .2, 12, .8); game.stop = .09; game.shake = 1;
+function thud() { const at = new THREE.Vector3(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)).multiplyScalar(1).add(hero.pos).setY(0); game.quake = { at, r: 0, owed: 0, k: .45, m: { reach: 3.4, power: 2, push: 6 }, hit: new Set() }; horde.smash(at, 4); fx.crack(at, 2.3, true); fx.ring(at, 3.8); flame.erupt(at, .2, 12, .8); game.stop = .09; game.shake = 1;
   sound.thud(); }
 function quake(dt) {
   const q = game.quake, m = q?.m; if (!q) return; q.r += dt * 17; q.owed += dt * (150 + q.r * 26) * q.k; const n = Math.floor(q.owed); q.owed -= n; flame.erupt(q.at, q.r, n, (1.1 - q.r / m.reach * .55) * (.4 + .6 * q.k)); let hits = 0, kill = 0;
@@ -117,7 +118,7 @@ function blaze(dt) {
 }
 function burnPath(q, dt) {
   if (q.open) { q.len = Math.max(.1, hero.pos.distanceTo(q.from)); fx.streak(q.from, q.dir, q.len); if (hero.move === 'dash' && hero.swingId === q.id && hero.clock < PASS()) return; q.open = false; }
-  if ((q.wait -= dt) > 0) return; const was = q.lit; if (!was) bow ? sound.gust() : sound.blaze(); q.lit = Math.min(q.len, was + dt * 26); for (let s = Math.ceil(was / .32) * .32; s < q.lit; s += .32) flame.erupt(dir.copy(q.from).addScaledVector(q.dir, s), .1, 3, .72); let hits = 0, kill = 0;
+  if ((q.wait -= dt) > 0) return; const was = q.lit; if (!was) bow || hero.kit.fist ? sound.gust() : sound.blaze(); q.lit = Math.min(q.len, was + dt * 26); for (let s = Math.ceil(was / .32) * .32; s < q.lit; s += .32) flame.erupt(dir.copy(q.from).addScaledVector(q.dir, s), .1, 3, .72); let hits = 0, kill = 0;
   for (const z of horde.all) { if (z.away || z.state === 'off' || z.state === 'dead') continue; const x = z.pos.x - q.from.x, w = z.pos.z - q.from.z, s = x * q.dir.x + w * q.dir.z, side = Math.abs(x * q.dir.z - w * q.dir.x); if (s > q.lit || s <= was && was > 0 || s < -.8 || side > (q.hit.has(z) ? 3.2 : .7) + z.k.r) continue; hits++; eye.copy(q.from).addScaledVector(q.dir, s - .5); if (horde.strike(z, eye, q.hit.has(z) ? 2 : 1, 5.5, true, 0, 4 + Math.random() * 1.6, 0, 'pierce')) kill++; fx.hit(z, dir.subVectors(z.pos, eye).setY(0).normalize(), true); }
   if (hits) { tally(hits, kill); hero.gauge = Math.min(100, hero.gauge + hits * 1.5 + kill * 2); game.shake = Math.min(1, game.shake + .3); game.stop = Math.max(game.stop, .03);
     sound.hit(hits, 'dash'); }
@@ -149,7 +150,7 @@ function update(dt) {
   if (game.stop > 0) { held.attack ||= want.attack; held.special ||= want.special; held.dodge ||= want.dodge; held.rise ||= want.rise; want.attack = want.special = want.dodge = want.rise = false; } else for (const k in held) { want[k] ||= held[k]; held[k] = false; }
   if (game.shove.lengthSq() > .05) { hero.pos.addScaledVector(game.shove, dt); game.shove.multiplyScalar(Math.exp(-dt * 5)); }
   if (game.phase !== 'play') Object.assign(want, { x: 0, z: 0, attack: false, special: false, dodge: false, rise: false }); const rolled = hero.dodge > 0, live = hero.update(dt, want, aim, LIMIT); if (!rolled && hero.dodge > 0) sound.dodge();
-  if (hero.swingId !== lastSwing) { lastSwing = hero.swingId; if (hero.move === 'special') { bow ? sound.draw() : sound.charge(); horde.repel(hero.pos, 3.6, 17); fx.ring(hero.pos, 4); game.shake = .5; } else { if (hero.move === 'rise') game.burst = true; if (!bow) sound.swing(hero.move); else if (hero.move === 'rise' || hero.move === 'dash') sound.gust(); } } if (live) swing(live); if (hero.loosed) loose(); else if (hero.landed && !bow) { if (hero.move === 'air') thud(); else slam(); } quake(dt); bow?.update(dt);
+  if (hero.swingId !== lastSwing) { lastSwing = hero.swingId; if (hero.move === 'special') { bow ? sound.draw() : sound.charge(); if (!hero.kit.fist) horde.repel(hero.pos, 3.6, 17); fx.ring(hero.pos, 4); game.shake = .5; } else { if (hero.move === 'rise') game.burst = true; if (hero.kit.fist) sound.punch(); else if (!bow) sound.swing(hero.move); else if (hero.move === 'rise' || hero.move === 'dash') sound.gust(); } } if (live) swing(live); if (hero.loosed) loose(); else if (hero.landed && !bow) { if (hero.move === 'air') thud(); else slam(); } quake(dt); bow?.update(dt);
   if (game.burst && hero.clock >= hero.moves.rise.hit[0]) { game.burst = false; if (hero.move === 'rise') { const at = dir.set(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)).multiplyScalar(.9).add(hero.pos).setY(0).clone(); flame.erupt(at, .15, 14, 1.25); fx.ring(at, 3); game.shake = Math.max(game.shake, .45); } }
   blaze(dt); fx.marks(game.phase === 'play' ? horde.all.filter(z => z.state === 'smash' && z.t < SMASH.hit) : [], SMASH);
   const big = hero.move === 'special' ? hero.clock : -1, tense = big >= 0 && big < hero.moves.special.impact;  // ためから着地まで
@@ -177,14 +178,14 @@ function frame(now) {
 }
 
 // 主人公。選ばれたときに読み込み、2回目からは使い回す
-const cast = {}; let picked = 0;
-function enlist(id, gltf) { const kit = HEROES[id], h = createHero(scene, gltf, kit), b = kit.blade ? null : createBow(scene, gltf.scene, horde, fx, pierced); h.reset(); return { hero: h, bow: b, flame: b ? createGlow(b, fx) : createFlame(scene, gltf.scene) }; }
+const cast = {}, fetchHero = async kit => { const [gltf, moves] = await Promise.all([load(kit.model), kit.motions && load(kit.motions)]); if (moves) gltf.animations = moves.animations; return gltf; }; let picked = 0;  // motions: 動きだけを別のファイルに分けた主人公
+function enlist(id, gltf) { const kit = HEROES[id], h = createHero(scene, gltf, kit), b = kit.blade ? null : createBow(scene, gltf.scene, horde, fx, pierced); h.reset(); return { hero: h, bow: b, flame: kit.fist ? createGravity(scene, h, horde, fx, createFlame(scene, gltf.scene, { ghost: true, wave: false })) : b ? createGlow(b, fx) : createFlame(scene, gltf.scene, kit.weapon && { ...kit.weapon, grip: new THREE.Vector3(...kit.weapon.grip), blade: new THREE.Vector3(...kit.weapon.blade).normalize() }) }; }
 function take(id) {
-  const kit = HEROES[id]; for (const c of Object.values(cast)) { c.hero.root.visible = false; c.flame.burn = false; c.bow?.clear(); } ({ hero, bow, flame } = cast[id]); hero.root.visible = true; hero.reset(); lastSwing = hero.swingId; game.prey = null; game.quake = null; game.paths = []; game.dashId = -1; fx.clear();
-  fx.cool = !!kit.cool; horde.cool.value = kit.cool; document.body.dataset.hero = id; document.title = `${kit.name} 無双（試作）`; $('#title').textContent = `${kit.name} 無双`; $('#lead').textContent = kit.lead; $('#help').innerHTML = kit.help; for (const e of document.querySelectorAll('[data-key]')) e.textContent = kit.keys[e.dataset.key]; $('[data-act=attack]').textContent = kit.act; $('[data-act=rise]').textContent = kit.rise; $('#go').textContent = $('#again').hidden ? 'はじめる' : 'はじめから'; $(`[name=hero][value=${id}]`).checked = true;
+  const kit = HEROES[id]; for (const c of Object.values(cast)) { c.hero.root.visible = false; c.flame.burn = false; c.flame.rest?.(); c.bow?.clear(); } ({ hero, bow, flame } = cast[id]); hero.root.visible = true; hero.reset(); lastSwing = hero.swingId; game.prey = null; game.quake = null; game.paths = []; game.dashId = -1; fx.clear();
+  fx.cool = kit.cool; horde.cool.value = kit.cool; document.body.dataset.hero = id; document.title = `${kit.name} 無双（試作）`; $('#title').textContent = `${kit.name} 無双`; $('#lead').textContent = kit.lead; $('#help').innerHTML = kit.help; for (const e of document.querySelectorAll('[data-key]')) e.textContent = kit.keys[e.dataset.key]; $('[data-act=attack]').textContent = kit.act; $('[data-act=rise]').textContent = kit.rise; $('#go').textContent = $('#again').hidden ? 'はじめる' : 'はじめから'; $(`[name=hero][value=${id}]`).checked = true;
 }
 async function choose(id) {
-  const mine = ++picked; if (!cast[id]) { $('#go').disabled = $('#again').disabled = true; $('#load').textContent = '読み込んでいます…'; $('#load').hidden = false; try { const gltf = await load(HEROES[id].model); if (!cast[id]) { cast[id] = enlist(id, gltf); cast[id].hero.root.visible = false; } } catch (e) { console.error(e); if (mine === picked) { $('#load').textContent = '読み込めませんでした。もう一度選んでください。'; $(`[name=hero][value=${document.body.dataset.hero}]`).checked = true; $('#go').disabled = $('#again').disabled = false; } return; } }
+  const mine = ++picked; if (!cast[id]) { $('#go').disabled = $('#again').disabled = true; $('#load').textContent = '読み込んでいます…'; $('#load').hidden = false; try { const gltf = await fetchHero(HEROES[id]); if (!cast[id]) { cast[id] = enlist(id, gltf); cast[id].hero.root.visible = false; } } catch (e) { console.error(e); if (mine === picked) { $('#load').textContent = '読み込めませんでした。もう一度選んでください。'; $(`[name=hero][value=${document.body.dataset.hero}]`).checked = true; $('#go').disabled = $('#again').disabled = false; } return; } }
   if (mine !== picked) return; take(id); renderer.compile(scene, camera); $('#load').hidden = true; $('#go').disabled = $('#again').disabled = false;
 }
 document.querySelectorAll('[name=hero]').forEach(e => e.addEventListener('change', () => { if (game.phase !== 'load' && game.phase !== 'play') choose(e.value); else $(`[name=hero][value=${document.body.dataset.hero || 'kagero'}]`).checked = true; }));
@@ -199,7 +200,7 @@ document.querySelectorAll('[name=crowd]').forEach(e => e.addEventListener('chang
 }
 $('#go').addEventListener('click', () => begin(false)); $('#again').addEventListener('click', () => begin(true)); $('#mute').addEventListener('click', e => { sound.on = !sound.on; e.target.textContent = sound.on ? '音 ON' : '音 OFF'; e.target.setAttribute('aria-pressed', !sound.on); canvas.focus(); });
 try {
-  const asked = new URLSearchParams(location.search).get('hero'), first = Object.hasOwn(HEROES, asked) ? asked : 'kagero', names = Object.keys(KINDS), [flames, model, zombies, lord, nature] = await Promise.all([import(BASE + 'kagero/flame.js'), load(HEROES[first].model), Promise.all(names.map(n => load(`zombies/models/zombie_${n}_far.glb`))), load('zombies/models/zombie_boss_far.glb'), Promise.all(['sakura_tree', 'cedar_tree', 'mossy_boulder', 'grass_tuft'].map(n => load(`nature/models/nature_${n}.glb`)))]);
+  const asked = new URLSearchParams(location.search).get('hero'), first = Object.hasOwn(HEROES, asked) ? asked : 'kagero', names = Object.keys(KINDS), [flames, model, zombies, lord, nature] = await Promise.all([import(BASE + 'kagero/flame.js'), fetchHero(HEROES[first]), Promise.all(names.map(n => load(`zombies/models/zombie_${n}_far.glb`))), load('zombies/models/zombie_boss_far.glb'), Promise.all(['sakura_tree', 'cedar_tree', 'mossy_boulder', 'grass_tuft'].map(n => load(`nature/models/nature_${n}.glb`)))]);
   createFlame = flames.createFlame; horde = createHorde(scene, Object.fromEntries(names.map((n, i) => [n, zombies[i]]))); fx = createEffects(scene); horde.onLeap = lunge; horde.onBrute = brute; boss = createBoss(scene, lord, burnable); boss.on = bossCue; boss.onBite = bite; ghost = createFlame(scene, lord.scene, BLADE); scenery = build(nature); cast[first] = enlist(first, model); take(first); horde.fill(30); game.shove = new THREE.Vector3(); horde.all.slice(0, 14).forEach(z => horde.spawn(z, hero.pos, LIMIT, 5, 10)); look.set(0, 1.15, 0); update(.01); boss.root.visible = true; renderer.compile(scene, camera); boss.root.visible = false; game.phase = 'title'; $('#load').hidden = true; $('#go').hidden = false; $('#go').focus();
   window.__game = { game, get hero() { return hero; }, get bow() { return bow; }, horde, boss, begin, input, update, renderer, render: () => renderer.render(scene, camera) };  // 自動チェック用
 } catch (e) { console.error(e); $('#load').textContent = '読み込めませんでした。ページを開き直してください。'; }

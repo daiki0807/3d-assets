@@ -23,6 +23,28 @@ const HAYATE = {
   special: { clip: 'SkyShot', from: 0, to: 2.35, rate: 1, hit: [9, 9], lunge: 1, fade: .1, steer: .9, loose: 1.405, shot: { rain: true, count: 64, reach: 9.5, power: 12, push: 3 }, impact: 1.405, chain: 1.84, next: 'cut1' },
 };
 
+// 槍の技: 刀より遠くまで届き、ひと振りは少しおそい。払いは石突きの近くを持って振る
+const AETHER = {
+  cut1: { clip: 'Sweep', from: .05, to: 1.03, rate: 1.2, hit: [.30, .44], lunge: 1.2, reach: 3.3, arc: 1.15, power: 1, push: 3.6, chain: .53, free: .68, next: 'cut2' },
+  cut2: { clip: 'Return', from: 0, to: 1.03, rate: 1.2, hit: [.24, .38], lunge: 1.2, reach: 3.4, arc: 1.15, power: 1, push: 4.6, chain: .49, free: .66, next: 'spin' },
+  spin: { clip: 'Whirl', from: 0, to: 1.28, rate: 1.12, hit: [.20, .62], sweep: true, lunge: 1, reach: 3.7, arc: Math.PI, power: 2, push: 8.5, blow: true, chain: .78, free: .92, next: 'cut1' },
+  dash: { clip: 'Lunge', from: 0, to: 1.18, rate: 1, hit: [.13, .46], through: true, lunge: 1, reach: 2.6, arc: 1.5, power: 1, push: 2, chain: .68, free: .80, next: 'cut1' },
+  rise: { clip: 'Vault', from: 0, to: 1.5, rate: 1.05, hit: [.24, .42], lunge: 1, reach: 3.3, arc: 1.3, power: 1, push: 0, blow: true, lift: 8, sky: [.24, 1.12], chain: .6, until: .92, free: 1.2, next: 'air' },
+  air: { clip: 'Dive', from: 0, to: 1.28, rate: 1, hit: [.08, .30], aloft: true, lunge: 1, impact: .62, reach: 3.3, arc: Math.PI, power: 1, push: .6, blow: true, lift: 2.6, sky: [0, .62], chain: .9, free: .98, next: 'cut1' },
+  special: { clip: 'Skyfall', from: 0, to: 2.45, rate: 1, hit: [9, 9], lunge: 1, fade: .1, steer: .85, impact: 1.5, reach: 8, power: 12, push: 9, blow: true, chain: 2.06, free: 2.12, next: 'cut1' },
+};
+
+// 格闘の技: 届く距離は短いが、次の技へつながるのが早い。必殺は、まわりの敵を重力で浮かせて引き寄せてからたたきつける（gravity.js）
+const GRAVIS = {
+  cut1: { clip: 'Straight', from: 0, to: .82, rate: 1.25, hit: [.17, .28], lunge: 1.4, reach: 2.5, arc: 1.0, power: 1, push: 3.4, chain: .38, free: .54, next: 'cut2' },
+  cut2: { clip: 'Hook', from: 0, to: .86, rate: 1.25, hit: [.16, .27], lunge: 1.4, reach: 2.6, arc: 1.15, power: 1, push: 4.6, chain: .38, free: .56, next: 'spin' },
+  spin: { clip: 'Round', from: 0, to: 1.08, rate: 1.12, hit: [.25, .42], lunge: 1, reach: 2.9, arc: Math.PI, power: 2, push: 9, blow: true, chain: .62, free: .76, next: 'cut1' },
+  dash: { clip: 'Strike', from: 0, to: 1.18, rate: 1, hit: [.13, .46], through: true, lunge: 1, reach: 2.1, arc: 1.75, power: 1, push: 2, chain: .68, free: .80, next: 'cut1' },
+  rise: { clip: 'Upper', from: 0, to: 1.5, rate: 1.05, hit: [.24, .42], lunge: 1, reach: 2.9, arc: 1.3, power: 1, push: 0, blow: true, lift: 8, sky: [.24, 1.12], chain: .6, until: .92, free: 1.2, next: 'air' },
+  air: { clip: 'Meteor', from: 0, to: 1.28, rate: 1, hit: [.08, .30], aloft: true, lunge: 1, impact: .62, reach: 3, arc: Math.PI, power: 1, push: .6, blow: true, lift: 2.6, sky: [0, .62], chain: .9, free: .98, next: 'cut1' },
+  special: { clip: 'Collapse', from: 0, to: 2.48, rate: 1, hit: [9, 9], lunge: 1, fade: .1, steer: .85, impact: 1.5, reach: 8, power: 12, push: 9, blow: true, chain: 2.06, free: 2.12, next: 'cut1' },
+};
+
 const dl = a => a.map(([k, t, touch]) => `<dt class="${touch ? 'touch' : 'mouse'}">${k}</dt><dd class="${touch ? 'touch' : 'mouse'}">${t}</dd>`).join('');
 const help = (act, rise, riseText) => dl([['WASD・矢印', '動く'], ['左クリック・J', `${act}（押しっぱなしで連続）`], ['F・L', riseText], ['スペース', '回避'], ['E・K', '必殺（ゲージ満タンのとき）'], ['右ドラッグ・Q・R', '見回す'], ['H', '遊んでいる間の、操作の表示を出す・消す'],
   ['左のスティック', '動く', 1], [act, '押しっぱなしで連続', 1], [rise, riseText, 1], ['回避', 'すばやくかわす', 1], ['必殺', 'ゲージ満タンのとき', 1], ['画面をなぞる', '見回す', 1]]);
@@ -32,4 +54,10 @@ export const HEROES = {
     lead: '押し寄せるゾンビを斬りまくる、試作版。続けて斬ると3回目は回転斬り、走りこんで斬ると突進斬りになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('斬る', '打上', '打ち上げ（続けて斬ると空中斬り）') },
   hayate: { name: 'HAYATE', moves: HAYATE, clips: ['Shoot', 'Dash', 'Leap', 'AirShot', 'SkyShot'], model: 'hayate/Hayate.glb', blade: false, cool: 1, aim: { near: 17, off: 1.05 }, back: 1.3, act: '射る', rise: '跳ぶ', keys: { act: '射る', run: '走って 射る', dash: '突進', up: '跳んで巻き上げ' }, press: '今のうちに射ぬけ', tip: '射どき',
     lead: '押し寄せるゾンビを光の矢で射ぬく、試作版。矢は敵を貫き、続けて射ると3回目は扇射ちになる。走りこんで射ると突進。囲まれたら跳んで巻き上げ、空中から射落とす。大型の構えは矢をはじくので、跳んで崩すか、背中をねらう。赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('射る', '跳ぶ', '跳んで敵を巻き上げる（続けて射ると空中射ち）') },
+  // smooth: 動きのつなぎ目・走り出し・止まり・向き直りを、なめらかにする（hero.js）。weapon: 光をまとう刃の場所（骨と、体の座標での握り・向き。blender/aether_rig.py と同じ）
+  aether: { name: 'AETHER', moves: AETHER, clips: ['Sweep', 'Return', 'Whirl', 'Lunge', 'Vault', 'Dive', 'Skyfall', 'Evade'], model: 'aether/Aether.glb', blade: true, smooth: true, cool: 2, weapon: { bone: 'Glaive', grip: [-.223, .838, .008], blade: [-.26, -.62, .76], root: .56, tip: 1.18, size: .85, violet: true }, aim: { near: 5, off: 1.9 }, back: .5, act: '払う', rise: '打上', keys: { act: '払う', run: '走って 払う', dash: '突進突き', up: '打ち上げ' }, press: '今のうちに突きこめ', tip: '突きどき',
+    lead: '押し寄せるゾンビを光る槍でなぎ払う、試作版。刀より遠くまで届き、続けて払うと3回目は一回転のなぎ払い、走りこんで払うと突進突きになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('払う', '打上', '打ち上げ（続けて払うと、空中で回して突き下ろす）') },
+  // fist: 武器を持たず、両手と蹴り足に重力の光をまとう（gravity.js）。motions: 動きだけのファイル（モデルは街などでも使うので変えない）
+  gravis: { name: 'GRAVIS', moves: GRAVIS, clips: ['Straight', 'Hook', 'Round', 'Strike', 'Upper', 'Meteor', 'Collapse', 'Evade'], model: 'gravis/Gravis.glb', motions: 'gravis/Fight.glb', blade: true, fist: true, smooth: true, cool: 1, aim: { near: 4.2, off: 1.9 }, back: 0, act: '打つ', rise: '打上', keys: { act: '打つ', run: '走って 打つ', dash: '飛びこみ', up: '打ち上げ' }, press: '今のうちに打ちこめ', tip: '打ちどき',
+    lead: '押し寄せるゾンビを、重力をまとった拳と蹴りで打ちくだく、試作版。届く距離は短いが、技のつながりが早い。続けて打つと3回目は回し蹴り、走りこんで打つと飛びこみパンチになる。必殺は、まわりの敵を浮かせて引き寄せ、まとめて地面へたたきつける。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。', help: help('打つ', '打上', '打ち上げ（続けて打つと、空中からたたきつける）') },
 };

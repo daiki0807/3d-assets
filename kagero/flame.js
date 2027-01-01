@@ -13,7 +13,7 @@ const NOISE = `
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
 float fbm(vec2 p) { return noise(p) * .55 + noise(p * 2.03 + 7.1) * .29 + noise(p * 4.1 + 3.7) * .16; }
-`, FIRE = 'vec3 fire(float x) { x = clamp(x, 0., 1.); vec3 c = mix(vec3(.34, .02, .01), vec3(.93, .20, .02), smoothstep(.0, .34, x)); c = mix(c, vec3(1., .56, .08), smoothstep(.28, .62, x)); return mix(c, vec3(1., .95, .70), smoothstep(.62, 1., x)); }', GHOST = 'vec3 fire(float x) { x = clamp(x, 0., 1.); vec3 c = mix(vec3(.01, .05, .22), vec3(.03, .30, .78), smoothstep(.0, .34, x)); c = mix(c, vec3(.18, .74, .98), smoothstep(.28, .62, x)); return mix(c, vec3(.82, 1., .98), smoothstep(.62, 1., x)); }';
+`, FIRE = 'vec3 fire(float x) { x = clamp(x, 0., 1.); vec3 c = mix(vec3(.34, .02, .01), vec3(.93, .20, .02), smoothstep(.0, .34, x)); c = mix(c, vec3(1., .56, .08), smoothstep(.28, .62, x)); return mix(c, vec3(1., .95, .70), smoothstep(.62, 1., x)); }', GHOST = 'vec3 fire(float x) { x = clamp(x, 0., 1.); vec3 c = mix(vec3(.01, .05, .22), vec3(.03, .30, .78), smoothstep(.0, .34, x)); c = mix(c, vec3(.18, .74, .98), smoothstep(.28, .62, x)); return mix(c, vec3(.82, 1., .98), smoothstep(.62, 1., x)); }', VIOLET = 'vec3 fire(float x) { x = clamp(x, 0., 1.); vec3 c = mix(vec3(.07, .01, .24), vec3(.34, .08, .86), smoothstep(.0, .34, x)); c = mix(c, vec3(.62, .36, 1.), smoothstep(.28, .62, x)); return mix(c, vec3(.95, .88, 1.), smoothstep(.62, 1., x)); }';
 let tint = FIRE;
 const material = (uniforms, vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: NOISE + tint + fragmentShader, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
@@ -45,9 +45,9 @@ function sprites(count, uniforms, fragment) {
   };
 }
 
-/** o を書くと、ほかの武器にも付けられる: bone 手の骨、grip と blade 握りの位置と刃の向き（体の座標）、root と tip 刃の始まりと先、size 炎の大きさ、ghost 青い鬼火にする、wave: false で斬撃を飛ばさない */
-export function createFlame(scene, hero, { bone = 'HandL', grip = GRIP, blade = BLADE, root: near = ROOT, tip: end = TIP, size: big = 1, ghost = false, wave = true } = {}) {
-  tint = ghost ? GHOST : FIRE; let hand, root, tip; const time = { value: 0 }, level = { value: 0 }, group = new THREE.Group(); scene.add(group);
+/** o を書くと、ほかの武器にも付けられる: bone 手の骨、grip と blade 握りの位置と刃の向き（体の座標）、root と tip 刃の始まりと先、size 炎の大きさ、ghost 青い鬼火にする、violet 紫の光にする、wave: false で斬撃を飛ばさない */
+export function createFlame(scene, hero, { bone = 'HandL', grip = GRIP, blade = BLADE, root: near = ROOT, tip: end = TIP, size: big = 1, ghost = false, violet = false, wave = true } = {}) {
+  tint = ghost ? GHOST : violet ? VIOLET : FIRE; let hand, root, tip; const time = { value: 0 }, level = { value: 0 }, group = new THREE.Group(); scene.add(group);
   hero.traverse(o => {
     if (!o.isSkinnedMesh) return; const i = o.skeleton.bones.findIndex(b => b.name === bone); if (i < 0 || hand) return;
     hand = o.skeleton.bones[i]; const at = d => grip.clone().addScaledVector(blade, d).applyMatrix4(o.skeleton.boneInverses[i]); root = at(near); tip = at(end);
@@ -90,12 +90,12 @@ export function createFlame(scene, hero, { bone = 'HandL', grip = GRIP, blade = 
     }`)), arc = crescent(tg, { value: -1 }); arc.frustumCulled = false; arc.renderOrder = 3;
   // 前へ飛ぶ斬撃。斬り終わりに、軌道の形を写しとって飛ばす
   const waves = [0, 1, 2].map(() => { const g = new THREE.BufferGeometry(), old = { value: 0 }; g.setAttribute('position', tPos.clone()); g.setAttribute('info', tInfo.clone()); g.setIndex(tIdx); const mesh = crescent(g, old); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false; group.add(mesh); return { mesh, old, age: 9, dir: new THREE.Vector3(), mid: new THREE.Vector3(), foot: new THREE.Vector3(), owed: 0 }; });
-  const light = new THREE.PointLight(ghost ? 0x3f9dff : 0xff7a26, 0, 5.5, 1.6); group.add(arc, wrap, puffs.mesh, sparks.mesh, light);
+  const light = new THREE.PointLight(ghost ? 0x3f9dff : violet ? 0x8a4dff : 0xff7a26, 0, 5.5, 1.6); group.add(arc, wrap, puffs.mesh, sparks.mesh, light);
 
   const A = new THREE.Vector3(), B = new THREE.Vector3(), A0 = new THREE.Vector3(), B0 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), d0 = new THREE.Vector3(), d1 = new THREE.Vector3(), at = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3(), view = new THREE.Vector3(), axis = new THREE.Vector3(), swing = new THREE.Vector3();
   const trail = []; let fresh = true, owed = 0, nextWave = 0, across = new THREE.Vector3(), length = 0, flash = 0, hot = false;
   const api = {
-    burn: false, ring: false, cut: true, charge: 0, level: 0, flash: 0, shock: 0,
+    burn: false, ring: false, cut: true, charge: 0, level: 0, flash: 0, shock: 0, light,
     /** 刀の先のほうの位置 */
     tip() { return hand.localToWorld(v.copy(root).lerp(tip, .7)).clone(); },
     /** 地面の輪（中心 at、半径 r）から、n 本の火柱を噴き上げる */
