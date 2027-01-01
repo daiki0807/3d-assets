@@ -12,8 +12,9 @@
 </script>
 <style>
 * { box-sizing: border-box; }
+html, body { height: 100%; }
 body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; color: #eef0e6; background: #2b2f31; }
-canvas { display: block; touch-action: none; cursor: grab; }
+canvas { position: fixed; inset: 0; display: block; touch-action: none; cursor: grab; }
 header { position: absolute; left: max(4vw, 16px); top: max(3vh, 14px); max-width: 44vw; pointer-events: none; text-shadow: 0 1px 4px #000a; }
 h1 { margin: 0 0 4px; font-size: clamp(22px, 3.4vw, 36px); }
 header p { margin: 0; font-size: 13px; line-height: 1.6; }
@@ -54,7 +55,7 @@ const rim = new THREE.DirectionalLight(0xa9c8ff, 1.7); rim.position.set(3, 3, -5
 const shade = r => { Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: .5, far: 30 }); key.shadow.camera.updateProjectionMatrix(); };
 const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: 0x6a6e6a, roughness: .95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const camera = new THREE.PerspectiveCamera(32, 1, .05, 80), controls = new OrbitControls(camera, renderer.domElement); Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: .9, maxDistance: 16, maxPolarAngle: Math.PI / 2 - .02 });
-function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+function resize() { const { clientWidth: w, clientHeight: h } = document.documentElement; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }  // innerWidth は、スマホでは描画面がはみ出した分まで含むことがある
 addEventListener('resize', resize); resize();
 function view(d, x, y, z, ty) { const k = Math.max(1, 1.05 / camera.aspect); controls.target.set(0, ty, 0); camera.position.set(x * d * k, y, z * d * k); controls.update(); }
 
