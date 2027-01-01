@@ -39,7 +39,7 @@ export function burnable(base, same /* 別の姿と、光り方・燃え方を�
 }
 
 export function createHorde(scene, models, blobs) {
-  const all = [], spare = [], h = { all, alive: 0, most: 5 /* いちどに襲ってくる数 */, pace: 1 /* 次に大技を出すまでの間（大きいほど長い） */, attackers: 0, leapers: 0, smashers: 0, pass: false, cool, onLeap: null, onBrute: null }, was = new THREE.Vector3(), go = new THREE.Vector3(), d = new THREE.Vector3();
+  const all = [], spare = [], h = { all, alive: 0, most: 5 /* いちどに襲ってくる数 */, pace: 1 /* 次に大技を出すまでの間（大きいほど長い） */, attackers: 0, leapers: 0, smashers: 0, pass: false, cool, onLeap: null, onBrute: null, boost: null /* 札: 威力を変える */, onKill: null /* 札: 倒したとき */ }, was = new THREE.Vector3(), go = new THREE.Vector3(), d = new THREE.Vector3();
   function make(kind) {
     const k = KINDS[kind], src = models[kind], root = clone(src.scene), mixer = new THREE.AnimationMixer(root), acts = {}; let u; root.visible = false; scene.add(root);
     root.traverse(o => { if (o.isMesh) { o.material = burnable(o.material); u = o.material.userData.u; o.frustumCulled = false; o.castShadow = true; } });
@@ -66,13 +66,13 @@ export function createHorde(scene, models, blobs) {
   /** 斬る。power 威力、blow ふき飛ばす、swirl 左回りに巻きこむ強さ、lift 打ち上げる速さ、hang 頂点でとどまる秒数、
    *  way 構えた大型への効き方（'' はじかれる / 'break' 構えを崩す / 'pierce' 構えを無視する）。倒したら true。はじかれたら z.guarded が true になる */
   h.strike = (z, from, power, push, blow, swirl = 0, lift = 0, hang = 0, way = '') => {
-    if (z.boss) { z.guarded = false; return z.strike(power, way); }
+    if (h.boost) power = h.boost(power); if (z.boss) { z.guarded = false; return z.strike(power, way); }
     const turned = Math.abs(angleTo(z.yaw, Math.atan2(from.x - z.pos.x, from.z - z.pos.z))), front = turned < GUARD.arc; z.guarded = z.state === 'guard' && front && way === '';
     if (z.guarded) { z.blocks++; z.u.ward.value = 2.2; d.subVectors(z.pos, from).setY(0).normalize(); z.vel.copy(d).multiplyScalar(.9); h.onBrute?.(z, 'block'); return false; }
     const open = z.state === 'break' || z.state === 'smash' && z.t > SMASH.hit || z.state === 'guard' && !front; if (open) power *= WEAK; const keep = z.state === 'break' || z.state === 'smash' || z.state === 'guard';
     d.subVectors(z.pos, from).setY(0); d.set(d.x + d.z * swirl, 0, d.z - d.x * swirl); if (d.lengthSq() < .01) d.set(Math.random() - .5, 0, Math.random() - .5); d.normalize(); z.hp -= power; z.u.flash.value = 1; const big = z.kind === 'brute', dead = z.hp <= 0; z.up = big && !dead ? 0 : lift * (big ? .6 : 1); z.hang = hang; blow ||= z.state === 'leap';  // 飛んでいる相手は撃ち落とす
     if (!keep || dead) z.yaw = Math.atan2(-d.x, -d.z); z.vel.copy(d).multiplyScalar(push * (big ? .3 : 1) * (.8 + Math.random() * .4));
-    if (dead) { enter(z, 'dead'); const fly = blow || Math.random() < .35; if (fly) z.vel.multiplyScalar(big ? 2 : 1.15); play(z, fly ? 'Blow' : pick(['DeathBack', 'DeathBack', 'DeathFront']), .05, fly ? 1.05 : 1.35); return true; }
+    if (dead) { h.onKill?.(z); enter(z, 'dead'); const fly = blow || Math.random() < .35; if (fly) z.vel.multiplyScalar(big ? 2 : 1.15); play(z, fly ? 'Blow' : pick(['DeathBack', 'DeathBack', 'DeathFront']), .05, fly ? 1.05 : 1.35); return true; }
     if (big && z.state === 'guard' && way) { z.poise = 0; enter(z, 'break'); play(z, 'Break', .05); h.onBrute?.(z, 'break'); return false; }
     if (big && keep) return false;  // 大振りの途中と、崩れているあいだは、斬られてものけぞらない
     if (big) { z.poise += power; if (z.poise >= 4 && z.state !== 'rise') { z.poise = 0; enter(z, 'hit'); play(z, 'Hit', .05, .9); z.rest = Math.min(z.rest, .6); } return false; }

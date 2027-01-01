@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>KAGERO 無双（試作）</title>
-<meta name="claude:search" content="鎧武者の剣士KAGERO、弓使いのHAYATE、槍使いのAETHER、重力の拳で戦うGRAVISから1人を選び、月夜の桜の野原で押し寄せるゾンビの群れと戦う3Dアクションゲームの試作。三国無双のような一対多の戦いで、決まった数を倒すと、大太刀を持つ武者のボス「骸大将」が現れる。キーボード、マウス、タッチで遊べる。" />
+<meta name="claude:search" content="鎧武者の剣士KAGERO、弓使いのHAYATE、槍使いのAETHER、重力の拳で戦うGRAVISから1人を選び、月夜の荒れた神社で押し寄せるゾンビの群れと戦う3Dアクションゲームの試作。三国無双のような一対多の戦いで、決まった数を倒すと、大太刀を持つ武者のボス「骸大将」が現れる。キーボード、マウス、タッチで遊べる。" />
 <link rel="stylesheet" href="./style.css" />
 <script type="importmap">
 { "imports": {
@@ -20,6 +20,8 @@
 <div id="score" class="hud"><b id="ko">0</b><br />/ <span id="goal">100</span>体 撃破</div>
 <div id="boss"><span>骸大将</span><div id="bosshp"><i></i></div><small>体勢</small><div id="poise"><i></i></div></div>
 <div id="banner" role="status"><b></b><span></span></div>
+<div id="have" class="hud" aria-label="持っている札"></div>
+<div id="grip">つかまれた！ 連打で ふりほどけ<div><i></i></div></div>
 <div id="combo" class="hud"><b>0</b> 連続ヒット</div>
 <div id="fps" class="hud"></div>
 <button id="mute" aria-pressed="false">音 ON</button>
@@ -27,9 +29,11 @@
 <dl id="keys" class="mouse"><dt>WASD・矢印</dt><dd>動く</dd><dt>左クリック・J</dt><dd data-key="act">斬る</dd><dt data-key="run">走って 斬る</dt><dd data-key="dash">突進斬り</dd><dt>F・L</dt><dd data-key="up">打ち上げ</dd><dt>スペース</dt><dd>回避</dd><dt>E・K</dt><dd>必殺</dd><dt class="gun">C</dt><dd class="gun">連写／ショットガン</dd><dt>右ドラッグ・Q・R</dt><dd>見回す</dd><dt>H</dt><dd>この表示を消す</dd></dl>
 <div id="pad"><div id="stick"><div id="knob"></div></div><button data-act="attack">斬る</button><button data-act="dodge">回避</button><button data-act="special">必殺</button><button data-act="rise">打上</button><button data-act="swap" class="gun">切替</button></div>
 <div id="gun" class="hud gun">銃 <b>連写</b></div>
+<section id="cards" role="dialog" aria-modal="true" aria-label="強化の札を選ぶ" hidden><h2>札を1枚選ぶ</h2><div></div></section>
 <main id="menu">
   <h1 id="title">KAGERO 無双</h1>
   <p id="lead">押し寄せるゾンビを斬りまくる、試作版。続けて斬ると3回目は回転斬り、走りこんで斬ると突進斬りになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。</p>
+  <p id="tip">30体倒すごとに、強化の札を1枚選べる。灯ろうは、攻撃すると爆発して敵を巻きこむ。</p>
   <fieldset id="heroes"><legend>主人公</legend><label><input type="radio" name="hero" value="kagero" checked />KAGERO（刀）</label><label><input type="radio" name="hero" value="hayate" />HAYATE（弓）</label><label><input type="radio" name="hero" value="aether" />AETHER（槍）</label><label><input type="radio" name="hero" value="gravis" />GRAVIS（拳）</label><label><input type="radio" name="hero" value="kestrel" />KESTREL（銃）</label></fieldset>
   <dl id="help"></dl>
   <div id="picks">

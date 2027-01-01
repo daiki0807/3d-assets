@@ -35,7 +35,9 @@ export function createHero(scene, gltf, kit) {
     acts[h.move].time = Math.min(h.clock, m.to) - m.from; const shot = m.shots.findLast(s => s <= h.clock) ?? 0, over = m.shots.length > 1 && h.trigger <= 0 && h.clock > shot + .05;
     if (h.clock >= m.to || over) { if (h.trigger > 0) { if ((h.move === 'shell') === !!h.gun) { h.clock = m.from + (h.clock - m.to) % (m.to - m.from); if (m.shots[0] <= h.clock) h.loosed = h.move; } else start('cut1', aim); } else { h.move = null; legs.stop(); play(len > .1 ? 'Run' : 'Idle', .22); } }
   }
-  h.reset = () => { h.pos.set(0, 0, 0); h.yaw = Math.PI; h.hp = h.max; h.gauge = 0; h.move = h.queue = null; h.safe = 1; h.dodge = h.cool = h.ran = 0; now = null; mixer.stopAllAction(); legs?.stop(); h.trigger = 0; smooth?.clear(); pace.set(0, 0, 0); turn = spun = 0; play('Idle', 0); };
+  h.reset = () => { h.pos.set(0, 0, 0); h.fall = 0; h.yaw = Math.PI; h.hp = h.max; h.gauge = 0; h.move = h.queue = null; h.safe = 1; h.dodge = h.cool = h.ran = 0; now = null; mixer.stopAllAction(); legs?.stop(); h.trigger = 0; smooth?.clear(); pace.set(0, 0, 0); turn = spun = 0; play('Idle', 0); };
+  /** つかまれた。出しかけの技をやめる */
+  h.seize = () => { h.move = h.queue = null; h.dodge = h.ran = 0; h.trigger = 0; legs?.stop(); pace.set(0, 0, 0); };
   h.aloft = () => { const k = MOVES[h.move]?.sky; return !!k && h.clock >= k[0] && h.clock < k[1]; };
   h.hurt = n => { if (h.safe > 0 || h.move === 'special' || h.aloft() || h.hp <= 0) return false; h.hp = Math.max(0, h.hp - n); h.safe = .7; return true; };
 

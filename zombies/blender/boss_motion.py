@@ -1,4 +1,4 @@
-"""骸大将の動き（12種）。部品の意味は zombie_motion.py と同じ。右手（+X 側）に大太刀を持つ。
+"""骸大将の動き（14種）。部品の意味は zombie_motion.py と同じ。右手（+X 側）に大太刀を持つ。
 
 刀の向き: 腕を前へ上げた角度（af + ae）が 90 で刀は真上を向き、手首 aw を 90 にすると腕とまっすぐになる。at は腕のまわりのひねり。
 前へ進む分はゲームの側で動かす（跳ぶ高さは動きに入っている）。当たる時刻は HITS。"""
@@ -50,6 +50,17 @@ def clips(frames, both_):
     # 咆哮。身をかがめ、両腕を広げて天にほえる
     out['Howl'] = frames([(0, base), (.40, both_(af=58, ab=-2, ae=70) | dict(arL=40, hp=26, sp=22, cp=24, np=4, hw=0, cw=0, nw=0, hy=-.24, awR=40, fxL=-.10, fxR=.10)), (.66, both_(af=6, ab=62, ae=34, ah=-10) | dict(arL=0, atL=-40, atR=10, awR=40, hp=-10, sp=-14, cp=-24, np=-28, hy=-.10, hz=-.05, jaw=46)), (.80, dict(cp=-27, np=-33)), (1.55, dict(cp=-25, np=-30, jaw=42)), (1.85, dict(jaw=20)), (2.25, base)], False, lambda c, x, q: [c.__setitem__(k, c[k] + a * sn(x * 62 + d) * ((x > .66) & (x < 1.7))) for k, a, d in (('nw', 2.2, 0), ('cw', 1.2, 1), ('ahL', 5, 2), ('jaw', 2.5, 3), ('awR', 2, 4))])
 
+    # ここから3つは、怒った姿「骸鬼」だけが使う。背中のうではゲームの側（musou/js/oni.js）で動かす
+    # 乱れ打ち。刀を後ろへ引き、背中のうで4本が順に地面をたたく（.85秒から .35秒おき）。最後に4本そろえて振り下ろし（2.60秒）、抜けなくなる（3.7秒まで）
+    low = dict(hp=18, sp=14, cp=16, np=-38, hw=0, sw=0, cw=0, nw=0, hy=-.24, hz=.02, afR=-22, abR=44, aeR=14, atR=150, awR=64, afL=12, abL=40, aeL=58, fzL=.28, fzR=-.26, fxL=-.12, fxR=.12, jaw=26); keys = [(0, base), (.42, low | dict(hp=4, sp=-4, cp=-12, np=-18, hy=-.10, hz=-.08, jaw=42)), (.72, dict(cp=-16, sp=-7, jaw=46))]
+    for i, t in enumerate((.85, 1.20, 1.55, 1.90)): k = 1 if i % 2 else -1; keys += [(t, low | dict(cw=-13 * k, sw=-6 * k, nw=12 * k, cr=5 * k, cp=24, hy=-.30)), (t + .17, dict(cw=6 * k, sw=3 * k, nw=-4 * k, cr=0, cp=9, hy=-.20))]
+    out['Flurry'] = frames(keys + [(2.36, low | dict(hp=-4, sp=-10, cp=-20, np=-20, hy=-.03, hz=-.12, jaw=48)), (2.60, low | dict(hp=32, sp=22, cp=24, np=-50, hy=-.38, hz=.12, fzL=.42, fzR=-.32, jaw=34)), (2.72, dict(hy=-.41, hp=34)), (3.05, dict(hr=3, sw=5, hy=-.36, jaw=20)), (3.35, dict(hr=-3, sw=-6, jaw=34)), (3.62, dict(hr=0, sw=0, hp=26, cp=16)), (4.20, base)])
+    # つかみ。身を引いて（.95秒まで）、上のうで2本を前へのばす。外すと 2.4秒までよろける
+    out['Grab'] = frames([(0, base), (.40, low | dict(hp=4, sp=0, cp=-8, np=-14, cw=-10, hy=-.20, hz=-.14, jaw=30)), (.84, dict(cp=-15, sp=-6, hz=-.18, jaw=48)), (.97, low | dict(hp=26, sp=18, cp=18, np=-46, hy=-.28, hz=.16, fzL=.44, fzR=-.30)), (1.20, dict(hp=28)), (1.60, dict(hp=34, sp=22, hr=5, hy=-.34, np=-20, jaw=16)), (2.10, dict(hr=-4, hp=30)), (2.45, dict(hr=0, hp=18, cp=12)), (2.90, base)])
+    # にぎりつぶし。つかんだ相手を顔の前へ持ち上げて（.45秒から）しめつけ、1.90秒に地面へたたきつける
+    hold = low | dict(hp=-2, sp=-6, cp=-12, np=-2, hy=-.10, hz=-.06, jaw=44)
+    out['Crush'] = frames([(0, low | dict(hp=28, sp=18, cp=18, np=-46, hy=-.28, hz=.16, fzL=.44, fzR=-.30)), (.45, hold), (1.00, dict(np=6, nw=10, jaw=30)), (1.35, dict(np=-6, nw=-10, jaw=48)), (1.68, dict(hp=-8, cp=-20, sp=-10, nw=0, hy=-.04)), (1.90, low | dict(hp=32, sp=20, cp=22, np=-46, hy=-.36, hz=.10)), (2.30, dict(hy=-.32, jaw=14)), (2.80, base)], False, lambda c, x, q: [c.__setitem__(k, c[k] + a * sn(x * 46 + d) * ((x > .5) & (x < 1.6))) for k, a, d in (('cw', 1.6, 0), ('nw', 2.5, 1), ('jaw', 3, 2))])
+
     # 崩れる。よろめいて片ひざをつき、刀を杖にして耐える
     knee = dict(hp=24, sp=22, cp=20, np=16, hw=10, cw=-8, hy=-.47, hz=-.05, fzL=.30, fzR=-.42, fxL=-.10, fxR=.08, fpR=62, fwR=10, afR=66, abR=8, aeR=34, atR=0, awR=96, afL=26, abL=14, aeL=30, jaw=20, nr=8)
     out['Break'] = frames([(0, base), (.10, both_(af=70, ab=52, ae=24) | dict(hp=-12, sp=-14, cp=-22, np=-24, hy=-.06, hz=-.12, jaw=40, awR=30)), (.34, dict(hp=-8, hz=-.24, fzR=-.42, hy=-.14, cw=18, np=0)), (.66, knee), (.78, dict(hy=-.50, np=24)), (1.4, dict(cp=23, hy=-.48)), (2.0, dict(cp=18, hy=-.50, np=18)), (2.5, dict(np=4, jaw=10)), (2.9, dict(hp=18, sp=14, cp=14, hy=-.24, fpR=14, afR=34, awR=70)), (3.3, base)])
@@ -64,4 +75,4 @@ def clips(frames, both_):
     return out
 
 
-ONCE = {'Sweep', 'Back', 'Cleave', 'Vault', 'Howl', 'Break', 'Rise', 'Death'}
+ONCE = {'Sweep', 'Back', 'Cleave', 'Vault', 'Howl', 'Break', 'Rise', 'Death', 'Flurry', 'Grab', 'Crush'}

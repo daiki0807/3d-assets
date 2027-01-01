@@ -81,7 +81,9 @@ python3 -m http.server 8000
 | `musou/js/hero.js` | 移動・回避・技の進み方 |
 | `musou/js/bow.js` | HAYATE の矢 |
 | `musou/js/horde.js` | ゾンビの種類（`KINDS`）と動き |
-| `musou/js/boss.js` | ボス「骸大将」（`BOSS`・`ACTS`） |
+| `musou/js/boss.js` `fury.js` | ボス「骸大将」（`BOSS`・`ACTS`）と、怒ったあとの「骸鬼」だけの技（`FURY`） |
+| `musou/js/shrine.js` `masonry.js` `lanterns.js` | 戦う場所の神社、その部品と石・木の質感、壊すと爆発する灯ろう（`LANTERN`） |
+| `musou/js/boons.js` | 強化の札（`BOONS`） |
 | `musou/js/effects.js` `sound.js` `input.js` | 火花と灰、効果音、入力 |
 | `kagero/flame.js` | 刀の炎（ボスの鬼火にも使う） |
 | `kagero/` `hayate/` `zombies/` | キャラのモデル（`.glb`）と、Blender で作るスクリプト |

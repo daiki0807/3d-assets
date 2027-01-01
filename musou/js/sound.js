@@ -159,6 +159,10 @@ export function createSound(options={}) {
     draw(){noise(260,1900,1.6,.4,1.0,.25);tone(110,440,.28,1.35,'triangle');},
     storm(){noise(700,6000,.6,.8,.01,.7);tone(220,900,.4,.5,'triangle');later(()=>noise(5200,700,.5,.55,.25,1.3),420);},
     punch(){noise(420,1500,.9,.5,.03,.12);tone(150,60,.25,.12);},
+    /** 強化の札（ならぶ・選ぶ）と、落ちる雷。これも合成 */
+    deal(){for(const [i,f] of [523,659,880].entries())later(()=>{tone(f,f*.99,.16,.5,'triangle');noise(2600,4200,2,.10,.004,.06);},i*90);},
+    take(){tone(440,880,.26,.35,'triangle');tone(1320,1310,.12,.7);noise(700,3800,.8,.35,.03,.35);},
+    thunder(){noise(5200,300,.5,.8,.002,.35);tone(92,34,.7,.6,'triangle');later(()=>noise(300,90,.6,.45,.02,.7),60);},
     gust(){noise(240,1700,.8,.8,.07,.4);},
     charge(){play('charge');},slam(){play('slam');},hurt(){play('hurt');},
     dodge(){play('dodge');},blaze(){play('blaze');},thud(){play('slam',1,'',.55);},

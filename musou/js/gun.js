@@ -6,7 +6,7 @@ export const GUNS = [{ id: 'auto', name: '連写', move: 'cut1' }, { id: 'shell'
 const WHITE = new THREE.Color(1, 1, 1), BLUE = new THREE.Color(.10, .55, 1), AMBER = new THREE.Color(1, .36, .05), GRAVITY = 15, CASES = 48, BEAM = { len: 15, half: .5 };
 const additive = (fragment, uniforms) => new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: fragment });
 
-/** hero は hero.js、act は { hit: 弾が当たったとき, blast: てき弾・光線が当たったとき, shake: 画面のゆれ } */
+/** hero は hero.js、act は { hit: 弾が当たったとき, blast: てき弾・光線が当たったとき, shake: 画面のゆれ, touch: てき弾・光線がとどいた場所（灯ろうに火がつく） } */
 export function createGun(scene, hero, horde, fx, sound, act) {
   const tint = { value: BLUE.clone() }, api = createBow(scene, hero.root, horde, fx, act.hit, { nock: 'Muzzle', tint }), muzzle = hero.root.getObjectByName('Muzzle'), barrel = hero.root.getObjectByName('Barrel'), glows = [];
   hero.root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (m.name === 'Mode' && !glows.includes(m)) glows.push(m); });
@@ -45,7 +45,7 @@ export function createGun(scene, hero, horde, fx, sound, act) {
   };
 
   function explode(o) {
-    const at = o.p.clone().setY(0), t = o.shot; let n = 0, kill = 0; fx.crack(at, 2.3, true); fx.ring(at, t.reach + .8); fx.burst(at, 34, 2.4); fx.spout(at, .3, 18, 1.1); sound.thud(); act.shake(.9);
+    const at = o.p.clone().setY(0), t = o.shot; let n = 0, kill = 0; fx.crack(at, 2.3, true); fx.ring(at, t.reach + .8); fx.burst(at, 34, 2.4); fx.spout(at, .3, 18, 1.1); sound.thud(); act.shake(.9); act.touch(at, t.reach);
     for (const z of horde.all) { if (!live(z)) continue; const far = Math.hypot(z.pos.x - at.x, z.pos.z - at.z); if (far > t.reach + z.k.r) continue; n++; if (horde.strike(z, at, t.power, t.push, true, 0, t.lift * (.92 + Math.random() * .16), .5, 'break')) kill++; fx.hit(z, a.subVectors(z.pos, at).setY(0).normalize(), true); }
     if (n) act.blast(n, kill, true);
   }
@@ -55,7 +55,7 @@ export function createGun(scene, hero, horde, fx, sound, act) {
     clock.value += dt; bore(); ray.position.copy(p); ray.quaternion.setFromUnitVectors(b.set(0, 0, 1), d); const len = d.y < -.02 ? Math.min(BEAM.len, p.y / -d.y) : BEAM.len; ray.scale.set(.75 + Math.random() * .2, .75 + Math.random() * .2, len); if (!on) return;
     const yaw = Math.atan2(d.x, d.z), was = swept ?? yaw, turned = Math.atan2(Math.sin(yaw - was), Math.cos(yaw - was)); swept = yaw; lit = 1; lamp.userData.power = 30; let n = 0, kill = 0; const shot = t.shot;
     for (const z of horde.all) { if (!live(z) || done.has(z)) continue; const x = z.pos.x - hero.pos.x, w = z.pos.z - hero.pos.z, far = Math.hypot(x, w); if (far > shot.reach) continue; const back = Math.atan2(Math.sin(yaw - Math.atan2(x, w)), Math.cos(yaw - Math.atan2(x, w))), wide = Math.atan2(BEAM.half + z.k.r, Math.max(far, .5)); if (back < Math.min(turned, 0) - wide || back > Math.max(turned, 0) + wide) continue; done.add(z); n++; if (horde.strike(z, hero.pos, shot.power, shot.push, true, 0, 4 + Math.random() * 3, 0, 'pierce')) kill++; fx.hit(z, a.set(x, 0, w).normalize(), true); }
-    for (burnt += dt * 60; burnt > 1; burnt--) { const r = 2.5 + Math.random() * (len - 3), k = yaw - Math.random() * turned; fx.spout(a.set(p.x + Math.sin(k) * r, 0, p.z + Math.cos(k) * r), .15, 2, .9); }
+    for (burnt += dt * 60; burnt > 1; burnt--) { const r = 2.5 + Math.random() * (len - 3), k = yaw - Math.random() * turned; fx.spout(a.set(p.x + Math.sin(k) * r, 0, p.z + Math.cos(k) * r), .15, 2, .9); act.touch(a, .6); }
     act.shake(.5); if (n) act.blast(n, kill, false);
   }
   const fly = api.update, wipe = api.clear;
