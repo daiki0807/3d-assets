@@ -15,6 +15,7 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 ├── gravis/             # GRAVIS 05（操作版・GLB・音付き動画）
 ├── kagero/             # KAGERO（刀を持つヒーロー・GLB・.blend）
 ├── zombies/            # ゾンビ（KAGERO の敵・全4種・動き付き GLB・.blend）
+├── musou/              # KAGERO 無双（KAGERO がゾンビの群れを斬るゲームの試作）
 ├── city/               # 1. 街並み・建物アセット（全14種・.glb / .blend）
 ├── nature/             # 2. 自然・樹木アセット（全7種・Blender 5.3 .glb / .blend）
 ├── mountain/           # 3. 山岳・自然ジオラマ（全1セット・Blender 4.0 .glb / .blend）
@@ -32,6 +33,8 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 **[KAGERO を見る](kagero/)** ｜ [GLB](kagero/Kagero.glb) ｜ [中身と編集方法](kagero/README.md)
 
 **[ゾンビを見る](zombies/)** ｜ [中身と編集方法](zombies/README.md)
+
+**[KAGERO 無双（試作）で遊ぶ](musou/)** ｜ [操作と中身](musou/README.md)
 
 ## 収録パック一覧
 

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja" data-assets="../">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>KAGERO 無双（試作）</title>
+<meta name="claude:search" content="鎧武者の剣士KAGEROが、月夜の桜の野原で押し寄せるゾンビの群れを炎の刀で斬る3Dアクションゲームの試作。三国無双のような一対多の戦いで、決まった数を倒すと達成。キーボード、マウス、タッチで遊べる。" />
+<link rel="stylesheet" href="./style.css" />
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="ゲーム画面"></canvas>
+<div id="hurt"></div>
+<div id="bars" class="hud">体力<div id="hp"><i></i></div>必殺<div id="gauge"><i></i></div></div>
+<div id="score" class="hud"><b id="ko">0</b><br />/ <span id="goal">100</span>体 撃破</div>
+<div id="combo" class="hud"><b>0</b> 連続ヒット</div>
+<div id="fps" class="hud"></div>
+<button id="mute" aria-pressed="false">音 ON</button>
+<div id="pad"><div id="stick"><div id="knob"></div></div><button data-act="attack">斬る</button><button data-act="dodge">回避</button><button data-act="special">必殺</button></div>
+<main id="menu">
+  <h1 id="title">KAGERO 無双</h1>
+  <p id="lead">押し寄せるゾンビを斬りまくる、試作版。続けて斬ると、3回目は回転斬りになる。</p>
+  <dl>
+    <dt class="mouse">WASD・矢印</dt><dd class="mouse">動く</dd><dt class="mouse">左クリック・J</dt><dd class="mouse">斬る（押しっぱなしで連続）</dd><dt class="mouse">スペース</dt><dd class="mouse">回避</dd><dt class="mouse">E・K</dt><dd class="mouse">必殺（ゲージ満タンのとき）</dd><dt class="mouse">右ドラッグ・Q・R</dt><dd class="mouse">見回す</dd>
+    <dt class="touch">左のスティック</dt><dd class="touch">動く</dd><dt class="touch">斬る</dt><dd class="touch">押しっぱなしで連続</dd><dt class="touch">回避</dt><dd class="touch">すばやくかわす</dd><dt class="touch">必殺</dt><dd class="touch">ゲージ満タンのとき</dd><dt class="touch">画面をなぞる</dt><dd class="touch">見回す</dd>
+  </dl>
+  <fieldset><legend>同時に出る敵の数</legend><label><input type="radio" name="crowd" value="30" checked />30体（100体で達成）</label><label><input type="radio" name="crowd" value="60" />60体（200体で達成）</label></fieldset>
+  <p id="load" role="status">読み込み中…</p>
+  <button id="go" hidden>はじめる</button>
+</main>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

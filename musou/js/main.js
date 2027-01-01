@@ -1,0 +1,88 @@
+// KAGERO 無双（試作）。斬る手ごたえと、大勢を出したときの重さを確かめるためのもの
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createHero, MOVES } from './hero.js';
+import { createHorde, KINDS } from './horde.js';
+import { createEffects } from './effects.js';
+import { createSound } from './sound.js';
+import { createInput } from './input.js';
+
+const BASE = new URL(document.documentElement.dataset.assets, document.baseURI).href, LIMIT = 21, $ = q => document.querySelector(q), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const canvas = $('#view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), haze = new THREE.Color(0x26304a); scene.background = haze; scene.fog = new THREE.Fog(haze, 14, 46); scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42;
+const camera = new THREE.PerspectiveCamera(50, 1, .1, 120), moon = new THREE.DirectionalLight(0xc9d8ff, 2.5); moon.position.set(-7, 12, -5); moon.castShadow = true; moon.shadow.mapSize.set(1536, 1536); moon.shadow.normalBias = .03; Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 34 }); scene.add(moon, moon.target);
+const warm = new THREE.DirectionalLight(0xffb98a, .9); warm.position.set(5, 4, 8); scene.add(warm, new THREE.HemisphereLight(0x8fa6dd, 0x2b2a22, .9));
+
+// 画面のきめ細かさ。遅い端末では、自動で少しずつ軽くする
+const QUALITY = [{ px: 2, shadow: true }, { px: 1.4, shadow: true }, { px: 1, shadow: true }, { px: 1, shadow: false }]; let quality = 0;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[quality].px)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 62 : 50; camera.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
+function lighter() { if (quality >= QUALITY.length - 1) return; quality++; moon.castShadow = QUALITY[quality].shadow; resize(); }
+
+const sizes = new Map(), loader = new GLTFLoader(); loader.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'plain-images' }; });
+const load = path => loader.loadAsync(BASE + path, e => { sizes.set(path, [e.loaded, e.total || 0]); let a = 0; for (const [n] of sizes.values()) a += n; $('#load').textContent = `読み込み中… ${(a / 1e6).toFixed(1)} MB`; });
+
+function build([tree, cedar, rock, grass]) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#4a5240'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 9000; i++) { const s = Math.random(); g.fillStyle = s < .5 ? `rgba(38,44,32,${Math.random() * .4})` : s < .9 ? `rgba(104,112,76,${Math.random() * .3})` : `rgba(214,160,176,${Math.random() * .5})`; const r = .6 + Math.random() * (s < .9 ? 5 : 1.4), x = Math.random() * 512, y = Math.random() * 512; for (const a of [-512, 0, 512]) for (const b of [-512, 0, 512]) { if (x + a < -9 || x + a > 521 || y + b < -9 || y + b > 521) continue; g.beginPath(); g.ellipse(x + a, y + b, r, r * .6, s * 20, 0, 7); g.fill(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 26); t.anisotropy = 4; const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 48), new THREE.MeshStandardMaterial({ map: t, roughness: 1, envMapIntensity: .3 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const rnd = (i => () => { i = i * 16807 % 2147483647; return i / 2147483647; })(77), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const plant = (gltf, spots) => { gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (!o.isMesh) return; const k = new THREE.InstancedMesh(o.geometry, o.material, spots.length); spots.forEach(([x, z, s, a], i) => k.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, a), new THREE.Vector3(s, s, s)).multiply(o.matrixWorld))); k.frustumCulled = false; scene.add(k); }); };
+  const around = (n, r0, r1, s0, s1) => Array.from({ length: n }, (_, i) => { const a = (i + rnd() * .7) / n * Math.PI * 2, r = r0 + rnd() * (r1 - r0); return [Math.sin(a) * r, Math.cos(a) * r, s0 + rnd() * (s1 - s0), rnd() * 6.3]; });
+  plant(tree, around(9, 24.5, 28, 1.1, 1.55)); plant(cedar, around(10, 32, 38, .9, 1.4)); plant(rock, around(8, 22.8, 25, .6, 1.1)); plant(grass, Array.from({ length: 420 }, () => { const a = rnd() * 6.3, r = Math.sqrt(rnd()) * 27; return [Math.sin(a) * r, Math.cos(a) * r, 1.2 + rnd() * 1.6, rnd() * 6.3]; }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48), new THREE.MeshBasicMaterial({ color: 0xf3eccb, fog: false })); disc.position.set(-38, 30, -62); disc.lookAt(0, 0, 0); scene.add(disc);
+  // 舞う花びら
+  const pg = new THREE.PlaneGeometry(.07, .045), petals = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ color: 0xe9afc0, side: THREE.DoubleSide, transparent: true, opacity: .85 }), 130), ps = Array.from({ length: 130 }, () => [Math.random() * 30 - 15, Math.random() * 7, Math.random() * 30 - 15, Math.random() * 9]); petals.frustumCulled = false; scene.add(petals); const e = new THREE.Euler(), spot = new THREE.Vector3(), size = new THREE.Vector3();
+  return (dt, time, at) => { const wrap = (v, c) => c + ((v - c + 15) % 30 + 30) % 30 - 15; ps.forEach((p, i) => { p[0] = wrap(p[0] + dt * (.7 + Math.sin(time + p[3]) * .5), at.x); p[2] = wrap(p[2] + dt * .25, at.z); p[1] -= dt * .55; if (p[1] < 0) p[1] = 7; petals.setMatrixAt(i, m.compose(spot.set(p[0], p[1], p[2]), q.setFromEuler(e.set(time * 1.7 + p[3], time + p[3] * 2, p[3])), size.setScalar(camera.position.distanceToSquared(spot.set(p[0], p[1], p[2])) < 6 ? 0 : 1))); }); petals.instanceMatrix.needsUpdate = true; };
+}
+
+const sound = createSound(), input = createInput(canvas, $('#stick'), $('#knob'), document.querySelectorAll('[data-act]')), game = { phase: 'load', ko: 0, combo: 0, best: 0, comboT: 0, time: 0, stop: 0, shake: 0, crowd: 30, goal: 100, spawnT: 0 };
+let hero, horde, fx, flame, scenery; const dir = new THREE.Vector3(), look = new THREE.Vector3(), eye = new THREE.Vector3(), jolt = new THREE.Vector3(), angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/** 前にいる近い敵へ、斬る向きを合わせる */
+function aim(yaw) { let best = 9, to = yaw; for (const z of horde.all) { if (z.state === 'off' || z.state === 'dead') continue; const d = z.pos.distanceTo(hero.pos), a = Math.atan2(z.pos.x - hero.pos.x, z.pos.z - hero.pos.z), off = Math.abs(angleTo(yaw, a)), s = d + off * 1.1; if (d < 4.2 && off < 1.9 && s < best) { best = s; to = a; } } return to; }
+function swing(name) {
+  const m = MOVES[name]; let n = 0, kill = 0; dir.set(Math.sin(hero.yaw), 0, Math.cos(hero.yaw));
+  for (const z of horde.all) {
+    if (z.state === 'off' || z.state === 'dead' || hero.struck.has(z) || z.state === 'rise' && z.t < .5) continue; const x = z.pos.x - hero.pos.x, w = z.pos.z - hero.pos.z, d = Math.hypot(x, w); if (d > m.reach + z.k.r || m.arc < 3 && d > .6 && Math.abs(angleTo(hero.yaw, Math.atan2(x, w))) > m.arc) continue;
+    hero.struck.add(z); n++; const away = new THREE.Vector3(x, 0, w).normalize(); if (horde.strike(z, hero.pos, m.power, m.push, m.blow)) kill++; fx.hit(z, away, m.blow);
+  }
+  if (!n) return; game.combo += n; game.comboT = 2.6; game.best = Math.max(game.best, game.combo); game.ko += kill; if (name !== 'special') hero.gauge = Math.min(100, hero.gauge + n * 2.5 + kill * 2); sound.hit(n);
+  game.stop = Math.max(game.stop, name === 'special' ? .03 : Math.min(.11, .045 + n * .008 + (m.blow ? .02 : 0))); game.shake = Math.min(1, game.shake + .25 + n * .05); if (game.ko >= game.goal && game.phase === 'play') finish(true);
+}
+function bite(z) { if (game.phase !== 'play') return; if (hero.hurt(z.k.power)) { game.combo = 0; game.shake = Math.min(1, game.shake + .5); sound.hurt(); $('#hurt').classList.remove('on'); void $('#hurt').offsetWidth; $('#hurt').classList.add('on'); if (hero.hp <= 0) finish(false); } }
+
+const clock = t => `${Math.floor(t / 60)}分${String(Math.floor(t % 60)).padStart(2, '0')}秒`;
+function finish(win) { game.phase = win ? 'win' : 'lose'; input.on = false; input.clear(); sound.end(win); setTimeout(() => { $('#title').textContent = win ? `${game.goal}体斬り 達成` : '力つきた'; $('#lead').textContent = `${game.ko}体を${clock(game.time)}で撃破。最大${game.best}連続ヒット。`; $('#go').textContent = 'もう一度'; $('#menu').hidden = false; document.body.classList.remove('playing'); $('#go').focus(); }, win ? 1600 : 900); }
+function begin() { sound.start(); Object.assign(game, { phase: 'play', ko: 0, combo: 0, best: 0, comboT: 0, time: 0, stop: 0, shake: 0, spawnT: 0 }); hero.reset(); horde.fill(game.crowd); horde.all.slice(0, Math.ceil(game.crowd * .6)).forEach(z => horde.spawn(z, hero.pos, LIMIT, 4, 10)); input.yaw = 0; input.pitch = .36; input.clear(); input.on = true; $('#menu').hidden = true; document.body.classList.add('playing'); canvas.focus(); }
+
+let last = {}; const put = (q, v) => { if (last[q] !== v) { last[q] = v; $(q).textContent = v; } }, bar = (q, v) => { v = Math.round(v); if (last[q] !== v) { last[q] = v; $(q).style.transform = `scaleX(${v / 100})`; } };
+function hud() { put('#ko', game.ko); put('#goal', game.goal); put('#combo b', game.combo); $('#combo').classList.toggle('on', game.combo > 1); bar('#hp i', hero.hp); bar('#gauge i', hero.gauge); document.body.classList.toggle('full', hero.gauge >= 100); }
+
+let time = 0, lastSwing = 0;
+/** dt 秒だけ進める */
+function update(dt) {
+  time += dt; game.stop -= dt; const real = dt; if (game.stop > 0) dt *= .06; const want = input.poll(real); if (game.phase === 'play') { game.time += dt; game.comboT -= dt; if (game.comboT <= 0) game.combo = 0; }
+  if (game.stop > 0) { held.attack ||= want.attack; held.special ||= want.special; held.dodge ||= want.dodge; want.attack = want.special = want.dodge = false; } else for (const k in held) { want[k] ||= held[k]; held[k] = false; }
+  if (game.phase !== 'play') Object.assign(want, { x: 0, z: 0, attack: false, special: false, dodge: false }); const rolled = hero.dodge > 0, live = hero.update(dt, want, aim, LIMIT); if (!rolled && hero.dodge > 0) sound.dodge();
+  if (hero.swingId !== lastSwing) { lastSwing = hero.swingId; if (hero.move === 'special') { sound.special(); fx.ring(hero.pos, 6); game.shake = .6; } else sound.swing(); } if (live) { swing(live); if (live === 'special' && Math.random() < real * 7) fx.ring(hero.pos, 6); }
+  horde.update(dt, hero.pos, LIMIT, bite, fx.ash); if (game.phase === 'play') { game.spawnT -= dt; if (game.spawnT <= 0) { const off = horde.all.filter(z => z.state === 'off'); if (off.length) horde.spawn(off[Math.random() * off.length | 0], hero.pos, LIMIT); game.spawnT = off.length > game.crowd * .5 ? .12 : .32; } }
+  flame.burn = game.phase === 'play' || !!hero.move; flame.charge = hero.move === 'special' ? 1 : hero.gauge >= 100 ? .45 : 0; fx.update(dt, renderer.domElement.height); scenery(real, time, hero.pos);
+  // 視点。動く向きへゆっくり回りこむ
+  if (game.phase === 'play' && Math.abs(want.side) > .2 && !hero.move) input.yaw -= want.side * .55 * real; const p = input.pitch, far = (camera.aspect < 1 ? 8.2 : 6.8) + (game.crowd > 30 ? .8 : 0); look.lerp(dir.set(hero.pos.x, 1.15, hero.pos.z), 1 - Math.exp(-real * 9)); eye.set(Math.sin(input.yaw) * Math.cos(p), Math.sin(p), Math.cos(input.yaw) * Math.cos(p)).multiplyScalar(far).add(look); game.shake *= Math.exp(-real * 7); const s = calm.matches ? 0 : game.shake * .13; jolt.set(Math.sin(time * 91) * s, Math.sin(time * 117 + 1) * s, 0);
+  camera.position.copy(eye).add(jolt); camera.lookAt(look.x + jolt.x, look.y + .25 + jolt.y, look.z); camera.updateMatrixWorld(); flame.update(dt, camera); moon.position.set(hero.pos.x - 7, 12, hero.pos.z - 5); moon.target.position.copy(hero.pos); hud();
+}
+const held = { attack: false, special: false, dodge: false };
+
+let prev = 0, frames = 0, since = 0, slow = 0;
+function frame(now) {
+  const raw = (now - prev) / 1000; prev = now; if (game.phase === 'load') return; if (document.hidden || raw > .5) { since = now; frames = 0; return; } update(Math.min(raw, .05)); renderer.render(scene, camera); frames++;
+  if (now - since > 1000) { const fps = frames * 1000 / (now - since); put('#fps', `毎秒 ${Math.round(fps)} 枚 ・ 敵 ${horde.alive} 体${quality ? ` ・ 軽量化 ${quality}` : ''}`); since = now; frames = 0; slow = fps < 40 && game.phase === 'play' ? slow + 1 : 0; if (slow >= 3) { slow = 0; lighter(); } }
+}
+
+document.querySelectorAll('[name=crowd]').forEach(e => e.addEventListener('change', () => { game.crowd = +e.value; game.goal = game.crowd > 30 ? 200 : 100; })); $('#go').addEventListener('click', begin); $('#mute').addEventListener('click', e => { sound.on = !sound.on; e.target.textContent = sound.on ? '音 ON' : '音 OFF'; e.target.setAttribute('aria-pressed', !sound.on); canvas.focus(); });
+try {
+  const names = Object.keys(KINDS), [{ createFlame }, kagero, zombies, nature] = await Promise.all([import(BASE + 'kagero/flame.js'), load('kagero/Kagero.glb'), Promise.all(names.map(n => load(`zombies/models/zombie_${n}_far.glb`))), Promise.all(['sakura_tree', 'cedar_tree', 'mossy_boulder', 'grass_tuft'].map(n => load(`nature/models/nature_${n}.glb`)))]);
+  hero = createHero(scene, kagero); horde = createHorde(scene, Object.fromEntries(names.map((n, i) => [n, zombies[i]]))); fx = createEffects(scene); flame = createFlame(scene, kagero.scene); scenery = build(nature); hero.reset(); horde.fill(30); horde.all.slice(0, 14).forEach(z => horde.spawn(z, hero.pos, LIMIT, 5, 10)); look.set(0, 1.15, 0); update(.01); renderer.compile(scene, camera); game.phase = 'title'; $('#load').hidden = true; $('#go').hidden = false; $('#go').focus();
+  window.__game = { game, hero, horde, input, update, renderer, render: () => renderer.render(scene, camera) };  // 自動チェック用
+} catch (e) { console.error(e); $('#load').textContent = '読み込めませんでした。ページを開き直してください。'; }
+renderer.setAnimationLoop(frame);

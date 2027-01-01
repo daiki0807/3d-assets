@@ -1,0 +1,81 @@
+// ゾンビの群れ。体を使い回し、出てくる・追う・襲う・斬られる・火の粉になって消える、を受け持つ
+import * as THREE from 'three';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+
+// 種類: 体力、移動（動き・速さの倍率・秒速）、体の半径、襲う距離、攻撃力、当たる時刻、襲う動きの速さ、群れの中の割合
+export const KINDS = {
+  walker: { hp: 2, gait: 'Walk', rate: 2.6, speed: 1.15, r: .36, reach: 1.45, power: 5, at: .46, pace: 1, share: 12 },
+  runner: { hp: 2, gait: 'Run', rate: .9, speed: 3.1, r: .36, reach: 1.5, power: 4, at: .46, pace: 1.1, share: 8 },
+  drifter: { hp: 1, gait: 'Walk', rate: 3.4, speed: .85, r: .33, reach: 1.4, power: 4, at: .46, pace: .9, share: 8 },
+  brute: { hp: 12, gait: 'Walk', rate: 1.6, speed: .87, r: .62, reach: 2.2, power: 14, at: 1.0, pace: .95, share: 2 },
+};
+const ONCE = new Set(['Attack', 'Hit', 'Blow', 'DeathBack', 'DeathFront', 'GetUp', 'Rise']), pick = a => a[Math.random() * a.length | 0], angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/** 斬られた光り方と、ふちから燃えて消える表現を材質に足す */
+function burnable(base) {
+  const m = base.clone(), u = { flash: { value: 0 }, gone: { value: 0 } }; m.userData.u = u;
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uFlash: u.flash, uGone: u.gone });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vBody; uniform float uFlash, uGone;
+      float h3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.), f.x), f.y), f.z); }`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      float near = length(vViewPosition); if (near < 3.4 && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584)))) > smoothstep(1.6, 3.4, near)) discard;  // カメラの手前にいる体は透かす
+      if (uGone > 0.) { float k = n3(vBody * 9.) * .65 + n3(vBody * 27.) * .35 - uGone * 1.15 + .1; if (k < 0.) discard; float e = 1. - smoothstep(0., .13, k); gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - uGone * .7), mix(vec3(.9, .16, .02), vec3(1., .78, .3), e), e); }
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .72, .38), uFlash * .55);`);
+  };
+  m.customProgramCacheKey = () => 'zombie-burn'; return m;
+}
+
+export function createHorde(scene, models, blobs) {
+  const all = [], spare = [], MAX_ATTACKERS = 5, h = { all, alive: 0, attackers: 0 }, d = new THREE.Vector3();
+  function make(kind) {
+    const k = KINDS[kind], src = models[kind], root = clone(src.scene), mixer = new THREE.AnimationMixer(root), acts = {}; let u; root.visible = false; scene.add(root);
+    root.traverse(o => { if (o.isMesh) { o.material = burnable(o.material); u = o.material.userData.u; o.frustumCulled = false; o.castShadow = true; } });
+    for (const c of src.animations) { const a = acts[c.name] = mixer.clipAction(c); if (ONCE.has(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
+    return { kind, k, root, mixer, acts, u, pos: root.position, vel: new THREE.Vector3(), yaw: 0, state: 'off', t: 0, hp: 0, now: null, wait: Math.random() * 2, hitDone: false, pace: .88 + Math.random() * .25, side: Math.random() < .5 ? -1 : 1, poise: 0 };
+  }
+  function play(z, n, fade = .12, rate = 1) { const a = z.acts[n], p = z.acts[z.now]; if (z.now === n && !ONCE.has(n)) return; a.reset(); a.timeScale = rate; if (!ONCE.has(n)) a.time = Math.random() * a.getClip().duration; a.play(); if (p && p !== a) a.crossFadeFrom(p, fade); z.now = n; }
+  const enter = (z, s) => { if (z.state === 'attack' && s !== 'attack') h.attackers--; if (s === 'attack' && z.state !== 'attack') h.attackers++; z.state = s; z.t = 0; };
+  const ready = z => z.state !== 'off' && z.state !== 'dead';
+
+  /** n体を用意する。作った体は捨てずに使い回す */
+  h.fill = n => { const order = [], sum = Object.values(KINDS).reduce((a, k) => a + k.share, 0); for (const [name, k] of Object.entries(KINDS)) for (let i = 0; i < Math.round(k.share / sum * n); i++) order.push(name); for (const z of all) { z.state = 'off'; z.root.visible = false; z.mixer.stopAllAction(); } spare.push(...all.splice(0)); for (const name of order) { const i = spare.findIndex(z => z.kind === name); all.push(i < 0 ? make(name) : spare.splice(i, 1)[0]); } h.attackers = 0; };
+  h.spawn = (z, hero, limit, near = 4.5, far = 10) => {
+    for (let i = 0; i < 20; i++) { const a = Math.random() * 6.283, r = near + Math.random() * (far - near); z.pos.set(hero.x + Math.sin(a) * r, 0, hero.z + Math.cos(a) * r); if (Math.hypot(z.pos.x, z.pos.z) < limit - .5) break; } if (Math.hypot(z.pos.x, z.pos.z) > limit) z.pos.setLength(limit - 1);
+    z.hp = z.k.hp; z.wait = Math.random() * .5; z.poise = 0; z.yaw = Math.atan2(hero.x - z.pos.x, hero.z - z.pos.z); z.vel.set(0, 0, 0); z.u.gone.value = z.u.flash.value = 0; z.root.visible = true; z.mixer.stopAllAction(); z.now = null; enter(z, 'rise'); play(z, 'Rise', 0, 1.7);
+  };
+  /** 斬る。power 威力、blow ふき飛ばす。倒したら true */
+  h.strike = (z, from, power, push, blow) => {
+    d.subVectors(z.pos, from).setY(0); if (d.lengthSq() < .01) d.set(Math.random() - .5, 0, Math.random() - .5); d.normalize(); z.hp -= power; z.u.flash.value = 1; const big = z.kind === 'brute', dead = z.hp <= 0;
+    z.yaw = Math.atan2(-d.x, -d.z); z.vel.copy(d).multiplyScalar(push * (big ? .3 : 1) * (.8 + Math.random() * .4));
+    if (dead) { enter(z, 'dead'); const fly = blow || Math.random() < .35; if (fly) z.vel.multiplyScalar(big ? 2 : 1.15); play(z, fly ? 'Blow' : pick(['DeathBack', 'DeathBack', 'DeathFront']), .05, fly ? 1.05 : 1.35); return true; }
+    if (big) { z.poise += power; if (z.poise >= 4 && z.state !== 'rise') { z.poise = 0; enter(z, 'hit'); play(z, 'Hit', .05, .9); } return false; }
+    if (blow || z.state === 'down') { enter(z, 'down'); play(z, 'Blow', .05, 1.05); } else { enter(z, 'hit'); play(z, 'Hit', .04); } return false;
+  };
+  h.update = (dt, hero, limit, onBite, onAsh) => {
+    h.alive = 0;
+    for (const z of all) {
+      if (z.state === 'off') continue; z.t += dt; z.u.flash.value *= Math.exp(-dt * 13); const k = z.k, dx = hero.x - z.pos.x, dz = hero.z - z.pos.z, far = Math.hypot(dx, dz), face = Math.atan2(dx, dz); if (z.state !== 'dead') h.alive++;
+      const turn = s => { z.yaw += THREE.MathUtils.clamp(angleTo(z.yaw, face), -s * dt, s * dt); };
+      if (z.state === 'rise') { if (z.t > 2.0) enter(z, 'chase'); }
+      else if (z.state === 'chase') {
+        turn(4); z.wait -= dt; const close = k.reach * .8;
+        if (far > close) { play(z, k.gait, .2, k.rate * z.pace); const w = far < 3.2 && h.attackers >= MAX_ATTACKERS ? .5 : 1, v = k.speed * z.pace * w * dt; z.pos.x += Math.sin(z.yaw) * v + Math.cos(z.yaw) * z.side * v * .25; z.pos.z += Math.cos(z.yaw) * v - Math.sin(z.yaw) * z.side * v * .25; } else play(z, 'Idle', .2);
+        if (far < k.reach && z.wait <= 0 && h.attackers < MAX_ATTACKERS) { enter(z, 'attack'); z.hitDone = false; play(z, 'Attack', .1, k.pace); }
+      } else if (z.state === 'attack') {
+        const t = z.t * k.pace; if (t < k.at * .6) turn(3); if (!z.hitDone && t > k.at) { z.hitDone = true; if (far < k.reach + .25 && Math.abs(angleTo(z.yaw, face)) < .9) onBite(z); } if (t > z.acts.Attack.getClip().duration - .1) { enter(z, 'chase'); z.wait = .5 + Math.random() * 1.3; }
+      } else if (z.state === 'hit') { if (z.t > .5) enter(z, 'chase'); }
+      else if (z.state === 'down') { if (z.now === 'Blow' && z.t > 1.5) { play(z, 'GetUp', .2, 1.5); } if (z.t > 2.95) enter(z, 'chase'); }
+      else if (z.state === 'dead') { const g = (z.t - 1.05) / .85; if (g > 0) { z.u.gone.value = Math.min(1, g); onAsh(z, dt); } if (g >= 1) { z.root.visible = false; enter(z, 'off'); continue; } }
+      if (z.vel.lengthSq() > .001) { z.pos.addScaledVector(z.vel, dt); z.vel.multiplyScalar(Math.exp(-dt * (z.now === 'Blow' ? 2.6 : 7))); }
+      z.root.rotation.y = z.yaw;
+    }
+    // 重ならないように押し合う
+    for (let i = 0; i < all.length; i++) { const a = all[i]; if (!ready(a) || a.state === 'down') continue; for (let j = i + 1; j < all.length; j++) { const b = all[j]; if (!ready(b) || b.state === 'down') continue; const x = b.pos.x - a.pos.x, z = b.pos.z - a.pos.z, r = a.k.r + b.k.r, q = x * x + z * z; if (q < r * r && q > 1e-6) { const l = Math.sqrt(q), s = (r - l) / l * .5, w = a.k.r / r; a.pos.x -= x * s * 2 * (1 - w); a.pos.z -= z * s * 2 * (1 - w); b.pos.x += x * s * 2 * w; b.pos.z += z * s * 2 * w; } } const x = a.pos.x - hero.x, z = a.pos.z - hero.z, r = a.k.r + .34, l = Math.hypot(x, z); if (l < r && l > 1e-3) { a.pos.x += x / l * (r - l); a.pos.z += z / l * (r - l); } }
+    let n = 0; for (const z of all) { if (z.state === 'off') continue; const r = Math.hypot(z.pos.x, z.pos.z); if (r > limit + 2) { z.pos.x *= (limit + 2) / r; z.pos.z *= (limit + 2) / r; } z.mixer.update(dt); blobs?.(n++, z); } return n;
+  };
+  return h;
+}

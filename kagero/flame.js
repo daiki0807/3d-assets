@@ -98,6 +98,8 @@ export function createFlame(scene, hero) {
       // 1コマのあいだに通った道すじを細かく分けて、炎のすきまをなくす
       const steps = Math.max(1, Math.min(14, Math.ceil(angle / .045))), pose = f => { a.lerpVectors(A0, A, f); d.copy(d0); if (angle > 1e-4) d.applyAxisAngle(axis, angle * f); b.copy(a).addScaledVector(d, L); };
       for (const q of trail) q.age += dt; while (trail.length && trail[0].age > TRAIL_LIFE) trail.shift();
+      // 続けて斬るとき、前の軌道の終わりと次の始まりが線でつながらないように、見えない点をはさむ
+      if (power > .02 && trail.length && trail[trail.length - 1].power === 0) { pose(0); trail.push({ a: a.clone().addScaledVector(d, L * .22), d: d.clone(), L: L * .78, age: dt, power: 0, length }); }
       if (power > .02 || (trail.length && trail[trail.length - 1].power > 0)) for (let i = 1; i <= steps; i++) { pose(i / steps); length += speed * dt / steps; trail.push({ a: a.clone().addScaledVector(d, L * .22), d: d.clone(), L: L * .78, age: dt * (1 - i / steps), power, length }); if (trail.length > TRAIL) trail.shift(); }
       trail.forEach((q, i) => { const x = q.age / TRAIL_LIFE, rise = x * x * .16; for (const e of [0, 1]) { const o = i * 2 + e; at.copy(q.a).addScaledVector(q.d, e ? q.L * (1.42 + x * .38) : -q.L * x * .1); tPos.setXYZ(o, at.x, at.y + rise, at.z); tInfo.setXYZW(o, x, e, q.power, q.length); } });
       tPos.needsUpdate = tInfo.needsUpdate = true; tg.setDrawRange(0, Math.max(0, trail.length - 1) * 6);
