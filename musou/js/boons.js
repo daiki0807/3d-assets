@@ -1,7 +1,7 @@
-// 強化の札。30体たおすごとに3枚の札から1枚を選ぶ。札の中身、選ぶ画面、札の効き目（狐火・雷・爆発など）を受け持つ
+// 強化の札。大将が出るまでに2回、3枚の札から1枚を選ぶ。札の中身、選ぶ画面、札の効き目（狐火・雷・爆発など）を受け持つ
 import * as THREE from 'three';
 
-export const EVERY = 30;  // 何体ごとに札が出るか
+export const EVERY = .45;  // 札が出る間かく。大将が出る数（100体・200体）にかける。.45 なら45体・90体（90体・180体）の2回
 export const TOUGH = .08;  // 札1枚ごとに、骸大将の体力を増やす割合
 // 札: mark 大きな文字、most 重ねられる枚数、text(枚数) 説明。効き目の数字は、下の create の中で使う
 export const BOONS = {
@@ -22,7 +22,7 @@ const RINGS = [0, 16, 12, 8], BOLTS = [0, 4, 2.8, 1.9], FOXES = 6;
 
 /** box は札の画面、row は持っている札の列。act は { hit(当たった数, 倒した数), shake(強さ), boom(場所, 広さ), thunder(場所) } */
 export function createBoons(scene, horde, fx, box, row, act) {
-  const have = {}, api = { have, count: 0, owed: 0, open: false, onPick: null }, v = new THREE.Vector3(), a = new THREE.Vector3(), blasts = [], n = k => have[k] || 0; let passed = 0, hits = 0, boltT = 0, gauge = 0, spin = 0, wait = 0, dodging = false, keys = null, seen = 0;
+  const have = {}, api = { have, goal: 100, count: 0, owed: 0, open: false, onPick: null }, v = new THREE.Vector3(), a = new THREE.Vector3(), blasts = [], n = k => have[k] || 0; let passed = 0, hits = 0, boltT = 0, gauge = 0, spin = 0, wait = 0, dodging = false, keys = null, seen = 0;
   const alive = z => !z.away && z.state !== 'off' && z.state !== 'dead' && !(z.state === 'rise' && z.t < .5);
   // 狐火
   const fire = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: { value: 0 } }, vertexShader: 'varying vec2 p; varying float s; void main() { p = uv * 2. - 1.; s = instanceMatrix[3].x + instanceMatrix[3].z; vec4 c = modelViewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); c.xy += position.xy * vec2(.75, 1.1) * length(instanceMatrix[0].xyz); gl_Position = projectionMatrix * c; }', fragmentShader: 'uniform float time; varying vec2 p; varying float s; float h(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); } void main() { vec2 q = p; q.y += .35; q.x += (n(vec2(p.y * 2.2 - time * 6., s)) - .5) * .55 * (p.y + 1.); float d = length(q * vec2(1.25, q.y > 0. ? .72 : 1.5)), c = smoothstep(.85, .0, d); gl_FragColor = vec4(mix(vec3(.05, .25, 1.), vec3(.75, 1., 1.), smoothstep(.45, .95, c)) * c * 1.5, 1.); }' }), FOXES), M = new THREE.Matrix4(), q = new THREE.Quaternion(), S = new THREE.Vector3(), burnt = new WeakMap(); fire.frustumCulled = false; fire.renderOrder = 6; fire.count = 0; scene.add(fire);
@@ -40,7 +40,7 @@ export function createBoons(scene, horde, fx, box, row, act) {
   /** 決着がついた。狐火・雷・待っている爆発を消す */
   api.rest = () => { blasts.length = 0; fire.count = 0; for (const b of bolts) { b.t = 9; b.m.visible = false; } };
   /** 札は持ったまま、途中の数えだけを始めにもどす */
-  api.rewind = (ko = 0) => { passed = Math.floor(ko / EVERY) * EVERY; hits = api.owed = api.healed = 0; boltT = 2; gauge = 100; wait = 0; dodging = false; api.rest(); close(); if (have.spare === 0) have.spare = 1; list(); };
+  api.rewind = (ko = 0) => { const every = Math.round(api.goal * EVERY); passed = Math.floor(ko / every) * every; hits = api.owed = api.healed = 0; boltT = 2; gauge = 100; wait = 0; dodging = false; api.rest(); close(); if (have.spare === 0) have.spare = 1; list(); };
   /** 受ける傷・走る速さの倍率 */
   api.soft = () => 1 - .25 * n('guard'); api.swift = () => 1 + .14 * n('swift');
   /** 力つきたとき、身代わりの札があれば使う */
@@ -59,7 +59,7 @@ export function createBoons(scene, horde, fx, box, row, act) {
 
   /** ko は倒した数、calm はいま札を出してよいか（必殺や、つかまれている間は待つ） */
   api.update = (dt, hero, ko, calm, eye) => {
-    while (ko >= passed + EVERY) { passed += EVERY; api.owed++; wait = .45; } if (api.owed > 0 && calm && (wait -= dt) <= 0) { offer(); return; }
+    const every = Math.round(api.goal * EVERY); while (ko >= passed + every && passed + every <= api.goal) { passed += every; api.owed++; wait = .45; } if (api.owed > 0 && calm && (wait -= dt) <= 0) { offer(); return; }
     if (api.healed) { hero.hp = Math.min(hero.max, hero.hp + api.healed); api.healed = 0; }
     if (n('spirit') && hero.gauge > gauge) hero.gauge = Math.min(100, hero.gauge + (hero.gauge - gauge) * .4 * n('spirit')); gauge = hero.gauge;
     if (n('dodge') && hero.dodge > 0 && !dodging) blasts.push({ at: hero.pos.clone().setY(0), t: .12, r: 2.2 + .8 * n('dodge'), power: 2 }); dodging = hero.dodge > 0;
