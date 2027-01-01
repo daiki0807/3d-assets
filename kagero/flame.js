@@ -3,6 +3,7 @@
 //   flame.burn = true で火がつき、false で消える。flame.level は今の火の強さ（0〜1）。
 //   flame.charge（0〜1）で刀の炎をふくらませる。flame.ring = true のあいだに斬り終わると、斬撃が前ではなく四方へ輪になって広がる。
 //   flame.cut = false にすると、刀を速く動かしても斬撃を出さない（走って振り向いたときなど）。
+//   flame.erupt(中心, 半径, 本数) で、地面から輪の形に火柱を噴き上げる。
 //   flame.shock は斬った衝撃の強さ（1から0へ減る）。画面のゆれなどに使う。
 import * as THREE from 'three';
 
@@ -93,6 +94,10 @@ export function createFlame(scene, hero) {
   const trail = []; let fresh = true, owed = 0, nextWave = 0, across = new THREE.Vector3(), length = 0, flash = 0, hot = false;
   const api = {
     burn: false, ring: false, cut: true, charge: 0, level: 0, flash: 0, shock: 0,
+    /** 刀の先のほうの位置 */
+    tip() { return hand.localToWorld(v.copy(root).lerp(tip, .7)).clone(); },
+    /** 地面の輪（中心 at、半径 r）から、n 本の火柱を噴き上げる */
+    erupt(at, r, n, tall = 1) { for (let i = 0; i < n; i++) { const c = Math.random() * Math.PI * 2, x = Math.cos(c), z = Math.sin(c), q = new THREE.Vector3(at.x + x * (r + rnd(.3)), .05, at.z + z * (r + rnd(.3))); for (let j = 0; j < 3; j++) puffs.add(q, new THREE.Vector3(x * 2 + rnd(.5), rnd(3, 11) * tall, z * 2 + rnd(.5)), rnd(.14, .30) * (.6 + .4 * tall), rnd(.35, .75), 1); if (i % 2) sparks.add(q, new THREE.Vector3(x * 3 + rnd(2), rnd(4, 9) * tall, z * 3 + rnd(2)), rnd(.008, .018), rnd(.6, 1.5), 1); } },
     update(dt, camera) {
       if (!hand || dt <= 0) return; hand.updateWorldMatrix(true, false); A.copy(root).applyMatrix4(hand.matrixWorld); B.copy(tip).applyMatrix4(hand.matrixWorld); if (fresh) { A0.copy(A); B0.copy(B); fresh = false; }
       time.value += dt; api.level = level.value = THREE.MathUtils.clamp(level.value + (api.burn ? dt / .38 : -dt / .7), 0, 1); const lit = level.value, L = B.distanceTo(A);

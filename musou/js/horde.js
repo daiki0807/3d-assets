@@ -35,7 +35,7 @@ export function createHorde(scene, models, blobs) {
     const k = KINDS[kind], src = models[kind], root = clone(src.scene), mixer = new THREE.AnimationMixer(root), acts = {}; let u; root.visible = false; scene.add(root);
     root.traverse(o => { if (o.isMesh) { o.material = burnable(o.material); u = o.material.userData.u; o.frustumCulled = false; o.castShadow = true; } });
     for (const c of src.animations) { const a = acts[c.name] = mixer.clipAction(c); if (ONCE.has(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
-    return { kind, k, root, mixer, acts, u, pos: root.position, vel: new THREE.Vector3(), yaw: 0, state: 'off', t: 0, hp: 0, now: null, wait: Math.random() * 2, hitDone: false, pace: .88 + Math.random() * .25, side: Math.random() < .5 ? -1 : 1, poise: 0 };
+    return { kind, k, root, mixer, acts, u, pos: root.position, vel: new THREE.Vector3(), up: 0, yaw: 0, state: 'off', t: 0, hp: 0, now: null, wait: Math.random() * 2, hitDone: false, pace: .88 + Math.random() * .25, side: Math.random() < .5 ? -1 : 1, poise: 0 };
   }
   function play(z, n, fade = .12, rate = 1) { const a = z.acts[n], p = z.acts[z.now]; if (z.now === n && !ONCE.has(n)) return; a.reset(); a.timeScale = rate; if (!ONCE.has(n)) a.time = Math.random() * a.getClip().duration; a.play(); if (p && p !== a) a.crossFadeFrom(p, fade); z.now = n; }
   const enter = (z, s) => { if (z.state === 'attack' && s !== 'attack') h.attackers--; if (s === 'attack' && z.state !== 'attack') h.attackers++; z.state = s; z.t = 0; };
@@ -45,16 +45,18 @@ export function createHorde(scene, models, blobs) {
   h.fill = n => { const order = [], sum = Object.values(KINDS).reduce((a, k) => a + k.share, 0); for (const [name, k] of Object.entries(KINDS)) for (let i = 0; i < Math.round(k.share / sum * n); i++) order.push(name); for (const z of all) { z.state = 'off'; z.root.visible = false; z.mixer.stopAllAction(); } spare.push(...all.splice(0)); for (const name of order) { const i = spare.findIndex(z => z.kind === name); all.push(i < 0 ? make(name) : spare.splice(i, 1)[0]); } h.attackers = 0; };
   h.spawn = (z, hero, limit, near = 4.5, far = 10) => {
     for (let i = 0; i < 20; i++) { const a = Math.random() * 6.283, r = near + Math.random() * (far - near); z.pos.set(hero.x + Math.sin(a) * r, 0, hero.z + Math.cos(a) * r); if (Math.hypot(z.pos.x, z.pos.z) < limit - .5) break; } if (Math.hypot(z.pos.x, z.pos.z) > limit) z.pos.setLength(limit - 1);
-    z.hp = z.k.hp; z.wait = Math.random() * .5; z.poise = 0; z.yaw = Math.atan2(hero.x - z.pos.x, hero.z - z.pos.z); z.vel.set(0, 0, 0); z.u.gone.value = z.u.flash.value = 0; z.root.visible = true; z.mixer.stopAllAction(); z.now = null; enter(z, 'rise'); play(z, 'Rise', 0, 1.7);
+    z.hp = z.k.hp; z.wait = Math.random() * .5; z.poise = 0; z.yaw = Math.atan2(hero.x - z.pos.x, hero.z - z.pos.z); z.vel.set(0, 0, 0); z.up = 0; z.u.gone.value = z.u.flash.value = 0; z.root.visible = true; z.mixer.stopAllAction(); z.now = null; enter(z, 'rise'); play(z, 'Rise', 0, 1.7);
   };
-  /** 斬る。power 威力、blow ふき飛ばす、swirl 左回りに巻きこむ強さ。倒したら true */
-  h.strike = (z, from, power, push, blow, swirl = 0) => {
-    d.subVectors(z.pos, from).setY(0); d.set(d.x + d.z * swirl, 0, d.z - d.x * swirl); if (d.lengthSq() < .01) d.set(Math.random() - .5, 0, Math.random() - .5); d.normalize(); z.hp -= power; z.u.flash.value = 1; const big = z.kind === 'brute', dead = z.hp <= 0;
+  /** 斬る。power 威力、blow ふき飛ばす、swirl 左回りに巻きこむ強さ、lift 打ち上げる速さ。倒したら true */
+  h.strike = (z, from, power, push, blow, swirl = 0, lift = 0) => {
+    d.subVectors(z.pos, from).setY(0); d.set(d.x + d.z * swirl, 0, d.z - d.x * swirl); if (d.lengthSq() < .01) d.set(Math.random() - .5, 0, Math.random() - .5); d.normalize(); z.hp -= power; z.up = lift * (z.kind === 'brute' ? .6 : 1); z.u.flash.value = 1; const big = z.kind === 'brute', dead = z.hp <= 0;
     z.yaw = Math.atan2(-d.x, -d.z); z.vel.copy(d).multiplyScalar(push * (big ? .3 : 1) * (.8 + Math.random() * .4));
     if (dead) { enter(z, 'dead'); const fly = blow || Math.random() < .35; if (fly) z.vel.multiplyScalar(big ? 2 : 1.15); play(z, fly ? 'Blow' : pick(['DeathBack', 'DeathBack', 'DeathFront']), .05, fly ? 1.05 : 1.35); return true; }
     if (big) { z.poise += power; if (z.poise >= 4 && z.state !== 'rise') { z.poise = 0; enter(z, 'hit'); play(z, 'Hit', .05, .9); } return false; }
     if (blow || z.state === 'down') { enter(z, 'down'); play(z, 'Blow', .05, 1.05); } else { enter(z, 'hit'); play(z, 'Hit', .04); } return false;
   };
+  /** 気迫で、まわりの敵をのけぞらせて遠ざける（傷はつかない） */
+  h.repel = (from, reach, push) => { for (const z of all) { if (!ready(z) || z.state === 'rise' || z.state === 'down') continue; d.subVectors(z.pos, from).setY(0); const far = d.length(); if (far > reach) continue; d.divideScalar(far || 1); z.vel.copy(d).multiplyScalar(push * (1.25 - far / reach)); z.yaw = Math.atan2(-d.x, -d.z); enter(z, 'hit'); play(z, 'Hit', .06); } };
   h.update = (dt, hero, limit, onBite, onAsh) => {
     h.alive = 0;
     for (const z of all) {
@@ -71,6 +73,7 @@ export function createHorde(scene, models, blobs) {
       else if (z.state === 'down') { if (z.now === 'Blow' && z.t > 1.5) { play(z, 'GetUp', .2, 1.5); } if (z.t > 2.95) enter(z, 'chase'); }
       else if (z.state === 'dead') { const g = (z.t - 1.05) / .85; if (g > 0) { z.u.gone.value = Math.min(1, g); onAsh(z, dt); } if (g >= 1) { z.root.visible = false; enter(z, 'off'); continue; } }
       if (z.vel.lengthSq() > .001) { z.pos.addScaledVector(z.vel, dt); z.vel.multiplyScalar(Math.exp(-dt * (z.now === 'Blow' ? 2.6 : 7))); }
+      if (z.up || z.pos.y > 0) { z.pos.y += z.up * dt; z.up -= 15 * dt; if (z.pos.y <= 0) z.pos.y = z.up = 0; }
       z.root.rotation.y = z.yaw;
     }
     // 重ならないように押し合う
