@@ -5,6 +5,7 @@ const WALK = 6.2, RUNUP = .35, DODGE = { time: .34, speed: 13 }, angleTo = (a, b
 
 export function createHero(scene, gltf, kit) {
   const MOVES = kit.moves, interp = (T, t) => { let i = 0; while (i < T.length - 2 && T[i + 1][0] < t) i++; return THREE.MathUtils.mapLinear(Math.min(Math.max(t, T[i][0]), T[i + 1][0]), T[i][0], T[i + 1][0], T[i][1], T[i + 1][1]); };
+  const struck = m => m.loose ?? m.hit[1];  // 技の用がすむ時刻（斬り終わる、矢を放つ）。ここから打ち上げ・跳ぶ技へつなげる
   const at = (m, t) => m.time ? interp(m.time, t) : t;  // 技の時刻 → 動きの時刻
   const root = gltf.scene, mixer = new THREE.AnimationMixer(root), acts = {}, clip = n => THREE.AnimationClip.findByName(gltf.animations, n); scene.add(root);
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
@@ -14,7 +15,7 @@ export function createHero(scene, gltf, kit) {
   for (const [n, m] of Object.entries(MOVES)) { const c = THREE.AnimationUtils.subclip(source[m.clip ??= 'Slash'].c, n, Math.round(at(m, m.from) * 60), Math.round(at(m, m.to) * 60), 60); acts[n] = mixer.clipAction(c); acts[n].setLoop(THREE.LoopOnce); acts[n].clampWhenFinished = true; }
   for (const n of ['Idle', 'Run']) acts[n] = mixer.clipAction(clip(n));
 
-  const h = { root, kit, moves: MOVES, loosed: false, pos: root.position, yaw: Math.PI, hp: 100, max: 100, gauge: 0, move: null, clock: 0, struck: new Set(), safe: 0, dodge: 0, dir: new THREE.Vector3(), queue: null, landed: false, ran: 0, bank: 0, blade: 0, swept: 0, cool: 0, speed: 0, swingId: 0 };
+  const h = { root, kit, moves: MOVES, loosed: '' /* このコマで矢を放った技。同じコマで次の技へ移ることがある */, pos: root.position, yaw: Math.PI, hp: 100, max: 100, gauge: 0, move: null, clock: 0, struck: new Set(), safe: 0, dodge: 0, dir: new THREE.Vector3(), queue: null, landed: false, ran: 0, bank: 0, blade: 0, swept: 0, cool: 0, speed: 0, swingId: 0 };
   let now = null, hand, grip, tip; const a0 = new THREE.Vector3(), a1 = new THREE.Vector3();
   if (kit.blade) root.traverse(o => { const i = o.isSkinnedMesh && !hand ? o.skeleton.bones.findIndex(b => b.name === 'HandL') : -1; if (i < 0) return; hand = o.skeleton.bones[i]; grip = new THREE.Vector3(-.227, .838, .008).applyMatrix4(o.skeleton.boneInverses[i]); tip = new THREE.Vector3(-.16, -.56, .81).normalize().multiplyScalar(.97).add(new THREE.Vector3(-.227, .838, .008)).applyMatrix4(o.skeleton.boneInverses[i]); });
   const arrow = kit.blade ? null : root.getObjectByName('Arrow');  // 放った矢は bow.js が飛ばすので、モデルの矢はかくす
@@ -29,10 +30,10 @@ export function createHero(scene, gltf, kit) {
   /** want: { x, z（世界の向き）, attack, special, dodge }、aim: 近くの敵へ向きを合わせる関数。戻り値は今が当たる瞬間の技 */
   h.update = (dt, want, aim, limit) => {
     const before = h.yaw;
-    h.safe -= dt; h.cool -= dt; let live = null; h.landed = h.loosed = false; const len = Math.hypot(want.x, want.z), to = Math.atan2(want.x, want.z);
+    h.safe -= dt; h.cool -= dt; let live = null; h.landed = false; h.loosed = ''; const len = Math.hypot(want.x, want.z), to = Math.atan2(want.x, want.z);
     if (want.dodge && h.cool <= 0 && h.move !== 'special' && !h.aloft()) { h.move = h.queue = null; h.dodge = DODGE.time; h.cool = .65; h.safe = Math.max(h.safe, DODGE.time + .1); if (len > .1) h.yaw = to; h.dir.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)); play('Run', .06, 1.9); }
     if (want.special && h.gauge >= 100 && h.move !== 'special' && !h.aloft()) { h.gauge = 0; h.dodge = 0; start('special', aim); h.safe = 2.6; }
-    if (want.rise && !['special', 'rise', 'air'].includes(h.move)) { const m = MOVES[h.move]; if (m && h.clock <= m.hit[1]) h.queue = 'rise'; else { h.dodge = 0; if (len > .1) h.yaw = to; start('rise', aim); } }
+    if (want.rise && !['special', 'rise', 'air'].includes(h.move)) { const m = MOVES[h.move]; if (m && h.clock <= struck(m)) h.queue = 'rise'; else { h.dodge = 0; if (len > .1) h.yaw = to; start('rise', aim); } }
     // 助走（RUNUP 秒）のあとか、回避の途中に押すと突進斬り。押しっぱなしでは出ない。無敵は駆けぬける間だけで、止まったあとは隙になる
     else if (want.tap && (h.dodge > 0 || !h.move && h.ran >= RUNUP)) { h.dodge = 0; if (len > .1) h.yaw = to; start('dash', (yaw, m) => yaw + THREE.MathUtils.clamp(angleTo(yaw, aim(yaw, m)), -.45, .45)); h.safe = .42; h.cool = 1; }
     else if (want.attack && h.dodge <= 0) { if (!h.move) start('cut1', aim); else if (h.move !== 'special') h.queue ||= 'next'; }
@@ -40,9 +41,9 @@ export function createHero(scene, gltf, kit) {
     if (h.dodge > 0) { h.dodge -= dt; h.pos.addScaledVector(h.dir, DODGE.speed * dt * Math.min(1, h.dodge / DODGE.time + .35)); }
     else if (h.move) {
       const m = MOVES[h.move], was = h.clock, track = source[m.clip].path; h.clock = Math.min(m.to, was + dt * m.rate); if (m.steer && was < m.steer && len > .1) h.yaw += angleTo(h.yaw, to) * (1 - Math.exp(-dt * 6));
-      const d = (step(track, at(m, h.clock)) - step(track, at(m, was))) * (m.lunge ?? 1.5); h.pos.x += Math.sin(h.yaw) * d; h.pos.z += Math.cos(h.yaw) * d; if (h.clock >= m.hit[0] && was <= m.hit[1]) live = h.move; h.landed = m.impact > was && m.impact <= h.clock; h.loosed = m.loose > was && m.loose <= h.clock;
+      const d = (step(track, at(m, h.clock)) - step(track, at(m, was))) * (m.lunge ?? 1.5); h.pos.x += Math.sin(h.yaw) * d; h.pos.z += Math.cos(h.yaw) * d; if (h.clock >= m.hit[0] && was <= m.hit[1]) live = h.move; h.landed = m.impact > was && m.impact <= h.clock; h.loosed = m.loose > was && m.loose <= h.clock ? h.move : '';
       acts[h.move].time = at(m, h.clock) - at(m, m.from);
-      const late = h.clock > (m.until ?? 9); if (h.queue === 'rise' ? h.clock > m.hit[1] : h.queue && h.clock >= (late ? m.free : m.chain)) { if (len > .1) h.yaw = to; start(h.queue === 'rise' ? 'rise' : late ? 'cut1' : m.next, aim, h.move === 'spin' || h.move === 'dash' ? .13 : undefined); live = null; } else if (h.clock >= (m.free ?? m.chain + .04) && len > .1 || h.clock >= m.to) { h.move = null; play(len > .1 ? 'Run' : 'Idle', .2); }
+      const late = h.clock > (m.until ?? 9); if (h.queue === 'rise' ? h.clock > struck(m) : h.queue && h.clock >= (late ? m.free : m.chain)) { if (len > .1) h.yaw = to; start(h.queue === 'rise' ? 'rise' : late ? 'cut1' : m.next, aim, h.move === 'spin' || h.move === 'dash' ? .13 : undefined); live = null; } else if (h.clock >= (m.free ?? m.chain + .04) && len > .1 || h.clock >= m.to) { h.move = null; play(len > .1 ? 'Run' : 'Idle', .2); }
     } else if (len > .1) { h.yaw += angleTo(h.yaw, to) * (1 - Math.exp(-dt * 16)); h.pos.x += want.x * WALK * dt; h.pos.z += want.z * WALK * dt; play('Run', .14, Math.max(.6, len));  // 動きの歩幅は WALK と同じ速さで作ってある
     }
     else play('Idle', .26);

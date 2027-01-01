@@ -50,6 +50,8 @@ export function createEffects(scene, max = 900) {
     ash: cold((z, dt) => { if (Math.random() > dt * 42) return; const s = z.kind === 'brute' ? 1.3 : .85, back = z.now === 'DeathFront' ? 1 : -1, l = Math.random() * s * back; add(z.pos.x + Math.sin(z.yaw) * l + r(.25), z.pos.y + .12 + Math.random() * .25, z.pos.z + Math.cos(z.yaw) * l + r(.25), r(.35), .6 + Math.random() * 1.3, r(.35), .035 + Math.random() * .05, .5 + Math.random() * .8, .3, -.6); }),
     /** hot を真にすると、主人公によらず赤い輪になる（敵の技） */
     ring(at, size, hot) { ringM.uniforms.cool.value = api.cool && !hot ? 1 : 0; ring.position.set(at.x, .04, at.z); wide = size; ringM.uniforms.x.value = 0; ring.visible = true; },
+    /** 前の勝負の粒・筋・ひびを消す */
+    clear() { list.length = 0; streak.visible = crack.visible = ring.visible = false; },
     update(dt, height) {
       m.uniforms.scale.value = height; for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; o.age += dt; if (o.age >= o.life) { list[i] = list[list.length - 1]; list.pop(); continue; } o.vy -= o.fall * dt; o.x += o.vx * dt; o.y = Math.max(.02, o.y + o.vy * dt); o.z += o.vz * dt; }
       if (next >= list.length) next = 0; list.forEach((o, i) => { pos[i * 3] = o.x; pos[i * 3 + 1] = o.y; pos[i * 3 + 2] = o.z; info[i * 3] = o.size; info[i * 3 + 1] = o.age / o.life; info[i * 3 + 2] = o.heat; }); g.setDrawRange(0, list.length); g.attributes.position.needsUpdate = g.attributes.info.needsUpdate = true;

@@ -71,7 +71,7 @@ new GLTFLoader().load('./Hayate.glb', gltf => {
     next.reset().play(); if (prev && prev !== next) next.crossFadeFrom(prev, .25); now = name;
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.name === name));
   }
-  mixer.addEventListener('finished', () => play(back));
+  mixer.addEventListener('finished', e => { if (e.action === actions[now]) play(back); });
   for (const [name, label] of MOTIONS) { const b = document.createElement('button'); b.textContent = label; b.dataset.name = name; b.onclick = () => play(name); $('nav').append(b); }
   play(MOTIONS.some(m => m[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'Stance');
   // 放った矢の光のすじ。矢そのものは GLB の動きに入っている

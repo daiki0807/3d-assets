@@ -41,7 +41,7 @@ export function createBow(scene, root, horde, fx, onHit) {
     const mid = new THREE.Vector3(at.x + Math.sin(yaw) * 2.2, 0, at.z + Math.cos(yaw) * 2.2), prey = horde.all.filter(z => live(z) && z.pos.distanceTo(mid) < shot.reach);
     add({ p: from.clone(), v: new THREE.Vector3(Math.sin(yaw) * .57, .82, Math.cos(yaw) * .57).multiplyScalar(44), shot, left: 0, life: .5, big: 2.2 });
     const fall = (to, x, z, wait, prize) => add({ p: new THREE.Vector3(), v: new THREE.Vector3(), shot, left: 1, life: 9, wait, to, x, z, prize, falling: true, big: prize ? 1.5 : 1 });
-    prey.forEach((z, i) => fall(z, 0, 0, .42 + .95 * (i + Math.random()) / Math.max(prey.length, 1), true));
+    prey.forEach((z, i) => fall(z, z.pos.x, z.pos.z, .42 + .95 * (i + Math.random()) / Math.max(prey.length, 1), true));
     for (let i = 0; i < shot.count; i++) { const c = Math.random() * 6.283, r = Math.sqrt(Math.random()) * shot.reach; fall(null, mid.x + Math.sin(c) * r, mid.z + Math.cos(c) * r, .38 + Math.random() * 1.25, false); }
   };
 
@@ -54,6 +54,7 @@ export function createBow(scene, root, horde, fx, onHit) {
   api.update = dt => {
     let kill = 0, hits = 0, gain = 0, strong = false; const count = (r, o) => { kill += r[0]; hits += r[1]; if (!o.shot.rain) gain += r[1] * 2.5 + r[0] * 2; };
     for (const o of list) {
+      if (o.falling && o.life > 0 && o.to?.away && o.to.state !== 'off' && o.to.state !== 'dead') { o.wait = Math.max(o.wait - dt, .01); continue; }  // 骸大将が跳んでいる間は、降りるまで待って降らせる
       if (o.wait > 0) { if ((o.wait -= dt) > 0) continue; if (o.to) { if (!live(o.to)) o.to = null; else { o.x = o.to.pos.x; o.z = o.to.pos.z; } } o.p.set(o.x - .5, 15, o.z - 1.4); o.v.set(.5, -15, 1.4).normalize().multiplyScalar(52); }
       if (o.gone > 0) { o.gone -= dt; continue; }
       o.age += dt; if (o.falling && o.to && live(o.to)) { const k = o.p.y / 15; o.x = o.to.pos.x; o.z = o.to.pos.z; o.p.x = o.x - .5 * k; o.p.z = o.z - 1.4 * k; }
@@ -62,7 +63,7 @@ export function createBow(scene, root, horde, fx, onHit) {
       if (o.falling) { const low = o.to && live(o.to) ? tall(o.to) * .6 : .04; if (o.p.y <= low) { if (o.to && live(o.to)) { count(strike(o, o.to), o); strong = true; } o.p.y = Math.max(o.p.y, .04); fx.spark(o.p, o.prize ? 9 : 3); o.gone = .32; o.life = 0; o.stuck = true; } continue; }
       if (o.left > 0) {  // 通った線の近くにいる敵へ、手前から順に
         const dx = o.p.x - a.x, dz = o.p.z - a.z, len = Math.hypot(dx, dz) || 1e-6, near = [];
-        for (const z of horde.all) { if (!live(z) || o.hit.has(z) || lying(z)) continue; const x = z.pos.x - a.x, w = z.pos.z - a.z, t = THREE.MathUtils.clamp((x * dx + w * dz) / (len * len), 0, 1); if (Math.hypot(x - dx * t, w - dz * t) < z.k.r + .24 && o.p.y < z.pos.y + (z.boss ? 3 : z.kind === 'brute' ? 2.6 : 2.1) && o.p.y > z.pos.y - .2) near.push([t, z]); }
+        for (const z of horde.all) { if (!live(z) || o.hit.has(z) || lying(z)) continue; const x = z.pos.x - a.x, w = z.pos.z - a.z, t = THREE.MathUtils.clamp((x * dx + w * dz) / (len * len), 0, 1); if (Math.hypot(x - dx * t, w - dz * t) < z.k.r + .24 && a.y + (o.p.y - a.y) * t < z.pos.y + (z.boss ? 3 : z.kind === 'brute' ? 2.6 : 2.1) && a.y + (o.p.y - a.y) * t > z.pos.y - .2) near.push([t, z]); }
         near.sort((x, y) => x[0] - y[0]); for (const [, z] of near) { count(strike(o, z), o); strong ||= !!o.shot.blow; if (--o.left <= 0 || o.life <= 0) { o.life = 0; break; } }
       }
       if (o.p.y < .05 && o.life > 0) { o.p.y = .05; fx.spark(o.p, 4); o.life = 0; o.gone = .25; o.stuck = true; }
