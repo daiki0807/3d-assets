@@ -2,6 +2,7 @@
 //   const flame = createFlame(scene, hero);  毎フレーム flame.update(秒, camera)
 //   flame.burn = true で火がつき、false で消える。flame.level は今の火の強さ（0〜1）。
 //   flame.charge（0〜1）で刀の炎をふくらませる。flame.ring = true のあいだに斬り終わると、斬撃が前ではなく四方へ輪になって広がる。
+//   flame.cut = false にすると、刀を速く動かしても斬撃を出さない（走って振り向いたときなど）。
 //   flame.shock は斬った衝撃の強さ（1から0へ減る）。画面のゆれなどに使う。
 import * as THREE from 'three';
 
@@ -91,11 +92,11 @@ export function createFlame(scene, hero) {
   const A = new THREE.Vector3(), B = new THREE.Vector3(), A0 = new THREE.Vector3(), B0 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), d0 = new THREE.Vector3(), d1 = new THREE.Vector3(), at = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3(), view = new THREE.Vector3(), axis = new THREE.Vector3(), swing = new THREE.Vector3();
   const trail = []; let fresh = true, owed = 0, nextWave = 0, across = new THREE.Vector3(), length = 0, flash = 0, hot = false;
   const api = {
-    burn: false, ring: false, charge: 0, level: 0, flash: 0, shock: 0,
+    burn: false, ring: false, cut: true, charge: 0, level: 0, flash: 0, shock: 0,
     update(dt, camera) {
       if (!hand || dt <= 0) return; hand.updateWorldMatrix(true, false); A.copy(root).applyMatrix4(hand.matrixWorld); B.copy(tip).applyMatrix4(hand.matrixWorld); if (fresh) { A0.copy(A); B0.copy(B); fresh = false; }
       time.value += dt; api.level = level.value = THREE.MathUtils.clamp(level.value + (api.burn ? dt / .38 : -dt / .7), 0, 1); const lit = level.value, L = B.distanceTo(A);
-      swing.copy(B).sub(B0).divideScalar(dt); const speed = swing.length(), power = THREE.MathUtils.smoothstep(speed, 9, 24) * lit; d0.copy(B0).sub(A0).normalize(); d1.copy(B).sub(A).normalize(); const angle = d0.angleTo(d1); axis.crossVectors(d0, d1).normalize();
+      swing.copy(B).sub(B0).divideScalar(dt); const speed = swing.length(), power = Math.min(THREE.MathUtils.smoothstep(speed, 9, 24), api.cut ? 1 : .2) * lit; d0.copy(B0).sub(A0).normalize(); d1.copy(B).sub(A).normalize(); const angle = d0.angleTo(d1); axis.crossVectors(d0, d1).normalize();
       // 1コマのあいだに通った道すじを細かく分けて、炎のすきまをなくす
       const steps = Math.max(1, Math.min(14, Math.ceil(angle / .045))), pose = f => { a.lerpVectors(A0, A, f); d.copy(d0); if (angle > 1e-4) d.applyAxisAngle(axis, angle * f); b.copy(a).addScaledVector(d, L); };
       for (const q of trail) q.age += dt; while (trail.length && trail[0].age > TRAIL_LIFE) trail.shift();

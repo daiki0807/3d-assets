@@ -6,14 +6,14 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from armor_kit import unit
 import kagero_materials as mats
-import slash, spin
+import slash, spin, run
 
 SOURCE = Path(__file__).resolve().parents[2] / 'gravis' / 'Gravis.glb'
 ARM_X, GRAVIS_ARM_X = .262, .285  # 肩の位置
 SASH_LEN, SASH_N = .66, 5
 SASH_WIDE = unit(np.array([.60, 0, .80]))
 _B = np.array([[.196, 1.080, -.060], [.262, .740, -.090], [.385, .420, -.200]])
-WIND = {'Walk': 1.14, 'Run': 2.835, 'Flight': 8., 'Hover': .5}  # その場で動く動作の、前から受ける風 m/s
+WIND = {'Walk': 1.14, 'Run': run.SPEED, 'Flight': 8., 'Hover': .5}  # その場で動く動作の、前から受ける風 m/s
 # 刀: 右手の中での柄の中心と、刀先の向き
 GRIP = np.array([-ARM_X + .035, .838, .008]); BLADE = unit(np.array([-.16, -.56, .81])); BLADE_TIP = .97
 
@@ -133,7 +133,7 @@ class Rig:
                     if n == 'HandL' and c['target']['path'] == 'rotation': v = qmul(v, euler(16, 0, 0))  # 刀先を下げて持つ
                     ch[n, c['target']['path']] = (src.read(s['input']).ravel(), v)
             self.clips[a['name']] = ch
-        st = self.stance(); self.clips = {'Stance': st, 'Slash': self.clear_blade('Slash', slash.build(self, st, sys.modules[__name__])), spin.NAME: self.clear_blade(spin.NAME, spin.build(self, st, sys.modules[__name__])), **{k: self.clear_blade(k, self.soften(k, v)) for k, v in self.clips.items()}}
+        st = self.stance(); self.clips = {'Stance': st, 'Slash': self.clear_blade('Slash', slash.build(self, st, sys.modules[__name__])), spin.NAME: self.clear_blade(spin.NAME, spin.build(self, st, sys.modules[__name__])), **{k: self.clear_blade(k, run.build(self, st, sys.modules[__name__]) if k == run.NAME else self.soften(k, v)) for k, v in self.clips.items()}}
 
     def world(self, ch, count):
         """各コマの、骨の位置と向き"""
