@@ -3,7 +3,8 @@ export const bank = {
   cut1:[.4,2], cut2:[.5,2], spin:[1.1,1], hit:[.3,4], heavy:[.5,2],
   charge:[1.5,1], slam:[2.5,1], dodge:[.3,1], hurt:[.3,2], win:[2,1], lose:[2,1],
   dash:[.7,1], blaze:[.8,1], rise:[.9,1], air:[1,1], leap:[1.1,1],
-  guard:[.4,2], breach:[.9,1], roar:[1.3,1], pound:[1.3,1]
+  guard:[.4,2], breach:[.9,1], roar:[1.3,1], pound:[1.3,1],
+  knell:[2.6,1], howl:[2,1], gale:[.8,2], ghost:[1.1,1], fall:[1.4,1]
 };
 export const files = Object.entries(bank).flatMap(([key,[,n]]) =>
   Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
@@ -14,7 +15,7 @@ export function unpack(c,buf,key) {
   const r=buf.sampleRate, x=buf.getChannelData(0), len=Math.round(bank[key][0]*r);
   // Some decoders keep MP3 priming. Preserve the intentional lead-in of swings.
   let start = buf.length>len+.02*r ? Math.round(576*r/44100) : 0;
-  if (['hit','heavy','slam','hurt','guard','breach','pound'].includes(key)) {
+  if (['hit','heavy','slam','hurt','guard','breach','pound','knell','fall'].includes(key)) {
     const first=x.findIndex(v=>Math.abs(v)>.01);
     if(first<0) throw Error('Silent hit');
     if(first-start>.009*r) start=Math.max(0,first-Math.round(.0005*r));
@@ -89,7 +90,9 @@ export function createSound(options={}) {
     else if(key==='blaze') synth.hit(n);
     else if(key==='leap'||key==='roar') synth.dodge();
     else if(key==='guard'||key==='breach') synth.hit(n);
-    else if(key==='pound') synth.slam();
+    else if(key==='pound'||key==='knell'||key==='fall') synth.slam();
+    else if(key==='howl') synth.charge();
+    else if(key==='gale'||key==='ghost') synth.swing();
     else synth[key]();
   }
   function play(key,n=1,take='',scale=1) {
@@ -150,6 +153,9 @@ export function createSound(options={}) {
     guard(){play('guard');},breach(){play('breach');},
     roar(far){play('roar',1,'',Math.min(1,Math.max(.4,1.25-far/9)));},
     pound(far){play('pound',1,'',Math.min(1,Math.max(.3,1.25-far/9)));},
+    knell(){play('knell');},gale(){play('gale');},fall(){play('fall');},
+    howl(far){play('howl',1,'',Math.min(1,Math.max(.55,1.3-far/14)));},
+    ghost(far){play('ghost',1,'',Math.min(1,Math.max(.4,1.25-far/11)));},
     leap(far){play('leap',1,'',Math.min(1,Math.max(.35,1.25-far/8)));},end(win){play(win?'win':'lose');}
   };
 }

@@ -1,4 +1,4 @@
-"""4種類のゾンビを作り、zombies/models/ に近く用と大勢用の GLB を書き出す。Blender 5.3 で確認。
+"""4種類のゾンビと骸大将（boss）を作り、zombies/models/ に近く用と大勢用の GLB を書き出す。Blender 5.3 で確認。
 
   blender -b --factory-startup --python zombies/blender/build_zombies.py
   一部だけ: ... -- 出力フォルダ walker,runner
@@ -83,7 +83,7 @@ def shapes(w, detail):
     return out
 
 
-BAKED = ('Flesh', 'Cloth', 'Jersey', 'Denim', 'Leather')  # 近く用で、体の画像に色を焼きつける材質
+BAKED = ('Flesh', 'Cloth', 'Jersey', 'Denim', 'Leather', 'Iron', 'Steel')  # 近く用で、体の画像に色を焼きつける材質
 
 
 def unfold(groups):
@@ -165,7 +165,7 @@ class Glb:
 
 
 def material(G, mat, w, name, skin):
-    rough, nor, k, _, glow = MATS.get(mat, (.85, None, 0, 1, None)); p = {'metallicFactor': 0, 'roughnessFactor': rough}; m = {'name': 'Zombie' if mat == 'One' else mat, 'pbrMetallicRoughness': p}
+    rough, nor, k, _, glow = MATS.get(mat, (.85, None, 0, 1, None)); p = {'metallicFactor': METAL.get(mat, 0), 'roughnessFactor': rough}; m = {'name': 'Zombie' if mat == 'One' else mat, 'pbrMetallicRoughness': p}
     if nor: m['normalTexture'] = {'index': G.image(nor + '_n', PICS[nor + '_n']), 'scale': k, 'texCoord': 1}
     if mat == 'Head': p['baseColorTexture'] = {'index': G.image(name + '_head', head_picture(w))}
     elif mat == 'One' or mat in BAKED: p['baseColorTexture'] = {'index': G.image(name + '_body', skin)}
@@ -206,6 +206,6 @@ def write(path, name, w, model, motion):
 if __name__ == '__main__':
     PICS = pictures()
     for name in ONLY:
-        w = LOOKS[name]; near, far = mesh(w), mesh(w, True); P = np.concatenate([q[0] for q in near[0].values()]); W = np.concatenate([q[4] for q in near[0].values()]); pick = np.arange(0, len(P), 3); motion, rep = bake(w, P[pick], W[pick])
+        w = LOOKS[name]; near, far = mesh(w), mesh(w, True); body = [q for k, q in near[0].items() if k != 'Steel']; P = np.concatenate([q[0] for q in body]); W = np.concatenate([q[4] for q in body]); pick = np.arange(0, len(P), 3); motion, rep = bake(w, P[pick], W[pick])
         for k, (a, b, n) in rep.items(): print(f'   {k:11} {(n - 1) / mo.FPS:.2f}秒  一番低い所 {a * 100:+.1f}〜{b * 100:+.1f} cm')
         write(OUT / f'zombie_{name}.glb', name, w, near, motion); write(OUT / f'zombie_{name}_far.glb', name + '_far', w, far, motion)

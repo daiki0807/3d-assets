@@ -2,7 +2,7 @@
 
 姿勢の部品:
   h* 腰 (hx hy hz ずれ / hp 前傾 / hw 向き / hr 横傾き)、s* 腰の上、c* 胸、n* 頭 (p 前傾 / w 向き / r 横傾き)、jaw 口
-  うで a* (f 前へ上げる / b 外へ開く / r 内へひねる / e ひじ / t 手のひらを下へ / h 手首)。最後の L・R が左右（R は +X 側）
+  うで a* (f 前へ上げる / b 外へ開く / r 内へひねる / e ひじ / t 手のひらを下へ / h 手首 / w 手首を腕の向きへ曲げる)。最後の L・R が左右（R は +X 側）
   足 f* (x y z 足首のずれ / p つま先下げ / w 向き) と、足の位置を使わないときの t* (f ももを前へ / b 外へ / k ひざ / a 足首)
   ik 1: 足の位置から脚の角度を決める、0: t* を使う。ground 1: 体の一番低い所を地面にそろえる
 """
@@ -10,7 +10,7 @@ import numpy as np
 from zombie_body import J, JN, SY, SZ, UP, LOW
 
 FPS = 30; rad = np.radians
-CH = ['hx', 'hy', 'hz', 'hp', 'hw', 'hr', 'sp', 'sw', 'sr', 'cp', 'cw', 'cr', 'np', 'nw', 'nr', 'jaw', 'ik', 'ground'] + [a + b + s for s in 'LR' for a, b in ('af', 'ab', 'ar', 'ae', 'at', 'ah', 'fx', 'fy', 'fz', 'fp', 'fw', 'tf', 'tb', 'tk', 'ta')]
+CH = ['hx', 'hy', 'hz', 'hp', 'hw', 'hr', 'sp', 'sw', 'sr', 'cp', 'cw', 'cr', 'np', 'nw', 'nr', 'jaw', 'ik', 'ground'] + [a + b + s for s in 'LR' for a, b in ('af', 'ab', 'ar', 'ae', 'at', 'ah', 'aw', 'fx', 'fy', 'fz', 'fp', 'fw', 'tf', 'tb', 'tk', 'ta')]
 UPB = {'Spine': 'Hips', 'Chest': 'Spine', 'Helmet': 'Chest', 'Jaw': 'Helmet', **{a + s: b + (s if b not in ('Chest', 'Hips') else '') for s in 'LR' for a, b in (('Arm', 'Chest'), ('Elbow', 'Arm'), ('Hand', 'Elbow'), ('Thigh', 'Hips'), ('Shin', 'Thigh'), ('Boot', 'Shin'))}}
 
 
@@ -47,7 +47,7 @@ def solve(p, at):
     H = at['Hips'] + [p['hx'], p['hy'], p['hz']]; G = L['Hips']
     for s, k in (('L', -1), ('R', 1)):
         g = lambda c: p[c + s]
-        L['Arm' + s] = R('z', k * g('ab')) @ R('x', -g('af')) @ R('y', -k * g('ar')); L['Elbow' + s] = R('x', -g('ae')) @ R('y', -k * g('at') * .5); L['Hand' + s] = R('y', -k * g('at') * .5) @ R('z', -k * g('ah'))
+        L['Arm' + s] = R('z', k * g('ab')) @ R('x', -g('af')) @ R('y', -k * g('ar')); L['Elbow' + s] = R('x', -g('ae')) @ R('y', -k * g('at') * .5); L['Hand' + s] = R('y', -k * g('at') * .5) @ R('z', -k * g('ah')) @ R('x', g('aw'))
         fk = R('z', k * g('tb')) @ R('x', -g('tf')), R('x', g('tk')), R('x', g('ta'))
         if p['ik'] > 0:
             hip = H + G @ (at['Thigh' + s] - at['Hips']); foot = at['Boot' + s] + [g('fx'), g('fy'), g('fz')]; d = foot - hip; l = min(np.linalg.norm(d), .8795); u = d / max(np.linalg.norm(d), 1e-6)
@@ -88,6 +88,7 @@ both_ = lambda **k: {a + s: v for a, v in k.items() for s in 'LR'}
 
 def clips(w):
     """型ごとの全部の動き。w['style'] で、猫背の強さ・腕の上げ方・歩はばを変える"""
+    if w.get('style', {}).get('boss'): import boss_motion; return boss_motion.clips(frames, both_)
     S = {'hunch': 1., 'afL': 82, 'afR': 50, 'ab': 9, 'ae': 34, 'walk': 1.5, 'stride': .22, 'run': .62, 'rstride': .36, 'heavy': 0, 'tilt': 14, 'leap': 0, **w.get('style', {})}; u = S['hunch']; spread = .015 + .03 * S['heavy']
     base = dict(hy=-.035, hz=-.01, hp=7 * u, sp=9 * u, cp=12 * u, np=-15 * u, nr=S['tilt'], jaw=4, afL=S['afL'], afR=S['afR'], abL=S['ab'], abR=S['ab'] + 4, aeL=S['ae'], aeR=S['ae'] + 12, atL=70, atR=55, ahL=34, ahR=48, fxL=-spread, fxR=spread, fzL=.05, fzR=-.07, fwL=-8, fwR=20, tfL=8, tfR=4, tkL=12, tkR=14)
     out = {}

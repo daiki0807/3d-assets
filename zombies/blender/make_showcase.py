@@ -41,6 +41,7 @@ try:
 except Exception as e: print('CPUで描きます:', e)
 
 four = [bring('walker', -1.75, 0, 14, 'Walk'), bring('runner', -.55, 0, 8, 'Run'), bring('drifter', .55, 0, -6, 'Idle'), bring('brute', 1.85, 0, -14, 'Idle')]
+bring('boss', 5.5, 0, -14, 'Idle')  # 骸大将。紹介画像の外に立たせておく
 area((-4, -5, 4.5), (0, 0, 1), 3, 520, (1, .93, .84)); area((4, 4, 3.6), (0, 0, 1.2), 2, 420, (.70, .85, 1)); area((-4, 4, 3), (0, 0, 1.2), 2, 260, (.75, .88, 1)); area((3, -5, 2), (0, 0, 1), 3, 120)
 bpy.context.view_layer.update(); look((.1, -10.4, 1.6), (.1, 0, 1.08)); s.frame_end = 102; bpy.ops.file.pack_all(); s.render.filepath = '//'; tmp = Path(tempfile.gettempdir()) / 'zombies.blend'; bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(tmp), compress=True); shutil.move(tmp, HERE / 'zombies.blend')

@@ -13,6 +13,17 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #26304a; col
 #score b { font: 800 clamp(40px, 7vw, 64px)/1 'Hiragino Mincho ProN', 'Noto Serif JP', serif; }
 #combo { right: max(20px, 5vw); top: 32%; font-size: 15px; transform: scale(.8); } #combo b { font: 800 clamp(36px, 6vw, 58px)/1 'Hiragino Mincho ProN', 'Noto Serif JP', serif; color: #ffc46b; }
 .playing #combo { opacity: 0; } .playing #combo.on { opacity: 1; transform: none; }
+#boss { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); width: min(620px, calc(100vw - 260px)); transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 12px; pointer-events: none; opacity: 0; transition: opacity .5s; text-shadow: 0 2px 6px #000b; }
+.playing.duel #boss { opacity: 1; }
+#boss span { font: 800 20px/1.3 'Hiragino Mincho ProN', 'Noto Serif JP', serif; } #boss small { font-size: 12px; text-align: right; }
+#boss div { background: #0b0d16cc; border: 1px solid #c79a4b; transform: skewX(-18deg); overflow: hidden; } #bosshp { height: 16px; } #poise { height: 8px; }
+#boss i { display: block; height: 100%; transform-origin: left; transition: transform .15s; } #bosshp i { background: #b3261f; } #poise i { background: #7fc4ff; } #boss.down #poise { border-color: #fff; box-shadow: 0 0 12px #7fc4ff; }
+#banner { position: fixed; inset: 15% 0 auto; text-align: center; pointer-events: none; opacity: 0; text-shadow: 0 3px 16px #000, 0 0 3px #000; } #banner b { display: block; font: 800 clamp(26px, 4.4vw, 46px)/1.2 'Hiragino Mincho ProN', 'Noto Serif JP', serif; letter-spacing: .08em; } #banner span { font-size: 15px; letter-spacing: .2em; } #banner.name { top: 58%; } #banner.name b { font-size: clamp(44px, 9vw, 96px); }
+.playing #banner.on { animation: banner 2.2s both; } @keyframes banner { 0% { opacity: 0; transform: scale(1.12); } 12%, 76% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (pointer: coarse) { #boss { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 112px); left: max(16px, env(safe-area-inset-left)); transform: none; width: min(520px, calc(100vw - 124px)); } }
+@media (pointer: coarse) and (max-height: 480px) { #boss { top: max(12px, env(safe-area-inset-top)); width: 34vw; left: 45%; grid-template-columns: 1fr; } #boss small { display: none; } #boss span { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { @keyframes banner { 0%, 100% { opacity: 0; } 12%, 76% { opacity: 1; } } }
+@media (pointer: fine) { .duel #fps { bottom: 72px; } }
 #fps { left: max(16px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); font-size: 13px; }
 #mute { position: fixed; right: max(16px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-height: 40px; }
 button { font: inherit; font-size: 15px; color: inherit; background: #10131fcc; border: 1px solid #c79a4b; padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
@@ -22,6 +33,7 @@ button:focus-visible, label:focus-within { outline: 3px solid #ffe09a; outline-o
 #menu h1 { margin: 0; font: 800 clamp(36px, 7vw, 68px)/1.1 'Hiragino Mincho ProN', 'Noto Serif JP', serif; } #menu p { margin: 0; max-width: 32em; line-height: 1.7; }
 #menu dl { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; font-size: 15px; } dt { color: #ffc46b; } dd { margin: 0; }
 fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; } legend { padding: 0 0 6px; } label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #7e6a4a; cursor: pointer; } label:has(:checked) { background: #8e2420; border-color: #ffc46b; } input { accent-color: #ffc46b; }
+#again { min-height: 54px; padding: 0 34px; font-size: 19px; font-weight: 700; background: #a82722; } #again:hover { background: #c8362f; } #again:not([hidden]) + #go { background: #10131fcc; min-height: 44px; font-size: 15px; font-weight: 400; }
 #go { min-height: 54px; padding: 0 34px; font-size: 19px; font-weight: 700; background: #a82722; } #go:hover { background: #c8362f; } #menu a { color: #ffd9a0; font-size: 14px; }
 #pad { display: none; } .touch { display: none !important; }
 @media (pointer: coarse) { .mouse { display: none !important; } dt.touch, dd.touch { display: block !important; } .playing #pad { display: block; } #fps { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 84px); } }

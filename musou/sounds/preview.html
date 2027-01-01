@@ -30,7 +30,7 @@ footer{margin-top:16px}.file{display:inline-flex;align-items:center}#notice{marg
 <nav class="flex"><button data-mode="old">旧合成音</button><button data-mode="base">変更前</button><button data-mode="edit" aria-pressed="true">変更後</button>
 <output id="status" aria-live="polite">小さめの音量でお試しください</output><button id="stop">■ 停止</button></nav>
 <div class="grid"><div><article>
-<h2>連続で聴く</h2><div class="flex" id="seq"><button data-seq="combo">▶ 三連斬り</button><button data-seq="fight">▶ 命中つき</button><button data-seq="launch">▶ 打ち上げ → 空中斬り → 着地</button><button data-seq="charge">▶ 突進斬り → 道の炎</button><button data-seq="brute">▶ 構え → 崩す → 大振り</button><button data-seq="special">▶ ため → 着地</button><button data-seq="quake">▶ 着地＋追撃</button><button data-seq="rush">▶ 連続命中</button></div>
+<h2>連続で聴く</h2><div class="flex" id="seq"><button data-seq="combo">▶ 三連斬り</button><button data-seq="fight">▶ 命中つき</button><button data-seq="launch">▶ 打ち上げ → 空中斬り → 着地</button><button data-seq="charge">▶ 突進斬り → 道の炎</button><button data-seq="brute">▶ 構え → 崩す → 大振り</button><button data-seq="boss">▶ ボスの登場 → 横なぎ → 縦割り → 崩れ落ちる</button><button data-seq="special">▶ ため → 着地</button><button data-seq="quake">▶ 着地＋追撃</button><button data-seq="rush">▶ 連続命中</button></div>
 <p>三連斬りは最速の連携。命中つきは各太刀で1体に当てたときの停止時間を含みます。</p>
 <div id="demo"></div>
 </article><article style="margin-top:16px"><h2>一音ずつ聴く</h2><p>同じ行の番号は別の音源です。通常命中の①が選んだCです。</p><div id="list"></div></article></div>
@@ -46,7 +46,7 @@ footer{margin-top:16px}.file{display:inline-flex;align-items:center}#notice{marg
 import {createSound,bank,files,defaults,flat} from '../js/sound.js';
 const embedded={};
 const $=s=>document.querySelector(s);
-const title={cut1:'1太刀目',cut2:'2太刀目',spin:'回転斬り',hit:'斬撃の命中',heavy:'重い命中',charge:'必殺技のため',slam:'必殺技の着地',dodge:'回避',hurt:'被ダメージ',win:'達成',lose:'力つきた',dash:'突進斬り',blaze:'突進斬りの道の炎',rise:'打ち上げ斬り',air:'空中斬り',leap:'敵の飛びかかり',guard:'大型の構えにはじかれる',breach:'構えを崩す',roar:'大型の大振り（ため）',pound:'大型の大振り（地面）'};
+const title={cut1:'1太刀目',cut2:'2太刀目',spin:'回転斬り',hit:'斬撃の命中',heavy:'重い命中',charge:'必殺技のため',slam:'必殺技の着地',dodge:'回避',hurt:'被ダメージ',win:'達成',lose:'力つきた',dash:'突進斬り',blaze:'突進斬りの道の炎',rise:'打ち上げ斬り',air:'空中斬り',leap:'敵の飛びかかり',guard:'大型の構えにはじかれる',breach:'構えを崩す',roar:'大型の大振り（ため）',pound:'大型の大振り（地面）',knell:'ボスの前ぶれ',howl:'ボスの咆哮',gale:'大太刀の振り',ghost:'鬼火の波',fall:'ボスが崩れ落ちる'};
 const keys=Object.keys(title),storeKey='kagero.sound.v2';
 const parts={
   cut1:['風切り','刃','炎'],cut2:['風切り','刃','炎'],spin:['風切り','刃','炎とうなり'],
@@ -55,11 +55,12 @@ const parts={
   dodge:['衣擦れ','鎧','風'],hurt:['金属板','鎧の響き','打撃'],
   win:['太鼓','締めの一打','鐘'],lose:['太鼓','鐘','沈む低音'],
   dash:['風切り','刃','炎'],blaze:['破裂','炎','低い余韻'],rise:['風切り','刃','火柱'],air:['風切り','刃','炎'],leap:['ためのきしみ','飛ぶ風','落ちる音'],
-  guard:['打撃','金属','低音'],breach:['打撃','破片','低音'],roar:['うなり','腕の風','息'],pound:['打撃','土と石','低音']
+  guard:['打撃','金属','低音'],breach:['打撃','破片','低音'],roar:['うなり','腕の風','息'],pound:['打撃','土と石','低音'],
+  knell:['太鼓','鐘','低音'],howl:['声','炎','低音'],gale:['風','刃','炎'],ghost:['破裂','炎','うめき'],fall:['打撃','鎧','低音']
 };
 const offsets={};
 let samples;
-const order=['hit_1','hit_2','hit_3','hit_4','heavy_1','heavy_2','cut1_1','cut1_2','cut2_1','cut2_2','spin','charge','slam','dodge','hurt_1','hurt_2','win','lose','dash','blaze','rise','air','leap','guard_1','guard_2','breach','roar','pound'];
+const order=['hit_1','hit_2','hit_3','hit_4','heavy_1','heavy_2','cut1_1','cut1_2','cut2_1','cut2_2','spin','charge','slam','dodge','hurt_1','hurt_2','win','lose','dash','blaze','rise','air','leap','guard_1','guard_2','breach','roar','pound','knell','howl','gale_1','gale_2','ghost','fall'];
 async function prepare(c){
   try{
     const data=embedded.layers?bytes('layers'):await fetch('./editor/layers.mp3').then(r=>r.arrayBuffer());
@@ -107,6 +108,7 @@ function demo(id){
   }
   if(id==='launch')return [[0,'rise'],[.24,'hit'],[.6,'air'],[.69,'hit'],[1.22,'slam']];
   if(id==='charge')return [[0,'dash'],[.13,'hit'],[.28,'hit'],[.67,'blaze'],[.75,'hit']];
+  if(id==='boss')return [[0,'knell'],[2,'pound'],[3.2,'howl'],[5.3,'gale'],[6.6,'gale'],[6.72,'pound'],[6.72,'ghost'],[8.4,'fall']];
   if(id==='brute')return [[0,'cut1'],[.13,'guard'],[.5,'cut2'],[.63,'guard'],[1.1,'rise'],[1.34,'breach'],[2.6,'roar'],[3.82,'pound']];
   if(id==='special')return [[0,'charge'],[1.5,'slam']];
   if(id==='quake')return [[0,'slam'],...Array.from({length:cfg.count},(_,i)=>[.15+i*cfg.interval/1000,'hit'])];

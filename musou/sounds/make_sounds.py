@@ -245,6 +245,33 @@ for u in rng.uniform(.05,.8,46):
 save('pound',(1.15*sample('impactPlate_heavy_000',0,.5,45,2600,.22)+.9*sample('impactPunch_heavy_000',.018,.66,40,1900,.2),.8*rubble+.5*air(160,1500,.2),
      1.1*fall(120,31,.07,.42)),-18,True)
 
+# 骸大将（これも最後に足す）
+clock(2.6)
+def temple(f,d):
+    return (1-np.exp(-t/.003))*sum(w*oscillate(f*r)*np.exp(-t/(d*k)) for r,w,k in
+        [(1,.42,1),(1.008,.30,.95),(2.02,.20,.6),(2.76,.18,.42),(3.94,.10,.28),(5.43,.06,.16)])
+save('knell',(.95*drum(58)+.55*delay(drum(64),.95)+.75*delay(drum(54),1.25),.85*temple(98,1.1),
+     .5*fall(70,34,.2,.7)+.14*air(50,240,3)*env((0,0),(1.2,.5),(2.4,1),(2.6,0))),-19,True)
+clock(2)
+throat = env((0,0),(.10,.35),(.30,1),(1.2,.85),(1.6,.4),(1.95,0),(2,0))
+pitch = env((0,52),(.3,84),(1.1,72),(2,40))*(1+.05*oscillate(6.5))+6*band(rng.normal(size=len(t)),3,30)
+growl = np.sign(oscillate(pitch))*.45+.4*oscillate(pitch*.5)+air(140,900,4)*.8
+save('howl',(throat*(band(growl,80,380)+.9*band(growl,480,980)+.45*band(growl,1500,2500)),throat*(.5*fire(3)+.35*air(900,3200,4)),
+     throat*(.5*oscillate(41)+.35*air(40,150,4))),-18)
+for i,rate in enumerate((.72,.62)):
+    clock(.8)
+    steel = sample('knifeSlice2',.19,rate*1.15,500,6800,.22)
+    save(f'gale_{i+1}',(1.2*sweep(.16,.075,170*rate*1.3,-.45,4200)+.5*sweep(.30,.10,120,-.3,2400),.6*delay(steel,.10),
+         .55*fire(2)*env((0,0),(.15,1),(.4,.5),(.8,0))),-20)
+clock(1.1)
+moan = oscillate(310+70*np.sin(2*np.pi*2.6*t)-90*t)+.6*oscillate(468+95*np.sin(2*np.pi*2.1*t+1)-130*t)
+save('ghost',(sum(w*delay(air(240,4200,.05)+.6*fall(170,60,.03,.09),u) for w,u in [(.9,0),(.85,.10),(.75,.20),(.65,.31),(.5,.43),(.36,.56)]),
+     fire(.5)*env((0,.4),(.2,1),(.7,.5),(1.1,0)),.34*moan*env((0,0),(.2,1),(.7,.6),(1.1,0))),-20.5)
+clock(1.4)
+plates = sum(w*delay(sample('impactMetal_light_000',0,r,420,5200,.11)+.5*sample('impactPlate_heavy_000',0,r*.9,120,2600,.08),u) for w,r,u in
+    [(.9,.62,0),(.5,.9,.09),(.62,.7,.21),(.36,1.1,.30),(.42,.8,.47),(.22,1.2,.60),(.16,.95,.78)])
+save('fall',(.9*sample('impactPunch_heavy_000',.018,.6,40,1800,.2)+.35*air(160,1400,.18),plates,.95*fall(110,34,.06,.32)),-19,True)
+
 if not config:
     (root/'editor').mkdir(exist_ok=True)
     stems = np.concatenate(layers)*.5
