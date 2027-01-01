@@ -28,6 +28,14 @@ button[aria-pressed="true"] { background: #46582f; border-color: #c9d68a; }
 #status { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 #status:empty { display: none; }
 @media (max-width: 560px) { nav button, aside button, aside a.button { font-size: 12px; padding: 6px 9px; } }
+/* 横向きのスマホ: 下に並べるとキャラの足元に重なるので、動きのボタンを左の列に置く（入りきらない分はスクロール） */
+@media (max-height: 480px) and (orientation: landscape) {
+  header { left: max(16px, env(safe-area-inset-left)); max-width: 32vw; } header p { font-size: 11px; }
+  nav { left: max(16px, env(safe-area-inset-left)); right: auto; top: 92px; width: 32vw; padding: 0; align-content: flex-start; overflow-y: auto; }
+  nav, nav div { justify-content: flex-start; gap: 5px; } nav div + div { margin-top: 5px; }
+  aside { right: max(16px, env(safe-area-inset-right)); max-width: 30vw; }
+  nav button, aside button, aside a.button { min-height: 32px; font-size: 12px; padding: 4px 8px; }
+}
 </style>
 </head>
 <body>
@@ -55,9 +63,16 @@ const rim = new THREE.DirectionalLight(0xa9c8ff, 1.7); rim.position.set(3, 3, -5
 const shade = r => { Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: .5, far: 30 }); key.shadow.camera.updateProjectionMatrix(); };
 const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: 0x6a6e6a, roughness: .95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const camera = new THREE.PerspectiveCamera(32, 1, .05, 80), controls = new OrbitControls(camera, renderer.domElement); Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: .9, maxDistance: 16, maxPolarAngle: Math.PI / 2 - .02 });
-function resize() { const { clientWidth: w, clientHeight: h } = document.documentElement; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }  // innerWidth は、スマホでは描画面がはみ出した分まで含むことがある
-addEventListener('resize', resize); resize();
-function view(d, x, y, z, ty) { const k = Math.max(1, 1.05 / camera.aspect); controls.target.set(0, ty, 0); camera.position.set(x * d * k, y, z * d * k); controls.update(); }
+// 画面の向きが変わったら、見ている角度と拡大の具合はそのままに、全身が入る距離へカメラを動かす
+let fit = 0, near = 1, room = 1; const reach = () => Math.min(Math.max(1, 1.05 / camera.aspect) * room, controls.maxDistance / near);  // near は、横長の画面での距離
+function resize() { const { clientWidth: w, clientHeight: h } = document.documentElement; camera.aspect = w / h; renderer.setSize(w, h);  // innerWidth は、スマホでは描画面がはみ出した分まで含むことがある
+  // 横長の画面で下にボタンが並ぶときは、ボタンより上の空いた所の真ん中にキャラを置く
+  const bar = document.querySelector('nav'), free = w > h && bar.offsetWidth === w ? bar.offsetTop : h; room = Math.max(1, .93 * h / free);
+  if (free < h) camera.setViewOffset(w, h, 0, (h - free) / 2, w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  const f = reach(); if (fit) camera.position.sub(controls.target).multiplyScalar(f / fit).add(controls.target); fit = f; }
+addEventListener('resize', resize); resize(); new ResizeObserver(resize).observe(document.querySelector('nav'));  // ボタンの段の数が変わったときも合わせ直す
+function view(d, x, y, z, ty) { const k = Math.max(1, 1.05 / camera.aspect) * room; controls.target.set(0, ty, 0); camera.position.set(x * d * k, y, z * d * k); near = Math.hypot(x * d, y - ty, z * d); fit = reach(); controls.update(); }
 
 const loader = new GLTFLoader(), files = {}, load = url => files[url] ??= loader.loadAsync(url).catch(e => { delete files[url]; throw e; });
 let bodies = [], type = 'walker', motion = 'Idle', crowd = false, hero = null, beside = false, rate = 1, turn = 0;
