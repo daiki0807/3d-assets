@@ -45,7 +45,7 @@ bring(0, 0); area((-3, -4, 4.2), (0, 0, 1.1), 2.2, 300); area((4, -2, 2.4), (0, 
 look((-3.2, -4.6, 1.35), (0, 0, .97)); s.frame_end = 120; bpy.ops.file.pack_all(); s.render.filepath = '//'
 tmp = Path(tempfile.gettempdir()) / 'kagero.blend'  # 元ファイルに自分のフォルダ名を残さないよう、よそで保存して移す
 bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=str(tmp), compress=True); shutil.move(tmp, HERE / 'kagero.blend')
-s.render.resolution_x, s.render.resolution_y = 1200, 750; look((-2.4, -4.0, 1.50), (-.05, 0, 1.36)); s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 88; s.render.filepath = str(HERE.parent / 'preview.jpg'); bpy.ops.render.render(write_still=True)
+s.render.resolution_x, s.render.resolution_y = 1200, 750; look((-2.75, -4.6, 1.62), (-.05, 0, 1.45)); s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 88; s.render.filepath = str(HERE.parent / 'preview.jpg'); bpy.ops.render.render(write_still=True)
 # 設定画と同じ4方向
 for o in [o for o in bpy.data.objects if o.name.startswith('View')]: o.location.x = -2.55
 bring(-.95, 90); bring(.95, 180); bring(2.75, 40)

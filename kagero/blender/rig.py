@@ -9,10 +9,10 @@ import kagero_materials as mats
 import slash
 
 SOURCE = Path(__file__).resolve().parents[2] / 'gravis' / 'Gravis.glb'
-ARM_X, GRAVIS_ARM_X = .236, .285  # 肩の位置。GRAVIS より狭い
+ARM_X, GRAVIS_ARM_X = .262, .285  # 肩の位置
 SASH_LEN, SASH_N = .66, 5
 SASH_WIDE = unit(np.array([.60, 0, .80]))
-_B = np.array([[.186, 1.080, -.048], [.236, .740, -.075], [.345, .440, -.175]])
+_B = np.array([[.196, 1.080, -.060], [.262, .740, -.090], [.385, .420, -.200]])
 WIND = {'Walk': 1.14, 'Run': 2.835, 'Flight': 8., 'Hover': .5}  # その場で動く動作の、前から受ける風 m/s
 # 刀: 右手の中での柄の中心と、刀先の向き
 GRIP = np.array([-ARM_X + .035, .838, .008]); BLADE = unit(np.array([-.16, -.56, .81])); BLADE_TIP = .97
@@ -69,9 +69,9 @@ def euler(x=0, y=0, z=0):
 
 # 設定画の立ち姿。骨の中の向き: x=本人の左右、y=後ろ、z=上
 POSE = {
-    'ArmL': euler(-3, 15, 0), 'ElbowL': euler(-12, 3, 0), 'HandL': euler(22, 0, 0),
-    'ArmR': euler(3, -15, 0), 'ElbowR': euler(-14, -3, 0), 'HandR': euler(-4, 0, 0),
-    'ThighL': euler(-2, 7.5, -9), 'ThighR': euler(-2, -7.5, 9), 'ShinL': euler(4, 0, 0), 'ShinR': euler(4, 0, 0), 'BootL': euler(-2, -7.5, -4), 'BootR': euler(-2, 7.5, 4),
+    'ArmL': euler(-3, 19, 0), 'ElbowL': euler(-12, 3, 0), 'HandL': euler(22, 0, 0),
+    'ArmR': euler(3, -19, 0), 'ElbowR': euler(-14, -3, 0), 'HandR': euler(-4, 0, 0),
+    'ThighL': euler(-2, 10, -12), 'ThighR': euler(-2, -10, 12), 'ShinL': euler(4, 0, 0), 'ShinR': euler(4, 0, 0), 'BootL': euler(-2, -10, -4), 'BootR': euler(-2, 10, 4),
 }
 
 
@@ -156,7 +156,7 @@ class Rig:
         ang = np.linalg.norm(vec, axis=1, keepdims=True); Q = np.c_[np.sin(ang / 2) * vec / np.maximum(ang, 1e-9), np.cos(ang / 2)]
         P = rot(Q[:, None], pts[None]); H = W['HandL']; world = H[0][:, None, None] + rot(H[1][:, None, None], P[None])  # コマ, 候補, 点
         bad = np.maximum(.075 - world[..., 1], 0).sum(-1)
-        for p, q, r in (('ThighL', 'ShinL', .115), ('ThighR', 'ShinR', .115), ('ShinL', 'BootL', .10), ('ShinR', 'BootR', .10), ('Hips', 'Chest', .19), ('Chest', 'Helmet', .15), ('ArmR', 'ElbowR', .085), ('ElbowR', 'HandR', .085)):
+        for p, q, r in (('ThighL', 'ShinL', .130), ('ThighR', 'ShinR', .130), ('ShinL', 'BootL', .11), ('ShinR', 'BootR', .11), ('Hips', 'Chest', .20), ('Chest', 'Helmet', .15), ('ArmR', 'ElbowR', .10), ('ElbowR', 'HandR', .10)):
             A, B = W[p][0][:, None, None], W[q][0][:, None, None]; e = B - A; t = np.clip(((world - A) * e).sum(-1) / (e * e).sum(-1), 0, 1); bad += np.maximum(r - np.linalg.norm(world - A - t[..., None] * e, axis=-1), 0).sum(-1)
         cost = ang[:, 0] ** 2 * .25 + bad * 60; reps = 3 if name in LOOPS else 1; seq = np.concatenate([np.arange(n)] * reps + [[n]]); step = ((vec[:, None] - vec[None]) ** 2).sum(-1) * 14
         best, link = cost[seq[0]], []
@@ -191,7 +191,7 @@ class Rig:
         for s in 'LR':
             K = self.knots[s]; seg = np.linalg.norm(np.diff(K, axis=0), axis=1); local = rot(qinv(hq0), K - hp0)
             target = W['Hips'][0][:, None] + rot(W['Hips'][1][:, None], local[None])  # 揺れないときの形
-            legs = [(W[a + s][0], W[b + s][0], r) for a, b, r in (('Thigh', 'Shin', .112), ('Shin', 'Boot', .092))]
+            legs = [(W[a + s][0], W[b + s][0], r) for a, b, r in (('Thigh', 'Shin', .132), ('Shin', 'Boot', .110))]
             p = target[0].copy(); q = p.copy(); rec = []
             cycles = max(3, int(np.ceil(4 / end))) if loop else 1
             if not loop: order = [0] * int(2 / dt) + list(range(len(fine)))

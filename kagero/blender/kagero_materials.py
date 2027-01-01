@@ -28,14 +28,14 @@ MATERIALS = {
     'Rubber': ((.0070, .0072, .0080), .0, .62, None, None, 1, None, {}),
     'Leather': ((.0105, .0105, .0115), .0, .66, 'hide_n', 'hide_r', .9, None, {}),
     'Shell': ((.0130, .0138, .0155), .35, .50, 'hide_n', 'hide_r', .22, None, coat(.35, .28)),
-    'Crimson': ((.140, .0088, .0150), .40, .56, 'paint_n', 'paint_r', .7, None, coat(.28, .30)),
+    'Crimson': ((.122, .0034, .0046), .45, .50, 'paint_n', 'paint_r', .7, None, coat(.45, .22)),
     'Gunmetal': ((.150, .138, .120), 1., .50, None, 'metal_r', 1, None, {}),
-    'Bronze': ((.345, .235, .125), 1., .46, None, 'metal_r', 1, None, {}),
+    'Bronze': ((.60, .36, .115), 1., .36, None, 'metal_r', 1, None, {}),
     'Blade': ((.060, .043, .035), .9, .42, None, None, 1, None, {}),
     'Heat': ((.080, .035, .015), .6, .45, None, None, 1, (.85, .20, .025), glow(.55)),
-    'Glow': ((.60, .30, .06), .0, .40, None, None, 1, (1., .47, .09), glow(1.7)),
+    'Glow': ((.60, .20, .03), .0, .40, None, None, 1, (1., .27, .025), glow(1.9)),
     'Wrap': ((.0120, .0110, .0105), .0, .85, 'sash_n', None, .8, None, {}),
-    'Sash': ((.130, .0070, .0120), .0, .88, 'sash_n', None, .7, None, {'KHR_materials_sheen': {'sheenColorFactor': [.30, .05, .06], 'sheenRoughnessFactor': .55}}),
+    'Sash': ((.105, .0032, .0042), .0, .88, 'sash_n', None, .7, None, {'KHR_materials_sheen': {'sheenColorFactor': [.30, .05, .06], 'sheenRoughnessFactor': .55}}),
 }
 
 
