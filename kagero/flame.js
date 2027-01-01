@@ -13,8 +13,9 @@ const NOISE = `
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
 float fbm(vec2 p) { return noise(p) * .55 + noise(p * 2.03 + 7.1) * .29 + noise(p * 4.1 + 3.7) * .16; }
-vec3 fire(float x) { x = clamp(x, 0., 1.); vec3 c = mix(vec3(.34, .02, .01), vec3(.93, .20, .02), smoothstep(.0, .34, x)); c = mix(c, vec3(1., .56, .08), smoothstep(.28, .62, x)); return mix(c, vec3(1., .95, .70), smoothstep(.62, 1., x)); }`;
-const material = (uniforms, vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: NOISE + fragmentShader, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+`, FIRE = 'vec3 fire(float x) { x = clamp(x, 0., 1.); vec3 c = mix(vec3(.34, .02, .01), vec3(.93, .20, .02), smoothstep(.0, .34, x)); c = mix(c, vec3(1., .56, .08), smoothstep(.28, .62, x)); return mix(c, vec3(1., .95, .70), smoothstep(.62, 1., x)); }', GHOST = 'vec3 fire(float x) { x = clamp(x, 0., 1.); vec3 c = mix(vec3(.01, .05, .22), vec3(.03, .30, .78), smoothstep(.0, .34, x)); c = mix(c, vec3(.18, .74, .98), smoothstep(.28, .62, x)); return mix(c, vec3(.82, 1., .98), smoothstep(.62, 1., x)); }';
+let tint = FIRE;
+const material = (uniforms, vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: NOISE + tint + fragmentShader, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 
 /** 1枚ずつカメラを向く四角の集まり */
@@ -44,11 +45,12 @@ function sprites(count, uniforms, fragment) {
   };
 }
 
-export function createFlame(scene, hero) {
-  let hand, root, tip; const time = { value: 0 }, level = { value: 0 }, group = new THREE.Group(); scene.add(group);
+/** o を書くと、ほかの武器にも付けられる: bone 手の骨、grip と blade 握りの位置と刃の向き（体の座標）、root と tip 刃の始まりと先、size 炎の大きさ、ghost 青い鬼火にする、wave: false で斬撃を飛ばさない */
+export function createFlame(scene, hero, { bone = 'HandL', grip = GRIP, blade = BLADE, root: near = ROOT, tip: end = TIP, size: big = 1, ghost = false, wave = true } = {}) {
+  tint = ghost ? GHOST : FIRE; let hand, root, tip; const time = { value: 0 }, level = { value: 0 }, group = new THREE.Group(); scene.add(group);
   hero.traverse(o => {
-    if (!o.isSkinnedMesh) return; const i = o.skeleton.bones.findIndex(b => b.name === 'HandL'); if (i < 0 || hand) return;
-    hand = o.skeleton.bones[i]; const at = d => GRIP.clone().addScaledVector(BLADE, d).applyMatrix4(o.skeleton.boneInverses[i]); root = at(ROOT); tip = at(TIP);
+    if (!o.isSkinnedMesh) return; const i = o.skeleton.bones.findIndex(b => b.name === bone); if (i < 0 || hand) return;
+    hand = o.skeleton.bones[i]; const at = d => grip.clone().addScaledVector(blade, d).applyMatrix4(o.skeleton.boneInverses[i]); root = at(near); tip = at(end);
   });
 
   // ちぎれて上がる炎
@@ -88,7 +90,7 @@ export function createFlame(scene, hero) {
     }`)), arc = crescent(tg, { value: -1 }); arc.frustumCulled = false; arc.renderOrder = 3;
   // 前へ飛ぶ斬撃。斬り終わりに、軌道の形を写しとって飛ばす
   const waves = [0, 1, 2].map(() => { const g = new THREE.BufferGeometry(), old = { value: 0 }; g.setAttribute('position', tPos.clone()); g.setAttribute('info', tInfo.clone()); g.setIndex(tIdx); const mesh = crescent(g, old); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false; group.add(mesh); return { mesh, old, age: 9, dir: new THREE.Vector3(), mid: new THREE.Vector3(), foot: new THREE.Vector3(), owed: 0 }; });
-  const light = new THREE.PointLight(0xff7a26, 0, 5.5, 1.6); group.add(arc, wrap, puffs.mesh, sparks.mesh, light);
+  const light = new THREE.PointLight(ghost ? 0x3f9dff : 0xff7a26, 0, 5.5, 1.6); group.add(arc, wrap, puffs.mesh, sparks.mesh, light);
 
   const A = new THREE.Vector3(), B = new THREE.Vector3(), A0 = new THREE.Vector3(), B0 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), d0 = new THREE.Vector3(), d1 = new THREE.Vector3(), at = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3(), view = new THREE.Vector3(), axis = new THREE.Vector3(), swing = new THREE.Vector3();
   const trail = []; let fresh = true, owed = 0, nextWave = 0, across = new THREE.Vector3(), length = 0, flash = 0, hot = false;
@@ -114,7 +116,7 @@ export function createFlame(scene, hero) {
       owed += dt * (lit * (190 + api.charge * 260) + power * 430); const n = Math.min(Math.floor(owed), 60); owed = Math.min(owed - n, 2);
       for (let i = 0; i < n; i++) {
         pose(Math.random()); const u = Math.random() ** .8; if (u > lit * 1.1) continue; at.lerpVectors(a, b, u); at.x += rnd(.012); at.y += rnd(.012); at.z += rnd(.012);
-        v.copy(swing).multiplyScalar(u * rnd(.05, .20) * (power > .1 ? 1 : .4)); v.x += rnd(.16); v.y += rnd(.25, .8); v.z += rnd(.16); puffs.add(at, v, rnd(.04, .095) * (1 + power * .5 + api.charge * .55), rnd(.26, .54) * (1 + power * .35), power);
+        v.copy(swing).multiplyScalar(u * rnd(.05, .20) * (power > .1 ? 1 : .4)); v.x += rnd(.16); v.y += rnd(.25, .8); v.z += rnd(.16); puffs.add(at, v, rnd(.04, .095) * big * (1 + power * .5 + api.charge * .55), rnd(.26, .54) * (1 + power * .35), power);
         if (Math.random() < .07 + power * .22) { v.copy(swing).multiplyScalar(u * rnd(.08, .38)); v.x += rnd(.7); v.y += rnd(.3, 1.7); v.z += rnd(.7); sparks.add(at, v, rnd(.004, .009), rnd(.4, 1.1), 1); }
       }
       // 斬る瞬間に、刀の向きへバッと噴き出す
@@ -122,6 +124,7 @@ export function createFlame(scene, hero) {
         hot = true; flash = 1; for (let i = 0; i < 60; i++) { pose(Math.random()); const u = rnd(.35, 1); at.lerpVectors(a, b, u); v.copy(d).multiplyScalar(rnd(.8, 4.2)).addScaledVector(swing, rnd(.04, .17)); v.x += rnd(.7); v.y += rnd(.7); v.z += rnd(.7); puffs.add(at, v, rnd(.06, .13), rnd(.26, .55), 1); }
         for (let i = 0; i < 170; i++) { pose(Math.random()); at.lerpVectors(a, b, rnd(.4, 1)); v.copy(d).multiplyScalar(rnd(.5, 5)).addScaledVector(swing, rnd(.03, .26)); v.x += rnd(1.2); v.y += rnd(1.4); v.z += rnd(1.2); sparks.add(at, v, rnd(.005, .011), rnd(.5, 1.3), 1); }
       }
+      if (power < .25 && hot && !wave) hot = false;
       if (power < .25 && hot) {
         hot = false; api.shock = 1; const w = waves[nextWave]; nextWave = (nextWave + 1) % waves.length; w.age = 0; w.owed = 0; w.dir.set(0, 0, 1).transformDirection(hero.matrixWorld).setY(0).normalize(); w.mid.set(0, 0, 0); let k = 0;
         for (const q of trail) if (q.power > .3) { w.mid.addScaledVector(q.a, 1).addScaledVector(q.d, q.L * .7); k++; } w.mid.divideScalar(Math.max(k, 1)); w.foot.copy(A).setY(0); w.ring = api.ring; if (w.ring) { hand.getWorldPosition(w.foot); for (let o = hand; o; o = o.parent) if (o.name === 'Hips') o.getWorldPosition(w.foot); w.foot.y = 0; w.mid.set(w.foot.x, w.mid.y, w.foot.z); w.dir.set(0, 0, 0); }
@@ -137,7 +140,7 @@ export function createFlame(scene, hero) {
       flash *= Math.exp(-dt * 4.2); api.flash = flash; puffs.update(dt, 4.2, 2.6, .9); sparks.update(dt, 1.7, -3.2, 0);
       // 刀身をつつむ炎をカメラに向ける
       view.copy(camera.position).sub(A); view.normalize(); side.crossVectors(d1, view).normalize(); wrap.visible = lit > .001;
-      for (let i = 0; i <= COLS; i++) { const u = i / COLS, w = (.105 + .06 * api.charge) * (.65 + .5 * Math.sin(Math.PI * Math.min(1, u * 1.05))) * (.9 + .1 * Math.sin(time.value * 19 + u * 11)); at.lerpVectors(A, B, u * 1.07 - .01).addScaledVector(view, .03); const up = .035 * u; for (const e of [-1, 0, 1]) wrapPos.setXYZ(i * 3 + e + 1, at.x + side.x * w * e, at.y + side.y * w * e + (e ? up : 0), at.z + side.z * w * e); }
+      for (let i = 0; i <= COLS; i++) { const u = i / COLS, w = (.105 + .06 * api.charge) * big * (.65 + .5 * Math.sin(Math.PI * Math.min(1, u * 1.05))) * (.9 + .1 * Math.sin(time.value * 19 + u * 11)); at.lerpVectors(A, B, u * 1.07 - .01).addScaledVector(view, .03); const up = .035 * u; for (const e of [-1, 0, 1]) wrapPos.setXYZ(i * 3 + e + 1, at.x + side.x * w * e, at.y + side.y * w * e + (e ? up : 0), at.z + side.z * w * e); }
       wrapPos.needsUpdate = true;
       light.position.lerpVectors(A, B, .55); light.position.y += .06; light.intensity = lit * (3.4 + api.charge * 3 + .8 * Math.sin(time.value * 23) + .6 * Math.sin(time.value * 37.7)) + flash * 17; A0.copy(A); B0.copy(B);
     }

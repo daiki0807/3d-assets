@@ -7,12 +7,12 @@
 |作品（原配布ページ）|作者|ファイル名・取得先|ライセンス|用途|
 |---|---|---|---|---|
 |[RPG Audio](https://kenney.nl/assets/rpg-audio)|Kenney Vleugels|[knifeSlice.ogg][r]|[CC0 1.0][rl]|風切り、回転、通常・重い命中|
-|[RPG Audio](https://kenney.nl/assets/rpg-audio)|Kenney Vleugels|[knifeSlice2.ogg][r]|[CC0 1.0][rl]|通常・重い命中|
+|[RPG Audio](https://kenney.nl/assets/rpg-audio)|Kenney Vleugels|[knifeSlice2.ogg][r]|[CC0 1.0][rl]|通常・重い命中、ボスの大太刀|
 |[RPG Audio](https://kenney.nl/assets/rpg-audio)|Kenney Vleugels|[cloth1.ogg][r]|[CC0 1.0][rl]|回避|
-|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactMetal_light_000.ogg][i]|[CC0 1.0][il]|回避、被ダメージ、大型の構えと大振り|
+|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactMetal_light_000.ogg][i]|[CC0 1.0][il]|回避、被ダメージ、大型の構えと大振り、ボスが崩れ落ちる音|
 |[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactPunch_medium_001.ogg][i]|[CC0 1.0][il]|通常・重い命中|
-|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactPunch_heavy_000.ogg][i]|[CC0 1.0][il]|重い命中、大型の構えと大振り|
-|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactPlate_heavy_000.ogg][i]|[CC0 1.0][il]|着地、被ダメージ、大型の構えと大振り|
+|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactPunch_heavy_000.ogg][i]|[CC0 1.0][il]|重い命中、大型の構えと大振り、ボスが崩れ落ちる音|
+|[Impact Sounds](https://kenney.nl/assets/impact-sounds)|Kenney|[impactPlate_heavy_000.ogg][i]|[CC0 1.0][il]|着地、被ダメージ、大型の構えと大振り、ボスが崩れ落ちる音|
 
 [r]: https://github.com/GeorgeQLe/assets-sfx-combat/tree/9662dc1bed3b06ae753045915f9accfac044c7ce/assets/kenney/rpg-audio/Audio
 [i]: https://github.com/GeorgeQLe/assets-sfx-combat/tree/9662dc1bed3b06ae753045915f9accfac044c7ce/assets/kenney/impact-sounds/Audio
@@ -27,6 +27,7 @@
 - 回避は布と金属に風を追加。被ダメージは金属に鈍い低音を追加。
 - 突進斬り・打ち上げ・空中斬りは刃の素材に、風と炎を合成。道の炎と、敵の飛びかかりのうなりは合成（飛ぶ瞬間だけ布の素材）。この5音はあとから足したもので、先の18音のファイルは変えていない。
 - 大型の構え2音・崩し・大振りの地面は金属板、打撃、軽い金属の素材を低く加工し、低音や土と石の音を合成。大振りのうなりはすべて合成。この5音もあとから足した。
+- ボス（骸大将）の前ぶれの太鼓と鐘、咆哮、鬼火の波はすべて合成。大太刀の振り2音は刃の素材に風と炎、崩れ落ちる音は金属板・軽い金属・打撃の素材に低音を合成。この6音もあとから足した。
 - 達成と力つきたときの太鼓、鐘、下降音はすべて合成。旧合成音はゲームの従来の Web Audio 処理を使用。
 - editor/layers.mp3 は試聴画面の素材配分用。上記の音を分けたもので、ゲームは取得しない。各音を3成分に分け、2成分を連結して保存し、残りを完成音との差分で求める。初期値では完成音を直接再生する。
 
@@ -39,8 +40,8 @@ python3 -m pip install numpy scipy pyloudnorm
 python3 make_sounds.py
 ```
 
-出力は順に名前、サンプル数、バイト数、末尾に0.2秒の無音を加えたLUFS、−40 dBFSを最初に超える時刻（ms）、4倍補間ピーク（dB）、10msごとの実効値が最大の区間の中央（ms）。完成音28本と試聴用の成分データを生成する。
+出力は順に名前、サンプル数、バイト数、末尾に0.2秒の無音を加えたLUFS、−40 dBFSを最初に超える時刻（ms）、4倍補間ピーク（dB）、10msごとの実効値が最大の区間の中央（ms）。完成音34本と試聴用の成分データを生成する。
 
 試聴はリポジトリ直下で `python3 -m http.server 8000 --bind 127.0.0.1` を実行し、[試聴ページ](http://127.0.0.1:8000/musou/sounds/preview.html) を開く。設定はブラウザに保存でき、JSON で移せる。変更前はゲームの初期設定。三連斬りの間隔は hero.js の MOVES に基づき、(chain − from) ÷ rate で計算。命中つきの停止時間はフレーム境界での丸めを除いた近似。
 
-書き出した設定を使う場合は `python3 make_sounds.py kagero.json` で adjusted/ に試聴用の28本を生成する。元のファイルは変更しない。素材配分、音ごとの音量・速度・音色・時間を反映する。再生時のばらつき、全体音量、連打制限、試聴条件は焼き込まない。ブラウザのフィルターとFFmpegの差や長さの調整により試聴結果とわずかに異なる。頭の無音やピークが規格外の設定はエラーにする。
+書き出した設定を使う場合は `python3 make_sounds.py kagero.json` で adjusted/ に試聴用の34本を生成する。元のファイルは変更しない。素材配分、音ごとの音量・速度・音色・時間を反映する。再生時のばらつき、全体音量、連打制限、試聴条件は焼き込まない。ブラウザのフィルターとFFmpegの差や長さの調整により試聴結果とわずかに異なる。頭の無音やピークが規格外の設定はエラーにする。
