@@ -164,6 +164,11 @@ document.querySelectorAll('[name=crowd]').forEach(e => e.addEventListener('chang
   const pick = e => { game.level = LEVELS[e.value]; }, all = [...document.querySelectorAll('[name=level]')]; let kept = ''; try { kept = localStorage.getItem('musou-level'); } catch {}
   for (const e of all) { if (LEVELS[kept]) e.checked = e.value === kept; if (e.checked) pick(e); e.addEventListener('change', () => { pick(e); try { localStorage.setItem('musou-level', e.value); } catch {} }); }  // 前に選んだ難しさをおぼえておく
 }
+{ // 操作キーの表示（PC）。ボタンか H で切りかえ、次に開いたときもおぼえておく
+  const show = on => { document.body.classList.toggle('keys', on); const b = $('#guide'); b.textContent = on ? '操作 ON' : '操作 OFF'; b.setAttribute('aria-pressed', on); }, flip = () => { const on = !document.body.classList.contains('keys'); show(on); try { localStorage.setItem('musou-keys', on ? 'on' : 'off'); } catch {} canvas.focus(); };
+  let on = true; try { on = localStorage.getItem('musou-keys') !== 'off'; } catch {} show(on); $('#guide').addEventListener('click', flip);
+  addEventListener('keydown', e => { if (e.code === 'KeyH' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && document.body.classList.contains('playing')) flip(); });
+}
 $('#go').addEventListener('click', () => begin(false)); $('#again').addEventListener('click', () => begin(true)); $('#mute').addEventListener('click', e => { sound.on = !sound.on; e.target.textContent = sound.on ? '音 ON' : '音 OFF'; e.target.setAttribute('aria-pressed', !sound.on); canvas.focus(); });
 try {
   const names = Object.keys(KINDS), [{ createFlame }, kagero, zombies, lord, nature] = await Promise.all([import(BASE + 'kagero/flame.js'), load('kagero/Kagero.glb'), Promise.all(names.map(n => load(`zombies/models/zombie_${n}_far.glb`))), load('zombies/models/zombie_boss_far.glb'), Promise.all(['sakura_tree', 'cedar_tree', 'mossy_boulder', 'grass_tuft'].map(n => load(`nature/models/nature_${n}.glb`)))]);
