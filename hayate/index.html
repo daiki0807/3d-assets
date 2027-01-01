@@ -63,9 +63,14 @@ const floor = new THREE.Mesh(new THREE.CircleGeometry(20, 64), new THREE.MeshSta
 const camera = new THREE.PerspectiveCamera(32, 1, .05, 60), controls = new OrbitControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 1.1, maxDistance: 9, maxPolarAngle: Math.PI / 2 - .02 }); controls.target.set(0, .98, 0);
 // 画面の向きが変わったら、見ている角度と拡大の具合はそのままに、全身が入る距離へカメラを動かす
-let fit = 0; const reach = () => Math.max(4.6, 3.6 / camera.aspect);
-function resize() { const { clientWidth: w, clientHeight: h } = document.documentElement; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); const f = reach(); if (fit) camera.position.sub(controls.target).multiplyScalar(f / fit).add(controls.target); fit = f; }  // innerWidth は、スマホでは描画面がはみ出した分まで含むことがある
-addEventListener('resize', resize); resize();
+let fit = 0, room = 1; const reach = () => Math.max(4.6, 3.6 / camera.aspect) * room;
+function resize() { const { clientWidth: w, clientHeight: h } = document.documentElement; camera.aspect = w / h; renderer.setSize(w, h);  // innerWidth は、スマホでは描画面がはみ出した分まで含むことがある
+  // 横長の画面で下にボタンが並ぶときは、ボタンより上の空いた所の真ん中にキャラを置く
+  const bar = document.querySelector('nav'), free = w > h && bar.offsetWidth === w ? bar.offsetTop : h; room = Math.max(1, .93 * h / free);
+  if (free < h) camera.setViewOffset(w, h, 0, (h - free) / 2, w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  const f = reach(); if (fit) camera.position.sub(controls.target).multiplyScalar(f / fit).add(controls.target); fit = f; }
+addEventListener('resize', resize); resize(); new ResizeObserver(resize).observe(document.querySelector('nav'));  // ボタンの段の数が変わったときも合わせ直す
 camera.position.set(-.42 * fit, 1.35, .9 * fit); controls.update();
 
 let rate = 1, spin = 0;
