@@ -187,7 +187,7 @@ def stride(rig, S, name, turn):
     後ろへは、腰を前へ向けたまま下がる。地面についた足は PACE の速さで後ろへ動くので、同じ速さで進めると足がすべらない"""
     k = S.k; n = int(round(STEP * FPS / 2)) * 2 + 1; t = np.linspace(0, STEP, n); u = t / STEP; G, P, note = {}, {}, []; one = np.ones(n); on = .32; reach = PACE * STEP * on / 2
     off = (turn + 180) % 360 - 180; back = abs(off) > 100; psi = np.clip((off - np.sign(off) * 180 if back else off) * .74, -62, 62) + (HIP * .5 if off in (0, -180) else 0); way = np.radians(off); w = np.radians(psi); side = abs(np.sin(way))
-    P['Hips'] = S.base['Hips'][0] * [0, 1, 0] + v3(0 * u, DIP + .013 * np.cos(4 * np.pi * (u + .07)), 0 * u); G['Hips'] = k.qmul(yaw(psi - 7 * np.cos(2 * np.pi * (u - .03)) * (-1 if back else 1)), k.qmul(roll(-3 * np.sin(2 * np.pi * (u + .05))), pitch(one * (0 if back else 4))))  # 踏み出す足の側の腰が前へ出て、体重の乗った足の側が少し上がる
+    P['Hips'] = S.base['Hips'][0] * [0, 1, 0] + v3(0 * u, DIP + .013 * np.cos(4 * np.pi * (u + .07)), 0 * u); G['Hips'] = k.qmul(yaw(psi + 7 * np.cos(2 * np.pi * (u - .03)) * (-1 if back else 1)), k.qmul(roll(-3 * np.sin(2 * np.pi * (u + .05))), pitch(one * (0 if back else 4))))  # 踏み出す足の側の腰が前へ出て、体重の乗った足の側が少し上がる
     lean = 5.; G['Spine'] = k.qmul(yaw(one * WAIST), pitch(one * BA[5] / 2)); G['Spine'] = k.qmul(k.qmul(roll(one * -lean * np.sin(way)), pitch(one * (lean if not back else -lean * .4) * np.cos(way) * (1 if not back else -1))), G['Spine'])
     P['Spine'] = P['Hips'] + k.rot(G['Hips'], S.bind['Spine'] - S.bind['Hips'])
     for c in ('ThighL', 'ThighR'): P[c] = P['Hips'] + k.rot(G['Hips'], S.bind[c] - S.bind['Hips'])
