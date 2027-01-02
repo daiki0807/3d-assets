@@ -114,7 +114,7 @@ function swing(name) {
   }
   if (stopped) { if (!m.through && !m.sweep) hero.pos.addScaledVector(dir, -.3); game.stop = Math.max(game.stop, .05); game.shake = Math.min(1, game.shake + .3); }  // はじかれて、少し押しもどされる
   if (!n) return; tally(n, kill); hero.gauge = Math.min(100, hero.gauge + n * 2.5 + kill * 2); sound.hit(n, hero.move); if (m.blow && hero.move !== 'rise' && !(game.said > 0)) { const w = words(), z = [...hero.struck].at(-1); game.said = .35; comic.say(oneOf(w.hit), w.ink, z.pos, .8 + Math.min(.6, n * .1)); game.zoom = Math.max(game.zoom, 3); }
-  if (m.kata) { if (m.blow && hero.struck.size === n) game.ease = .24; game.shake = Math.min(.5, game.shake + (m.blow ? .2 : .08)); return; }  // 体術は止めず、蹴りが入った瞬間だけ、なめらかに時間をゆるめる
+  if (m.kata) { if (m.blow && hero.eased !== hero.swingId) { hero.eased = hero.swingId; game.ease = .24; } game.shake = Math.min(.5, game.shake + (m.blow ? .2 : .08)); return; }  // 体術は止めず、蹴りが入った瞬間だけ、なめらかに時間をゆるめる
   const more = m.sweep && hero.struck.size > n; game.stop = Math.max(game.stop, m.through || more ? .022 : Math.min(.11, .045 + n * .008 + (m.blow ? .02 : 0))); game.shake = Math.min(1, game.shake + .25 + n * .05);
 }
 /** own: 札や灯ろうの爆発。炎の輪の札では数えない */
