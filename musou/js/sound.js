@@ -8,12 +8,12 @@ export const bank = {
 };
 export const files = Object.entries(bank).flatMap(([key,[,n]]) =>
   Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
-// ゲームで鳴らす音（sounds/rich/ の中。数は、同じ音の変化の数）。sounds/make_shots.py・make_hits.py・make_fists.py・make_guns.py・make_field.py で作る。上の bank は、試聴ページ（sounds/preview.html）と、rich を作る素材に使う
+// ゲームで鳴らす音（sounds/rich/ の中。数は、同じ音の変化の数）。sounds/make_shots.py・make_hits.py・make_fists.py・make_guns.py・make_joys.py・make_field.py で作る。上の bank は、試聴ページ（sounds/preview.html）と、rich を作る素材に使う
 export const rich = {
   pistol:4, rifle:4, shotgun:2, launch:1, boom:2, beam:1, jet:1, swap:2, bow:2, flesh:3, maul:2, hit:4, heavy:2, fist:3, punch:2,
   cut1:2, cut2:2, spin:1, dash:1, rise:1, air:1, blaze:1, charge:1, slam:1, dodge:1, hurt:2, guard:3, breach:1, leap:1, roar:1, pound:1,
   knell:1, howl:1, gale:2, ghost:1, fall:1, gust:1, draw:1, storm:1, thunder:1, still:1, snap:1, pop:3, glint:1, deal:1, take:1, bump:1,
-  lose:1, silk:1, splat:1, screech:1, stab:1, skitter:1, sink:1
+  zip:3, zoom:2, rush:1, lose:1, silk:1, splat:1, screech:1, stab:1, skitter:1, sink:1
 };
 const richFiles = Object.entries(rich).flatMap(([key,n]) => Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
 const GUNS = ['pistol','rifle'], CHOKE = {pistol:.42, rifle:.42, guard:.16}; // 続けて鳴る音。次の1発が鳴ったら、前の響きをこの割合まで下げて、1発ずつ聞こえるようにする（下げすぎると、胴の鳴りが切れて軽くなる）
@@ -52,7 +52,7 @@ function prime(c,buf,key) {
 export function createSound(options={}) {
   const plain=!!options.plain; // true なら、もとの音だけで鳴らす（試聴ページ）
   let c,out,bus,hiss,on=true,master,ready,group,lastHit=-Infinity,tune=null;
-  const active=new Set(), timers=new Set(), sounds={}, last={}, tails={};
+  const active=new Set(), timers=new Set(), sounds={}, last={}, tails={}, joys={};
   const settings=()=>options.settings?.() || defaults;
   const track=node=>{
     const rec={node,group,at:c.currentTime};
@@ -210,6 +210,12 @@ export function createSound(options={}) {
       if(on&&c) c.resume().catch(()=>{});
     },
     swing(move){play(move);},
+    /** 当たった音に重ねる、爽快感の音。当てるたびに zip、倒すと zoom、まとめて倒すと（big）rush。続けて鳴りすぎないよう、間をあける。gap は zip の間（秒） */
+    joy(kill,big,gap=.12){
+      if(!on||!c) return; const now=c.currentTime, since=k=>now-(joys[k]??-9);
+      const key=big&&since('rush')>1.2?'rush':kill?(since('zoom')>.22&&since('rush')>.4?'zoom':''):since('zip')>gap&&since('zoom')>.1&&since('rush')>.3?'zip':'';
+      if(key&&play(key)) joys[key]=now;
+    },
     /** 当たった音。kind は flesh（弾や矢）・maul（散弾や強い弾）・fist（拳と体術）。なければ刃 */
     hit(n,move,kind){const scale=move==='special'?settings().quake/100:1; if(!(kind&&!plain&&play(kind,n,'',scale))) play(move==='spin'?'heavy':'hit',n,'',scale);},
     /** ここから下は、sounds/rich/ の音を鳴らす。|| の後ろは、読みこめなかったときにその場で作る音 */

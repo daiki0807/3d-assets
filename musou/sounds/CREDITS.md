@@ -44,7 +44,7 @@
 - 達成と力つきたときの太鼓、鐘、下降音はすべて合成。旧合成音はゲームの従来の Web Audio 処理を使用。
 - editor/layers.mp3 は試聴画面の素材配分用。上記の音を分けたもので、ゲームは取得しない。各音を3成分に分け、2成分を連結して保存し、残りを完成音との差分で求める。初期値では完成音を直接再生する。
 
-### ゲームで鳴らす音（rich/ の82個）
+### ゲームで鳴らす音（rich/ の88個）
 
 2027-01-02 に作った。銃の撃つ音（pistol・rifle・shotgun）は、合成の銃声に本物の重機関銃の録音の胴を重ねたもの。ほかに新しい外部音源は使っていない。
 
@@ -61,6 +61,7 @@
 - `make_hits.py`: 弾が当たった音（flesh・maul）と、大型の構えにはじかれた音（guard）。すべて合成。Codex が作成。
 - `make_fists.py`: 拳と体術の命中（fist）、拳を振る音（punch）、大型の構えが崩れる音（breach）。すべて合成。Codex が作成。
 - `make_guns.py`: 刀の命中、爆発、光線、噴射、弓、力つきた音、てき弾の発射、銃の切りかえ。hit・heavy・lose には、このフォルダの同じ名前の音（上の表の CC0 素材が元）を重ねた。
+- `make_joys.py`: 当たった音に重ねる爽快感の音（zip・zoom・rush）。すべて合成。Claude が作成。
 - `make_field.py`: 刀の振り、敵とボス、技、札、土蜘蛛。合成が中心で、刀・鎧・地面などには、このフォルダの音を遅くして重ねた。Codex が作成。
 
 もとの音（このフォルダと base/ の mp3）は、rich/ を作る素材と試聴ページのために残してある。消すと rich/ を作り直せない。
@@ -74,6 +75,7 @@ python3 make_shots.py
 python3 make_hits.py
 python3 make_fists.py
 python3 make_guns.py
+python3 make_joys.py
 python3 make_field.py
 ```
 
