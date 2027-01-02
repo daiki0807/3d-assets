@@ -7,26 +7,30 @@
 from types import SimpleNamespace
 import numpy as np
 import run
-import gunplay as base
 from gunplay import feet, yaw, pitch, roll, v3
 from armor_kit import unit
 from glaive import Solver
 from slash import FPS, blur, curve, quat, basis, limb, steady
 
-HIP, CHEST = -12, -8                 # 構えたときの、腰と胸のひねり
-base.HIP = HIP
-AIM_R, AIM_L = (-.125, .035, .545, 1, 0, 6), (.115, .035, .575, -1, 0, -6)   # 構え。にぎりの位置（胸から見て 左右 上下 前後）| 左右の向き 上下の向き かたむき
-LOW_R, LOW_L = (-.285, -.300, .235, -10, -38, 8), (.285, -.300, .235, 10, -38, -8)   # 銃口を下げて待つ
-TUCK_R, TUCK_L = (-.185, -.090, .330, -4, 34, 10), (.185, -.090, .330, 4, 34, -10)   # 胸の前で銃口を上へ
-WIDE_R, WIDE_L = (-.770, .050, .090, -86, 0, 10), (.790, .050, .060, 86, 0, -10)     # 両腕を真横へ
-DOWN_R, DOWN_L = (-.215, -.100, .400, -6, -52, 8), (.215, -.100, .400, 6, -52, -8)   # 足もとの敵へ
-B0 = (0, -.065, 0, -14, -10, 4, 0); BA = (0, -.115, 0, HIP, CHEST, 9, 0)
-R0, L0 = (-.15, -.14, 0, -26, 0), (.14, .16, 0, 10, 0); RA, LA = base.RA, base.LA
-E_R, E_L = (-.62, -.76, -.12), (.62, -.76, -.12)  # ひじの張る向き
+HIP, CHEST = -24, -14                # 構えたときの、腰と胸のひねり
+PACE, STEP, WAIST = 4.0, .46, (HIP + CHEST) / 2   # 撃ちながら動く速さ（m/s）、左右1歩ずつの秒数、みぞおちの向き（歩く向きが変わっても動かさない）
+#  にぎりの位置（胸から見て 左右 上下 前後）| 左右の向き 上下の向き かたむき。銃を内へ寝かせると、かたむきは右が +、左が -
+V_R, V_L = (-.345, .050, .480, -13, 0, 34), (.345, .050, .480, 13, 0, -34)          # 構え。両腕を V の字に開く（後ろから見ても、2丁とも体に隠れない）
+FAR_R, FAR_L = (-.220, .075, .600, -3, 1, 62), (.220, .075, .600, 3, 1, -62)         # 片腕をまっすぐ突き出す
+NEAR_R, NEAR_L = (-.440, -.055, .290, -10, 3, 58), (.440, -.055, .290, 10, 3, -58)       # もう片方は、ひじを張って胸の横へ引く
+X_R, X_L = (.075, .020, .500, 9, 0, 40), (-.085, .110, .480, -9, 0, -40)             # 手首を十字に重ねる（左手が上）
+LOW_R, LOW_L = (-.330, -.370, .120, -20, -58, 10), (.300, -.060, .330, 16, 58, -22)   # 待つ。右は下げ、左は肩の前で銃口を上へ
+TUCK_R, TUCK_L = (-.240, -.020, .270, -12, 62, 14), (.240, -.020, .270, 12, 62, -14)  # 胸の前で銃口を上へ
+WIDE_R, WIDE_L = (-.740, -.110, .100, -84, -9, 40), (.740, .230, .080, 84, 9, -40)   # 両腕を横へ。右を低く、左を高く
+DOWN_R, DOWN_L = (-.330, -.120, .400, -14, -50, 30), (.330, -.120, .400, 14, -50, -30)  # 足もとの敵へ
+B0 = (.02, -.050, 0, -34, -26, 2, -3); BA = (0, -.215, 0, HIP, CHEST, 13, 0)
+R0, L0 = (-.10, -.15, 0, -44, 0), (.12, .17, 0, -6, 4); RA, LA = (-.23, -.36, 0, -56, 12), (.17, .36, 0, 2, 0)
+E_R, E_L = (-.70, -.66, -.28), (.70, -.66, -.28)  # ひじの張る向き
+OUT_R, OUT_L = (-.80, -.42, -.42), (.80, -.42, -.42)   # ひじを横へ高く張る
 
 
 def move(name, end, **k):
-    d = dict(TURN=[(0, 0), (end, 0)], GO=[(0, 0), (end, 0)], HEAD=[(0, 0, 0, 2), (end, 0, 0, 2)], SHOULDER=[(0, 2, 8), (end, 2, 8)], ELBOW=[(0, *E_R, *E_L), (end, *E_R, *E_L)], LOOP=False, KICK_R=(), KICK_L=(), POWER=(.030, 7.))
+    d = dict(TURN=[(0, 0), (end, 0)], GO=[(0, 0), (end, 0)], HEAD=[(0, 0, 0, 2), (end, 0, 0, 2)], SHOULDER=[(0, 2, 8), (end, 2, 8)], ELBOW=[(0, *E_R, *E_L), (end, *E_R, *E_L)], LOOP=False, STILL=False, KICK_R=(), KICK_L=(), POWER=(.030, 7.), TWIRL_R=(), TWIRL_L=())
     return SimpleNamespace(NAME=name, END=end, **{**d, **k})
 
 
@@ -34,42 +38,48 @@ two = lambda t, r, l: (t, *r, *l)
 #  BODY : 秒   腰 左右 上下 前後 | ひねり 腰 胸 | 前かがみ 左へのかたむき      GO : 秒   体ごと前へ進む m
 #  GUNS : 秒   右の銃 6つ | 左の銃 6つ          HEAD : 秒   左右の向き 右へのかたむき 前かがみ
 #  RIGHT・LEFT : 秒   左右 前後 高さ | 足の向き かかとの上がり     KICK : 撃つ時刻、POWER : 反動（後ろへ m、上へ 度）
-IDLE = move('Idle', 3.2, LOOP=True, BODY=[(0, *B0), (1.6, .008, -.078, .006, -14, -12, 5.5, 0), (3.2, *B0)], HEAD=[(0, 0, 0, 0), (1.2, 5, 0, 1), (2.3, -4, 0, 0), (3.2, 0, 0, 0)],
-    GUNS=[two(0, LOW_R, LOW_L), (1.7, -.290, -.312, .232, -11, -41, 8, .290, -.312, .232, 11, -41, -8), two(3.2, LOW_R, LOW_L)], RIGHT=[(0, *R0), (3.2, *R0)], LEFT=[(0, *L0), (3.2, *L0)])
+#  TWIRL : 始まり 終わり 回数。銃を指で回す      STILL : みぞおちの向きを止める（Auto だけ。下半身は Stride と入れかわるため）
+IDLE = move('Idle', 4.0, LOOP=True, BODY=[(0, *B0), (2.0, .028, -.062, .004, -35, -28, 4, -4), (4.0, *B0)], HEAD=[(0, 0, 0, 0), (1.5, 8, 2, 1), (2.9, -6, -1, 0), (4.0, 0, 0, 0)],
+    GUNS=[two(0, LOW_R, LOW_L), (2.0, -.330, -.382, .118, -21, -60, 10, .302, -.072, .328, 16, 60, -22), (2.45, -.335, -.300, .190, -16, -34, 10, .302, -.070, .329, 16, 60, -22), (2.95, -.335, -.300, .190, -16, -34, 10, .301, -.065, .329, 16, 59, -22), two(4.0, LOW_R, LOW_L)],
+    ELBOW=[(0, *E_R, .80, -.58, -.12), (4.0, *E_R, .80, -.58, -.12)], RIGHT=[(0, *R0), (4.0, *R0)], LEFT=[(0, *L0), (4.0, *L0)], TWIRL_R=(2.42, 2.96, 2))
 
-# 二丁の連射。右、左、右、左と、0.1秒に1発。4発ぶんをくり返す
-AUTO = move('Auto', .40, LOOP=True, BODY=[(0, *BA), (.10, 0, -.115, 0, HIP, CHEST - 3, 9, 0), (.20, *BA), (.30, 0, -.115, 0, HIP, CHEST + 3, 9, 0), (.40, *BA)], GUNS=[two(0, AIM_R, AIM_L), two(.40, AIM_R, AIM_L)], RIGHT=[(0, *RA), (.40, *RA)], LEFT=[(0, *LA), (.40, *LA)], KICK_R=(.02, .22), KICK_L=(.12, .32))
+# 連射。0.1秒に1発、左右交互。開く → 右を突き出す → 十字に重ねる → 左を突き出す、と流れるように構えを変える
+AUTO = move('Auto', 1.6, LOOP=True, STILL=True, BODY=[(0, *BA), (.22, 0, -.215, 0, HIP, 16, 14, -4), (.50, 0, -.215, 0, HIP, 18, 14, -4), (.72, 0, -.215, 0, HIP, CHEST, 15, 0), (.90, 0, -.215, 0, HIP, CHEST, 15, 0), (1.12, 0, -.215, 0, HIP, -44, 14, 4), (1.38, 0, -.215, 0, HIP, -44, 14, 4), (1.6, *BA)],
+    HEAD=[(0, 0, 0, 2), (.36, 0, 4, 3), (.80, 0, 0, 5), (1.24, 0, -4, 3), (1.6, 0, 0, 2)], GUNS=[two(0, V_R, V_L), two(.22, FAR_R, NEAR_L), two(.50, FAR_R, NEAR_L), two(.72, X_R, X_L), two(.90, X_R, X_L), two(1.12, NEAR_R, FAR_L), two(1.38, NEAR_R, FAR_L), two(1.6, V_R, V_L)],
+    ELBOW=[(0, *E_R, *E_L), (.24, *E_R, *OUT_L), (.50, *E_R, *OUT_L), (.72, *E_R, *E_L), (.90, *E_R, *E_L), (1.14, *OUT_R, *E_L), (1.38, *OUT_R, *E_L), (1.6, *E_R, *E_L)], RIGHT=[(0, *RA), (1.6, *RA)], LEFT=[(0, *LA), (1.6, *LA)],
+    KICK_R=tuple(np.arange(.02, 1.6, .2)), KICK_L=tuple(np.arange(.12, 1.6, .2)), POWER=(.034, 8.))
 
-# 回り撃ち。低く沈んで、床をすべりながら一回転し、両腕を広げてまわりへ撃つ（SPIN の間に撃つ）
+# 回り撃ち。深く沈んでから、体をななめにたおして一回転し、まわりへ撃つ。最後は低い片ひざで、両腕を開いて決める（SPIN の間に撃つ）
 SPIN = .14, .62
-_r, _l = (-.19, -.06), (.19, .10)
-PIROUETTE = move('Pirouette', 1.02, TURN=[(0, 0), (.10, -24), (.18, 10), (.60, 352), (.70, 360), (1.02, 360)], GO=[(0, 0), (.10, .25), (.30, 1.35), (.55, 2.35), (.74, 2.62), (1.02, 2.66)], HEAD=[(0, 0, 0, 2), (.20, 0, 0, 6), (.62, 0, 0, 6), (1.02, 0, 0, 2)],
-    BODY=[(0, *BA), (.10, 0, -.26, 0, -20, -26, 16, 0), (.22, 0, -.20, 0, HIP, CHEST, 6, 3), (.40, 0, -.14, 0, HIP, CHEST, 3, 4), (.58, 0, -.20, 0, HIP, CHEST, 5, 2), (.70, 0, -.28, 0, HIP, CHEST, 13, 0), (1.02, *BA)],
-    GUNS=[two(0, AIM_R, AIM_L), (.10, -.06, -.05, .40, 26, 0, 8, .10, .06, .42, -26, 0, -8), two(.20, WIDE_R, WIDE_L), two(.58, WIDE_R, WIDE_L), two(.76, AIM_R, AIM_L), two(1.02, AIM_R, AIM_L)],
-    RIGHT=[(0, *RA), (.12, -.17, -.16, .02, -30, 24), (.24, *_r, .05, -20, 34), (.42, -.17, -.10, .10, -18, 36), (.58, *_r, .03, -24, 26), (.70, *RA), (1.02, *RA)], LEFT=[(0, *LA), (.12, .16, .18, 0, 4, 10), (.24, *_l, .01, 12, 30), (.42, .15, .08, .02, 12, 34), (.58, *_l, .01, 8, 26), (.70, *LA), (1.02, *LA)],
+_r, _l = (-.17, -.10), (.20, .14)
+PIROUETTE = move('Pirouette', 1.02, TURN=[(0, 0), (.10, -34), (.18, 10), (.60, 352), (.70, 360), (1.02, 360)], GO=[(0, 0), (.10, .25), (.30, 1.35), (.55, 2.35), (.74, 2.62), (1.02, 2.66)], HEAD=[(0, 0, 0, 2), (.20, 0, 6, 4), (.62, 0, 6, 4), (.78, 0, 0, 4), (1.02, 0, 0, 2)],
+    BODY=[(0, *BA), (.10, 0, -.40, 0, -34, -46, 24, 0), (.22, 0, -.20, 0, HIP, CHEST, 4, 15), (.40, 0, -.10, 0, HIP, CHEST, -4, 19), (.58, 0, -.24, 0, HIP, CHEST, 6, 10), (.72, 0, -.43, 0, HIP, CHEST, 21, 0), (.84, 0, -.41, 0, HIP, CHEST, 18, 0), (1.02, *BA)],
+    GUNS=[two(0, V_R, V_L), (.10, .02, -.06, .42, 36, 0, 40, -.02, .05, .40, -36, 0, -40), (.15, -.42, -.05, .36, -28, -4, 40, .44, .12, .36, 28, 4, -40), two(.21, WIDE_R, WIDE_L), two(.58, WIDE_R, WIDE_L), (.74, -.560, .010, .330, -34, 0, 64, .560, .010, .330, 34, 0, -64), (.84, -.560, .010, .330, -34, 0, 64, .560, .010, .330, 34, 0, -64), two(1.02, V_R, V_L)],
+    RIGHT=[(0, *RA), (.12, -.17, -.16, .02, -30, 24), (.24, *_r, .22, -20, 48), (.42, -.14, -.22, .40, -18, 62), (.58, -.18, -.30, .14, -30, 46), (.70, -.24, -.52, .0, -40, 46), (.84, -.24, -.52, .0, -40, 46), (1.02, *RA)], LEFT=[(0, *LA), (.12, .16, .18, 0, 4, 10), (.24, *_l, .01, 12, 30), (.42, .15, .08, .02, 12, 34), (.58, *_l, .01, 8, 26), (.70, .19, .36, 0, 6, 0), (.84, .19, .36, 0, 6, 0), (1.02, *LA)],
     KICK_R=tuple(np.arange(.16, .62, .08)), KICK_L=tuple(np.arange(.20, .62, .08)), POWER=(.022, 4.))
 
-# 噴射で跳ぶ。背中の噴射で真上へ跳び、足もとへ撃ち下ろして、ゆっくり降りる（ROCKET に噴き出す。VOLLEY の間に撃つ）
+# 噴射で跳ぶ。背中の噴射で真上へ跳び、体をひねりながら足もとへ撃ち下ろして、片ひざで着地する（ROCKET に噴き出す。VOLLEY の間に撃つ）
 ROCKET, VOLLEY = .20, (.44, .92)
-BOOST = move('Boost', 1.44, HEAD=[(0, 0, 0, 2), (.16, 0, 0, 6), (.36, 0, 0, 14), (.95, 0, 0, 16), (1.44, 0, 0, 2)],
-    BODY=[(0, *BA), (.17, 0, -.34, 0, -14, -12, 22, 0), (.24, 0, -.05, 0, HIP, CHEST, 2, 0), (.42, 0, .86, -.04, HIP, CHEST, 10, 0), (.58, 0, 1.18, -.06, HIP, CHEST, 18, 0), (.80, 0, 1.12, -.06, HIP, CHEST, 18, 0), (1.00, 0, .58, -.03, HIP, CHEST, 12, 0), (1.14, 0, -.10, 0, HIP, CHEST, 10, 0), (1.20, 0, -.30, 0, HIP, CHEST, 16, 0), (1.44, *BA)],
-    GUNS=[two(0, AIM_R, AIM_L), two(.17, TUCK_R, TUCK_L), two(.26, TUCK_R, TUCK_L), two(.42, DOWN_R, DOWN_L), two(.94, DOWN_R, DOWN_L), two(1.16, AIM_R, AIM_L), two(1.44, AIM_R, AIM_L)],
-    RIGHT=[(0, *RA), (.19, *RA), (.26, -.15, -.24, .16, -34, 46), (.44, -.15, -.36, 1.02, -24, 56), (.80, -.15, -.38, 1.26, -24, 54), (1.00, -.16, -.28, .68, -32, 30), (1.13, *RA), (1.44, *RA)], LEFT=[(0, *LA), (.19, *LA), (.26, .13, .18, .16, 2, 40), (.44, .13, .08, 1.18, 2, 26), (.80, .13, .10, 1.40, 2, 22), (1.00, .14, .20, .74, 2, 12), (1.13, *LA), (1.44, *LA)],
+BOOST = move('Boost', 1.44, TURN=[(0, 0), (.20, -16), (.44, -22), (.92, 30), (1.14, 0), (1.44, 0)], HEAD=[(0, 0, 0, 2), (.16, 0, 0, 6), (.36, 0, 0, 14), (.95, 0, 0, 16), (1.44, 0, 0, 2)],
+    BODY=[(0, *BA), (.17, 0, -.42, 0, -24, -22, 28, 0), (.24, 0, -.05, 0, HIP, CHEST, -4, 0), (.42, 0, .86, -.04, HIP, CHEST, 12, -8), (.58, 0, 1.18, -.06, HIP, CHEST, 24, -8), (.80, 0, 1.12, -.06, HIP, CHEST, 24, 8), (1.00, 0, .58, -.03, HIP, CHEST, 14, 4), (1.14, 0, -.12, 0, HIP, CHEST, 12, 0), (1.21, 0, -.42, 0, HIP, CHEST, 23, 0), (1.44, *BA)],
+    GUNS=[two(0, V_R, V_L), two(.17, TUCK_R, TUCK_L), two(.26, TUCK_R, TUCK_L), two(.42, DOWN_R, DOWN_L), two(.94, DOWN_R, DOWN_L), (1.18, -.540, -.05, .300, -36, -6, 50, .540, -.05, .300, 36, -6, -50), two(1.44, V_R, V_L)],
+    RIGHT=[(0, *RA), (.19, *RA), (.26, -.17, -.24, .16, -34, 46), (.44, -.17, -.42, 1.06, -24, 62), (.80, -.17, -.44, 1.30, -24, 60), (1.00, -.19, -.34, .68, -32, 34), (1.13, -.22, -.44, 0, -44, 40), (1.24, -.22, -.44, 0, -44, 40), (1.44, *RA)], LEFT=[(0, *LA), (.19, *LA), (.26, .13, .18, .16, 2, 40), (.44, .13, .26, 1.46, 2, 24), (.80, .13, .28, 1.70, 2, 20), (1.00, .15, .28, .84, 2, 8), (1.13, .18, .34, 0, 2, 0), (1.44, *LA)],
     KICK_R=tuple(np.arange(.44, .92, .12)), KICK_L=tuple(np.arange(.50, .92, .12)), POWER=(.030, 6.))
 
-# 必殺: 力をためて噴射で浮き、両腕を広げて一回転半しながら、2本の光線でまわりをなぎはらう（BEAM の間、光線が出る）
+# 必殺: 両手を胸で十字に組んで力をため、噴射で浮き、両腕を広げて一回転しながら、2本の光線でまわりをなぎはらう（BEAM の間、光線が出る）。着地で両腕を開いて決める
 BEAM = 1.30, 2.06
-_cr, _cl = (-.07, -.05, .37, 30, 24, 14), (.10, .05, .40, -30, 24, -14)
+_cr, _cl = (.060, .030, .300, 32, 50, 20), (-.060, .090, .270, -32, 50, -20)
 _br, _bl = (-.750, -.03, .090, -86, -13, 10), (.765, -.03, .060, 86, -13, -10)
-BURST = move('Burst', 2.60, TURN=[(0, 0), (.9, 0), (1.22, -40), (1.34, -14), (2.02, 346), (2.16, 360), (2.60, 360)], HEAD=[(0, 0, 0, 2), (.5, 0, 0, 12), (1.0, 0, 0, 14), (1.3, 0, 0, 8), (2.0, 0, 0, 8), (2.60, 0, 0, 2)],
-    BODY=[(0, *BA), (.20, 0, -.24, -.02, -14, -12, 17, 0), (.80, 0, -.29, -.02, -14, -12, 21, 0), (.98, 0, -.35, 0, -14, -12, 24, 0), (1.10, 0, .10, 0, HIP, CHEST, 4, 0), (1.26, 0, .66, 0, HIP, CHEST, 2, 0), (1.44, 0, .84, 0, HIP, CHEST, 3, 0), (1.82, 0, .82, 0, HIP, CHEST, 3, 0), (2.04, 0, .48, 0, HIP, CHEST, 5, 0), (2.17, 0, -.06, 0, HIP, CHEST, 8, 0), (2.26, 0, -.33, 0, HIP, CHEST, 18, 0), (2.42, 0, -.18, 0, HIP, CHEST, 12, 0), (2.60, *BA)],
-    GUNS=[two(0, AIM_R, AIM_L), two(.24, _cr, _cl), two(.98, _cr, _cl), two(1.22, _br, _bl), two(2.04, _br, _bl), two(2.24, AIM_R, AIM_L), two(2.60, AIM_R, AIM_L)],
-    RIGHT=[(0, *RA), (.98, *RA), (1.08, -.15, -.24, .10, -36, 44), (1.28, -.14, -.24, .70, -24, 52), (1.82, -.14, -.26, .84, -24, 52), (2.06, -.16, -.24, .40, -36, 26), (2.175, *RA), (2.60, *RA)],
-    LEFT=[(0, *LA), (.98, *LA), (1.08, .13, .20, .10, 2, 40), (1.28, .12, .08, .82, 4, 34), (1.82, .12, .10, .96, 4, 32), (2.06, .14, .22, .42, 2, 14), (2.175, *LA), (2.60, *LA)], KICK_R=tuple(np.arange(1.30, 2.0, .05)), KICK_L=tuple(np.arange(1.30, 2.0, .05)), POWER=(.006, .5))
+BURST = move('Burst', 2.60, TURN=[(0, 0), (.9, 0), (1.22, -40), (1.34, -14), (2.02, 346), (2.16, 360), (2.60, 360)], HEAD=[(0, 0, 0, 2), (.5, 0, 0, 16), (1.0, 0, 0, 18), (1.2, 0, 0, -6), (2.0, 0, 0, 4), (2.60, 0, 0, 2)],
+    BODY=[(0, *BA), (.20, 0, -.34, -.02, HIP, CHEST, 18, 0), (.80, 0, -.40, -.02, HIP, CHEST, 23, 0), (.98, 0, -.45, 0, HIP, CHEST, 27, 0), (1.10, 0, .10, 0, HIP, CHEST, 0, 0), (1.26, 0, .66, 0, HIP, CHEST, -9, 0), (1.44, 0, .84, 0, HIP, CHEST, -6, 9), (1.82, 0, .82, 0, HIP, CHEST, -4, 9), (2.04, 0, .48, 0, HIP, CHEST, 5, 0), (2.17, 0, -.06, 0, HIP, CHEST, 10, 0), (2.26, 0, -.45, 0, HIP, CHEST, 24, 0), (2.42, 0, -.40, 0, HIP, CHEST, 18, 0), (2.60, *BA)],
+    GUNS=[two(0, V_R, V_L), two(.24, _cr, _cl), two(.98, _cr, _cl), (1.10, -.38, .02, .36, -26, 24, 16, .40, .05, .36, 26, 24, -16), two(1.24, _br, _bl), two(2.04, _br, _bl), (2.24, -.560, -.03, .310, -36, -4, 60, .560, -.03, .310, 36, -4, -60), (2.40, -.560, -.02, .310, -36, -2, 60, .560, -.02, .310, 36, -2, -60), two(2.60, V_R, V_L)],
+    RIGHT=[(0, *RA), (.98, *RA), (1.08, -.15, -.24, .10, -36, 44), (1.28, -.14, -.30, .78, -24, 60), (1.82, -.14, -.34, .94, -24, 62), (2.06, -.18, -.34, .42, -36, 34), (2.175, -.23, -.48, 0, -44, 42), (2.42, -.23, -.48, 0, -44, 42), (2.60, *RA)],
+    LEFT=[(0, *LA), (.98, *LA), (1.08, .13, .20, .10, 2, 40), (1.28, .12, .24, 1.06, 4, 30), (1.82, .12, .24, 1.22, 4, 28), (2.06, .15, .30, .50, 2, 14), (2.175, .18, .36, 0, 2, 0), (2.42, .18, .36, 0, 2, 0), (2.60, *LA)], KICK_R=tuple(np.arange(1.30, 2.0, .05)), KICK_L=tuple(np.arange(1.30, 2.0, .05)), POWER=(.006, .5))
 
-# 回避: 銃を胸に引きつけ、低くすべるように抜ける（進むのはゲーム側）
-EVADE = move('Evade', .50, BODY=[(0, 0, -.16, 0, -16, -14, 16, 0), (.09, 0, -.37, .02, -20, -18, 28, 0), (.28, 0, -.38, .03, -20, -18, 28, 0), (.50, 0, -.13, 0, -14, -10, 9, 0)], HEAD=[(0, 0, 0, -4), (.50, 0, 0, 0)],
-    GUNS=[two(0, LOW_R, LOW_L), (.10, -.270, -.20, .200, -6, -14, 8, .240, -.16, .300, 4, -6, -8), (.28, -.270, -.20, .200, -6, -14, 8, .240, -.16, .300, 4, -6, -8), two(.50, LOW_R, LOW_L)], RIGHT=[(0, -.15, -.30, .02, -30, 22), (.09, -.16, -.54, .01, -28, 42), (.28, -.16, -.54, .01, -28, 42), (.50, *R0)], LEFT=[(0, .14, .30, .02, 4, 0), (.09, .15, .44, .02, 4, -4), (.28, .15, .44, .01, 4, -3), (.50, *L0)])
+# 回避: 床すれすれに低くすべりこむ。左の銃は前へ、右の銃は横へ流す（進むのはゲーム側）
+_er, _el = (-.620, -.240, -.060, -96, -24, 30), (.240, .050, .560, 4, 2, -66)
+EVADE = move('Evade', .50, BODY=[(0, 0, -.20, 0, -36, -34, 16, 0), (.09, 0, -.47, .02, -48, -56, 16, 7), (.28, 0, -.48, .03, -48, -56, 15, 8), (.50, 0, -.16, 0, -36, -30, 8, -1)], HEAD=[(0, 0, 0, -2), (.50, 0, 0, 0)],
+    GUNS=[two(0, LOW_R, LOW_L), two(.10, _er, _el), two(.28, _er, _el), two(.50, LOW_R, LOW_L)], ELBOW=[(0, *E_R, .80, -.58, -.12), (.10, -.45, -.30, -.84, *E_L), (.28, -.45, -.30, -.84, *E_L), (.50, *E_R, .80, -.58, -.12)], RIGHT=[(0, -.18, -.34, .02, -50, 22), (.09, -.18, -.60, .01, -56, 44), (.28, -.18, -.60, .01, -56, 44), (.50, *R0)], LEFT=[(0, .15, .34, .02, 0, 0), (.09, .16, .50, .02, 0, -4), (.28, .16, .50, .01, 0, -3), (.50, *L0)])
 
 MOVES = (IDLE, AUTO, PIROUETTE, BOOST, BURST, EVADE)
 
@@ -108,14 +118,36 @@ def build(rig, S, m):
         return np.minimum(out, 1.2)
     th = track(m.TURN, 1.2)[:, 0]; b = track(m.BODY, 1.2); hd = track(m.HEAD, 1.6); sh = track(m.SHOULDER, 2.); g = track(m.GUNS, .9); go = track(m.GO, 1.2)[:, 0]; G, P, note = {}, {}, []; hip, chest, lean = b[:, 3], b[:, 4], b[:, 5]
     P['Hips'] = S.base['Hips'][0] * [0, 1, 0] + b[:, :3]
-    G['Hips'] = qmul(yaw(th + hip), roll(-b[:, 6] * .4)); G['Spine'] = qmul(yaw(th + (hip + chest) / 2), qmul(roll(-b[:, 6] * .7), pitch(lean / 2))); G['Chest'] = qmul(yaw(th + chest), qmul(roll(-b[:, 6]), pitch(lean))); G['Helmet'] = qmul(yaw(th + hd[:, 0]), qmul(roll(hd[:, 1]), pitch(hd[:, 2] + lean * .35)))
+    G['Hips'] = qmul(yaw(th + hip), roll(-b[:, 6] * .4)); G['Spine'] = qmul(yaw(th + WAIST), pitch(0 * th + BA[5] / 2)) if m.STILL else qmul(yaw(th + (hip + chest) / 2), qmul(roll(-b[:, 6] * .7), pitch(lean / 2))); G['Chest'] = qmul(yaw(th + chest), qmul(roll(-b[:, 6]), pitch(lean))); G['Helmet'] = qmul(yaw(th + hd[:, 0]), qmul(roll(hd[:, 1]), pitch(hd[:, 2] + lean * .35)))
     for c, p in (('Spine', 'Hips'), ('Chest', 'Spine'), ('Helmet', 'Chest'), ('ClavicleL', 'Chest'), ('ClavicleR', 'Chest'), ('ArmL', 'ClavicleL'), ('ArmR', 'ClavicleR'), ('ThighL', 'Hips'), ('ThighR', 'Hips')):
         if c.startswith('Clav'): e = -1 if c[-1] == 'L' else 1; G[c] = qmul(G['Chest'], qmul(yaw(-e * sh[:, 1]), roll(e * sh[:, 0])))
         P[c] = P[p] + rot(G[p], bind[c] - bind[p])
     feet(S, G, P, (track(m.RIGHT, 1.), track(m.LEFT, 1.)), th, hip, note); pole = track([(r[0], *unit(np.array(r[1:4])), *unit(np.array(r[4:]))) for r in m.ELBOW], 3)
     for a, q, times, e in (('L', g[:, :6], m.KICK_R, pole[:, :3]), ('R', g[:, 6:], m.KICK_L, pole[:, 3:])):
         kick = recoil(times); bore, top = aim(th + q[:, 3], q[:, 4] + kick * m.POWER[1], q[:, 5]); note.append(S.hand(G, P, a, P['Chest'] + rot(yaw(th), q[:, :3] + [0, .10, 0]) - bore * (kick * m.POWER[0])[:, None], bore, top, rot(yaw(th), e)))
-    P['Hips'] = P['Hips'] + v3(0 * go, 0 * go, go); print(f'{m.NAME:10}', ' | '.join(note), f'腰の高さ {P["Hips"][:, 1].min():.2f}〜{P["Hips"][:, 1].max():.2f}'); return S.channels(t, G, P)
+    P['Hips'] = P['Hips'] + v3(0 * go, 0 * go, go); print(f'{m.NAME:10}', ' | '.join(note), f'腰の高さ {P["Hips"][:, 1].min():.2f}〜{P["Hips"][:, 1].max():.2f}'); out = S.channels(t, G, P)
+    for bone, w in (('GunL', m.TWIRL_R), ('GunR', m.TWIRL_L)):  # 骨の名前の L は本人の右手
+        if w: u = np.clip((t - w[0]) / (w[1] - w[0]), 0, 1); a = np.radians(-360 * w[2] * u * u * (3 - 2 * u)) / 2; x = rot(k.qinv(rig.B0), np.array([1., 0, 0])); out[bone, 'rotation'] = (t, steady(np.c_[np.sin(a)[:, None] * x, np.cos(a)]))
+    return out
+
+
+def stride(rig, S, name, turn):
+    """撃ちながら動く足。turn: 進む向き（0 = 前、左回りに 度）。腰を進む向きへひねって走り、みぞおちから上は前を向いたまま残す。
+    後ろへは、腰を前へ向けたまま下がる。地面についた足は PACE の速さで後ろへ動くので、同じ速さで進めると足がすべらない"""
+    k = S.k; n = int(round(STEP * FPS / 2)) * 2 + 1; t = np.linspace(0, STEP, n); u = t / STEP; G, P, note = {}, {}, []; one = np.ones(n); on = .50; reach = PACE * STEP * on / 2
+    off = (turn + 180) % 360 - 180; back = abs(off) > 100; psi = np.clip((off - np.sign(off) * 180 if back else off) * .74, -62, 62) + (HIP * .5 if off in (0, -180) else 0); way = np.radians(off); w = np.radians(psi); side = abs(np.sin(way))
+    P['Hips'] = S.base['Hips'][0] * [0, 1, 0] + v3(0 * u, BA[1] + .005 + .026 * np.cos(4 * np.pi * (u - .12)), 0 * u); G['Hips'] = k.qmul(yaw(one * psi), pitch(one * (3 if back else 9)))
+    lean = 7.; G['Spine'] = k.qmul(yaw(one * WAIST), pitch(one * BA[5] / 2)); G['Spine'] = k.qmul(k.qmul(roll(one * -lean * np.sin(way)), pitch(one * (lean if not back else -lean * .4) * np.cos(way) * (1 if not back else -1))), G['Spine'])
+    P['Spine'] = P['Hips'] + k.rot(G['Hips'], S.bind['Spine'] - S.bind['Hips'])
+    for c in ('ThighL', 'ThighR'): P[c] = P['Hips'] + k.rot(G['Hips'], S.bind[c] - S.bind['Hips'])
+    rows = []
+    for lat, toe, ph in ((-.105, -6, 0.), (.105, 6, .5)):
+        T = np.arange(-n + 1, 2 * n - 1) / (n - 1); x = (T + ph) % 1; s = np.clip((x - on) / (1 - on), 0, 1); go = np.where(x < on, 1 - 2 * x / on, -1 + 2 * (s * s * (3 - 2 * s))); lift = (.13 if back else .20) * np.sin(np.pi * s ** (1.1 if back else .8)) ** 1.1
+        heel = np.where(x < on, 34 * np.clip(x / on - .55, 0, 1) / .45, 34 + 26 * np.sin(np.pi * s) - 34 * s) * (.6 if back else 1); f = np.stack([lat * np.cos(w) + np.sin(way) * reach * go, -lat * np.sin(w) + np.cos(way) * reach * go, lift, psi + toe + 0 * go, heel], 1); f = blur(f, .7)[n - 1:2 * n - 1]; f[-1] = f[0]; rows.append(f)
+    feet(S, G, P, rows, 0 * u, one * psi, note); print(f'{name:8}', f'腰 {psi:4.0f}度', ' | '.join(note)); out = S.channels(t, G, P)
+    for c, (T, v) in out.items(): v[-1] = v[0]
+    return out
+
 
 
 def build_run(rig, stance, S):
@@ -123,7 +155,7 @@ def build_run(rig, stance, S):
     k = S.k; ready = SimpleNamespace(qmul=k.qmul, qinv=k.qinv, rot=k.rot, GRIP=k.GRIP, BLADE=unit(np.array([-.16, -.56, .81])), LEFT_FINGERS={}); src = run.build(rig, stance, ready); t = src['Hips', 'translation'][0]; n = len(t)
     W = rig.world({c: (v[1] if len(v[1]) == n else np.repeat(v[1][:1], n, 0)) for c, v in src.items()}, n); G = {c: k.qmul(W[c][1], k.qinv(S.q0)) for c, kind in src if kind == 'rotation'}; P = {c: W[c][0].copy() for c in W}; u = 2 * np.pi * t / t[-1]; one = np.ones(n); note = []
     for a, e, ph in (('L', -1, np.pi), ('R', 1, 0.)):  # 右腕は左足と、左腕は右足といっしょに前へ
-        s = np.cos(u - .25 + ph); bore, top = aim(e * (8 - 14 * s), -36 + 30 * s, e * -8 * one); hold = P['Chest'] + v3(e * (.300 - .075 * np.maximum(s, 0)), -.265 + .085 * s ** 2 * np.sign(s) + .03, .085 + .215 * s)
+        s = np.cos(u - .25 + ph); bore, top = aim(e * (26 - 10 * s), -38 + 20 * s, e * -24 * one); hold = P['Chest'] + v3(e * (.400 - .050 * np.maximum(s, 0)), -.255 + .05 * s, -.010 + .150 * s)
         note.append(S.hand(G, P, a, hold, bore, top, np.tile(unit(np.array([e * .55, -.35, -.80])), (n, 1))))
     print('Run       ', ' | '.join(note)); out = S.channels(t, G, P)
     for c, (T, v) in out.items(): v[-1] = v[0] * (1 if c[1] == 'translation' else np.sign(v[0] @ v[-1]))
@@ -132,5 +164,5 @@ def build_run(rig, stance, S):
 
 def build_all(rig, stance, k):
     S = Twin(rig, stance, k); out = {m.NAME: build(rig, S, m) for m in MOVES}; out['Run'] = build_run(rig, stance, S)
-    for i in range(8): a = np.radians(45 * i); out[f'Stride{i}'] = base.stride(rig, S, f'Stride{i}', (float(np.sin(a)), float(np.cos(a))))  # 0 = 前、左回りに 45度ずつ
+    for i in range(8): out[f'Stride{i}'] = stride(rig, S, f'Stride{i}', 45 * i)  # 0 = 前、左回りに 45度ずつ
     return out

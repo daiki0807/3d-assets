@@ -14,7 +14,7 @@ export function createHero(scene, gltf, kit) {
   const source = {}; for (const n of kit.clips) { const c = clip(n).clone(), hips = c.tracks.find(t => t.name === 'Hips.position'), path = { t: hips.times.slice(), v: hips.values.slice() }; for (let i = 0; i < hips.values.length; i += 3) hips.values[i] = hips.values[i + 2] = 0; source[n] = { c, path }; }
   const step = (path, t) => { let i = 0; while (i < path.t.length - 2 && path.t[i + 1] < t) i++; const f = THREE.MathUtils.clamp((t - path.t[i]) / (path.t[i + 1] - path.t[i]), 0, 1); return path.v[i * 3 + 2] * (1 - f) + path.v[i * 3 + 5] * f; };
   const legs = kit.strides && createLegs(mixer, clip, kit);
-  for (const [n, m] of Object.entries(MOVES)) { const c = THREE.AnimationUtils.subclip(source[m.clip ??= 'Slash'].c, n, Math.round(at(m, m.from) * 60), Math.round(at(m, m.to) * 60), 60); if (m.walk) c.tracks = c.tracks.filter(t => !LEGS.test(t.name)); acts[n] = mixer.clipAction(c); acts[n].setLoop(THREE.LoopOnce); acts[n].clampWhenFinished = true; }
+  for (const [n, m] of Object.entries(MOVES)) { const c = THREE.AnimationUtils.subclip(source[m.clip ??= 'Slash'].c, n, Math.round(at(m, m.from) * 60), Math.round(at(m, m.to) * 60), 60); if (m.walk) c.tracks = c.tracks.filter(t => !(kit.waist ? WAIST : LEGS).test(t.name)); acts[n] = mixer.clipAction(c); acts[n].setLoop(THREE.LoopOnce); acts[n].clampWhenFinished = true; }
   for (const n of ['Idle', 'Run']) acts[n] = mixer.clipAction(clip(n)); const slip = source.Evade ? 'Evade' : 'Run'; if (source.Evade) { acts.Evade = mixer.clipAction(source.Evade.c); acts.Evade.setLoop(THREE.LoopOnce); acts.Evade.clampWhenFinished = true; }  // 回避の動き
 
   const h = { root, kit, moves: MOVES, loosed: '' /* このコマで矢を放った技。同じコマで次の技へ移ることがある */, pos: root.position, yaw: Math.PI, hp: 100, max: 100, gauge: 0, move: null, clock: 0, struck: new Set(), safe: 0, dodge: 0, dir: new THREE.Vector3(), queue: null, landed: false, ran: 0, bank: 0, gun: 0 /* 0 連写、1 ショットガン */, trigger: 0 /* 引き金を引いている残り秒 */, blade: 0, swept: 0, cool: 0, speed: 0, swingId: 0 };
@@ -74,15 +74,15 @@ export function createHero(scene, gltf, kit) {
 }
 
 /** 撃ちながら歩くときの足。上半身の動きに重ね、8方向の歩きのうち、進む向きに近い2つを混ぜる */
-const LEGS = /^(Hips|Thigh|Shin|Boot)/;
+const LEGS = /^(Hips|Thigh|Shin|Boot)/, WAIST = /^(Hips|Spine|Thigh|Shin|Boot)/;  // WAIST: 腰を進む向きへひねる主人公（waist: true）。みぞおちで、ひねりをもどす
 function createLegs(mixer, clip, kit) {
-  const only = c => { c = c.clone(); c.name += 'Legs'; c.tracks = c.tracks.filter(t => LEGS.test(t.name)); return c; }, stand = mixer.clipAction(only(clip('Auto'))), ways = kit.strides.map(n => mixer.clipAction(only(clip(n)))), all = [stand, ...ways], mix = all.map(() => 0); let on = false, beat = 0;
+  const only = c => { c = c.clone(); c.name += 'Legs'; c.tracks = c.tracks.filter(t => (kit.waist ? WAIST : LEGS).test(t.name)); return c; }, stand = mixer.clipAction(only(clip('Auto'))), ways = kit.strides.map(n => mixer.clipAction(only(clip(n)))), all = [stand, ...ways], mix = all.map(() => 0); let on = false, beat = 0;
   return {
     start() { if (on) return; on = true; mix.fill(0); mix[0] = 1; for (const [i, a] of all.entries()) { a.reset(); a.timeScale = 0; a.setEffectiveWeight(mix[i]); a.play(); } },
     stop() { if (!on) return; on = false; for (const a of all) a.stop(); },
     walk(pace, yaw, dt) {
       const v = pace.length(), go = Math.min(1, v / 1.1), k = 1 - Math.exp(-dt * 14), T = ways[0].getClip().duration, turn = v > .05 ? (Math.atan2(pace.x, pace.z) - yaw) / (Math.PI / 4) : 0, at = (turn % 8 + 8) % 8, lo = Math.floor(at) % 8, f = at - Math.floor(at);
-      beat = (beat + dt * Math.max(.55, v / 3.2)) % T;  // 3.2 は blender/gunplay.py の PACE
+      beat = (beat + dt * Math.max(.55, v / (kit.pace ?? 3.2))) % T;  // 足の動きを作ったときの速さ（blender の PACE）
       for (const [i, a] of all.entries()) { const want = !i ? 1 - go : i - 1 === lo ? (1 - f) * go : i - 1 === (lo + 1) % 8 ? f * go : 0; mix[i] += (want - mix[i]) * k; a.setEffectiveWeight(mix[i]); if (i) a.time = beat; }
     },
   };
