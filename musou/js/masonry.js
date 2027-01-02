@@ -12,23 +12,23 @@ const NOISE = `
   float sn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(sh(i), sh(i + vec3(1, 0, 0)), f.x), mix(sh(i + vec3(0, 1, 0)), sh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(sh(i + vec3(0, 0, 1)), sh(i + vec3(1, 0, 1)), f.x), mix(sh(i + vec3(0, 1, 1)), sh(i + 1.), f.x), f.y), f.z); }`;
 
 /** 肌の材質。glow は光る所（灯ろうの火袋など）の強さ */
-export function skin(glow = { value: 0 }, flame = { value: new THREE.Color(1, .5, .16) }) {
+export function skin(glow = { value: 0 }, flame = { value: new THREE.Color(1, .5, .16) }, moss = { value: 1 } /* こけの量 */) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, envMapIntensity: .55 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uGlow: glow, uFlame: flame });
+    Object.assign(s.uniforms, { uGlow: glow, uFlame: flame, uMoss: moss });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind; varying float vKind; varying vec3 vAt, vUp;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vKind = kind; vec4 w0 = vec4(position, 1.); vec3 n0 = normal;
       #ifdef USE_INSTANCING
         w0 = instanceMatrix * w0; n0 = mat3(instanceMatrix) * n0;
       #endif
       vAt = (modelMatrix * w0).xyz; vUp = normalize(mat3(modelMatrix) * n0);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vKind; varying vec3 vAt, vUp; uniform float uGlow; uniform vec3 uFlame; float bumpy;${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vKind; varying vec3 vAt, vUp; uniform float uGlow, uMoss; uniform vec3 uFlame; float bumpy;${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float near = length(vViewPosition); if (near < 3.2 && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584)))) > smoothstep(1.3, 3.2, near)) discard;  // カメラのすぐ手前は透かす
         int k = int(vKind + .5); float fine = 1. - smoothstep(9., 30., near), big = sn(vAt * 1.3 + 7.), foot = smoothstep(-.05, .7, vAt.y); bumpy = 0.;
         if (k == 0) {
           float g = sn(vAt * 7.) * .55 + sn(vAt * 29.) * .45 * fine + .22 * (1. - fine), moss = smoothstep(.50, .72, big * .62 + sn(vAt * 5.) * .22 + max(vUp.y, 0.) * .20 + (1. - foot) * .16);
-          diffuseColor.rgb *= (.50 + .95 * g) * mix(.50, 1., foot); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.060, .082, .030) * (.5 + 1.2 * g), moss * .85); bumpy = g * .022;
+          diffuseColor.rgb *= (.50 + .95 * g) * mix(.50, 1., foot); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.060, .082, .030) * (.5 + 1.2 * g), moss * .85 * uMoss); bumpy = g * .022;
         } else if (k == 1 || k == 2 || k == 3) {
           vec3 q = k == 2 ? vAt.yxz : vAt; float g = sn(q * vec3(23., 1.1, 23.)) * .6 + sn(q * vec3(61., 2.7, 61.)) * .4 * fine + .2 * (1. - fine); vec3 wood = vec3(.155, .118, .088) * (.45 + 1.1 * g);
           if (k == 3) { float peel = smoothstep(.56, .66, sn(vAt * vec3(5.5, 2.1, 5.5)) * .6 + big * .3 + sn(vAt * 21.) * .16 + (1. - smoothstep(0., 2.2, vAt.y)) * .14); diffuseColor.rgb = mix(diffuseColor.rgb * (.62 + .55 * g), wood, peel); bumpy = g * .004 - peel * .006; }

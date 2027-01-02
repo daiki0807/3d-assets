@@ -10,7 +10,7 @@ const additive = (fragment, uniforms) => new THREE.ShaderMaterial({ uniforms, tr
 export function createGun(scene, hero, horde, fx, sound, act) {
   const tint = { value: BLUE.clone() }, api = createBow(scene, hero.root, horde, fx, act.hit, { nock: 'Muzzle', tint }), muzzle = hero.root.getObjectByName('Muzzle'), barrel = hero.root.getObjectByName('Barrel'), glows = [];
   hero.root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (m.name === 'Mode' && !glows.includes(m)) glows.push(m); });
-  const p = new THREE.Vector3(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), m = new THREE.Matrix4(), e = new THREE.Euler(), live = z => !z.away && z.state !== 'off' && z.state !== 'dead' && !(z.state === 'rise' && z.t < .5), tall = z => z.pos.y + (z.boss ? 1.6 : z.kind === 'brute' ? 1.45 : 1.15);
+  const p = new THREE.Vector3(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), m = new THREE.Matrix4(), e = new THREE.Euler(), live = z => !z.away && z.state !== 'off' && z.state !== 'dead' && !(z.state === 'rise' && z.t < .5), tall = z => z.pos.y + (z.k.high < 1 ? z.k.high : z.boss ? 1.6 : z.kind === 'brute' ? 1.45 : 1.15);
 
   // 銃口の光。十字に組んだ板と、正面の円
   const fire = additive('uniform vec3 tint; uniform float k; varying vec2 v; void main() { float y = abs(v.y - .5) * 2., a = pow(max(0., 1. - v.x), 1.5) * max(0., 1. - y / (.25 + .75 * v.x)) * k; gl_FragColor = vec4(mix(tint, vec3(1.), a * .8) * a * 2.4, 1.); }', { tint, k: { value: 0 } }), flash = new THREE.Group(), leaf = new THREE.PlaneGeometry(1, .5).translate(.5, 0, 0).rotateY(-Math.PI / 2);

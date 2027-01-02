@@ -12,13 +12,13 @@ export const ACTS = {
   ...FURY,  // 怒ったあとだけの技（fury.js）
 };
 // 体力、体勢（削りきると崩れる）、体勢がもどる速さ（毎秒）、崩れている時間、怒る体力の割合、隙への威力の倍率、鬼火の波（幅の片側・長さ・速さ・威力）
-export const BOSS = { name: '骸大将', wild: '骸鬼' /* 怒った姿の名前 */, hp: 140, poise: 20, mend: .9, down: 3.2, rage: .5, weak: 1.5, wave: { half: .75, len: 11, speed: 15, power: 12 }, near: 3.9 };
+export const BOSS = { name: '骸大将', kana: 'むくろだいしょう', wild: '骸鬼' /* 怒った姿の名前 */, wildKana: 'むくろおに', hp: 140, poise: 20, mend: .9, down: 3.2, rage: .5, weak: 1.5, wave: { half: .75, len: 11, speed: 15, power: 12 }, near: 3.9 };
 const ONCE = new Set(['Sweep', 'Back', 'Cleave', 'Vault', 'Howl', 'Break', 'Rise', 'Death', 'Flurry', 'Grab', 'Crush']), angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), clamp = THREE.MathUtils.clamp;
 /** 大太刀の握りと向き（体の座標）。flame.js に渡して鬼火をまとわせる */
 export const BLADE = { bone: 'HandR', grip: new THREE.Vector3(.326, 1.403, -.020), blade: new THREE.Vector3(0, .063, 1).normalize(), root: .32, tip: 2.57, size: 1.9, ghost: true, wave: false };
 
 /** 地面の赤い予告。円・扇・帯の3つの形 */
-function createMarks(scene, n = 6) {
+export function createMarks(scene, n = 6) {
   const list = Array.from({ length: n }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 }, fix: { value: 0 }, kind: { value: 0 }, arc: { value: 1 }, size: { value: new THREE.Vector2(1, 1) } },
     vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 p; uniform float k, fix, kind, arc; uniform vec2 size;
@@ -37,7 +37,7 @@ export function createBoss(scene, gltf, burnable) {
   const root = gltf.scene, mixer = new THREE.AnimationMixer(root), acts = {}, marks = createMarks(scene); let u; root.visible = false; scene.add(root);
   root.traverse(o => { if (o.isMesh) { o.material = burnable(o.material, u); u = o.material.userData.u; o.frustumCulled = false; o.castShadow = true; } });
   for (const c of gltf.animations) { const a = acts[c.name] = mixer.clipAction(c); if (ONCE.has(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
-  const b = { boss: true, kind: 'boss', k: { r: .85, reach: 3, high: 1.95 }, root, pos: root.position, vel: new THREE.Vector3(), yaw: 0, state: 'off', t: 0, hp: 0, max: BOSS.hp, poise: 0, u, aim: new THREE.Vector3(), power: 0, guarded: false, rage: false, heat: 0, tempo: 1 /* 技の速さ */, pause: 1 /* 技と技の間の長さ */, life: 1 /* 体力の倍率 */, calm: false /* 勝負がついたあと。もう斬ってこない */, waves: [], away: false, now: null,
+  const b = { boss: true, kind: 'boss', spec: BOSS, k: { r: .85, reach: 3, high: 1.95 }, root, pos: root.position, vel: new THREE.Vector3(), yaw: 0, state: 'off', t: 0, hp: 0, max: BOSS.hp, poise: 0, u, aim: new THREE.Vector3(), power: 0, guarded: false, rage: false, heat: 0, tempo: 1 /* 技の速さ */, pause: 1 /* 技と技の間の長さ */, life: 1 /* 体力の倍率 */, calm: false /* 勝負がついたあと。もう斬ってこない */, waves: [], away: false, now: null,
     on: null /* (何が起きたか, 場所) */, onBite: null, onGrab: null /* つかめたら true を返す */, hold: null /* つかんでいる相手の場所と、ふりほどいた回数 */, flame: null };
   const oni = b.oni = createOni(scene, root, u); let act = null, rate = 1, rest = 0, last = '', done = false, from = new THREE.Vector3(), swung = false, gait = ''; const go = new THREE.Vector3(), was = new THREE.Vector3(), spot = new THREE.Vector3();
   const play = (n, fade = .14, speed = 1) => { const a = acts[n], p = acts[b.now]; a.timeScale = speed; if (b.now === n && !ONCE.has(n)) return; a.reset(); a.timeScale = speed; a.play(); if (p && p !== a) a.crossFadeFrom(p, fade); b.now = n; };
@@ -50,7 +50,8 @@ export function createBoss(scene, gltf, burnable) {
   b.rise = (at, face) => { b.pos.set(at.x, 0, at.z); b.yaw = Math.atan2(face.x - at.x, face.z - at.z); root.rotation.y = b.yaw; b.hp = b.max = Math.round(BOSS.hp * b.life); b.poise = BOSS.poise; b.rage = b.calm = false; oni.reset(); fury.reset(); b.heat = 0; b.waves.length = 0; u.gone.value = u.flash.value = u.ward.value = 0; last = ''; mixer.stopAllAction(); b.now = null; root.visible = true; b.away = true; enter('rise', 'Rise', 0); b.on?.('rise', b.pos); };
   b.hide = () => { b.state = 'off'; oni.hide(); fury.reset(); root.visible = false; b.away = true; b.waves.length = 0; marks.clear(); if (b.flame) b.flame.burn = false; };
   /** 斬られた。horde.strike から呼ばれる。倒したら true */
-  b.strike = (power, way, lift) => {
+  b.strike = (power, way, due) => {
+    if (due && b.away && b.state === 'act') { b.hp = Math.max(1, b.hp - power); u.flash.value = .8; return false; }  // 見切りの間にためた傷は、跳んでいる間でも消さない
     if (b.away || b.state === 'off' || b.state === 'dead') return false; const open = b.state === 'down' || b.state === 'act' && act.soft && b.t * rate > act.soft[0] && b.t * rate < act.soft[1], howl = b.state === 'howl';
     b.hp -= power * (open ? BOSS.weak : howl ? .4 : 1); u.flash.value = .8; b.open = open;
     if (b.hp <= 0) { b.hp = 0; b.waves.length = 0; marks.clear(); enter('dead', 'Death', .06); b.on?.('dead', b.pos); return true; }

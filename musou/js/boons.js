@@ -37,10 +37,12 @@ export function createBoons(scene, horde, fx, box, row, act) {
   horde.onKill = z => { if (z.boss) return; if (n('heal')) api.healed = (api.healed || 0) + n('heal'); if (n('chain') && blasts.length < 8 && Math.random() < .18 * n('chain')) blasts.push({ at: z.pos.clone().setY(0), t: .16 + Math.random() * .12 }); };
 
   api.clear = (ko = 0) => { for (const k in have) delete have[k]; api.count = 0; api.rewind(ko); };
+  /** 今の札をおぼえておく・おぼえた札にもどす（ステージ2からのやり直し） */
+  api.save = () => ({ ...have }); api.load = o => { api.clear(); Object.assign(have, o); if (have.spare === 0) have.spare = 1; api.count = Object.values(have).reduce((a, c) => a + c, 0); list(); };
   /** 決着がついた。狐火・雷・待っている爆発を消す */
   api.rest = () => { blasts.length = 0; fire.count = 0; for (const b of bolts) { b.t = 9; b.m.visible = false; } };
   /** 札は持ったまま、途中の数えだけを始めにもどす */
-  api.rewind = (ko = 0) => { const every = Math.round(api.goal * EVERY); passed = Math.floor(ko / every) * every; hits = api.owed = api.healed = 0; boltT = 2; gauge = 100; wait = 0; dodging = false; api.rest(); close(); if (have.spare === 0) have.spare = 1; list(); };
+  api.rewind = (ko = 0, spent = false /* 使った身代わりを、そのままにする */) => { const every = Math.round(api.goal * EVERY); passed = Math.floor(ko / every) * every; hits = api.owed = api.healed = 0; boltT = 2; gauge = 100; wait = 0; dodging = false; api.rest(); close(); if (!spent && have.spare === 0) have.spare = 1; list(); };
   /** 受ける傷・走る速さの倍率 */
   api.soft = () => 1 - .25 * n('guard'); api.swift = () => 1 + .14 * n('swift');
   /** 力つきたとき、身代わりの札があれば使う */

@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>KAGERO 無双（試作）</title>
-<meta name="claude:search" content="鎧武者の剣士KAGERO、弓使いのHAYATE、槍使いのAETHER、重力の拳で戦うGRAVISから1人を選び、月夜の荒れた神社で押し寄せるゾンビの群れと戦う3Dアクションゲームの試作。三国無双のような一対多の戦いで、決まった数を倒すと、大太刀を持つ武者のボス「骸大将」が現れる。キーボード、マウス、タッチで遊べる。" />
+<meta name="claude:search" content="鎧武者の剣士KAGERO、弓使いのHAYATE、槍使いのAETHER、重力の拳で戦うGRAVISから1人を選び、月夜の荒れた神社で押し寄せるゾンビの群れと戦う3Dアクションゲームの試作。三国無双のような一対多の戦いで、決まった数を倒すと、大太刀を持つ武者のボス「骸大将」が現れる。倒すと地の底の古寺へ進み、女の姿から大蜘蛛に変わるボス「絡新婦・土蜘蛛」と戦う。キーボード、マウス、タッチで遊べる。" />
 <link rel="stylesheet" href="./style.css" />
 <script type="importmap">
 { "imports": {
@@ -16,6 +16,7 @@
 <body>
 <canvas id="view" tabindex="-1" aria-label="ゲーム画面"></canvas>
 <div id="hurt"></div>
+<div id="curtain"></div>
 <div id="flow"><div><i></i></div></div>
 <div id="feat"><b></b><span></span></div>
 <div id="bars" class="hud">体力<div id="hp"><i></i></div>必殺<div id="gauge"><i></i></div></div>
@@ -24,7 +25,7 @@
 <div id="banner" role="status"><b></b><span></span></div>
 <div id="event" class="hud"><em>▲</em><b></b> <span></span><div><i></i></div></div>
 <div id="have" class="hud" aria-label="持っている札"></div>
-<div id="grip">つかまれた！ 連打で ふりほどけ<div><i></i></div></div>
+<div id="grip"><span>つかまれた！ 連打で ふりほどけ</span><div><i></i></div></div>
 <div id="combo" class="hud"><em></em> <b>0</b> 連続ヒット</div>
 <div id="fps" class="hud"></div>
 <button id="mute" aria-pressed="false">音 ON</button>
@@ -36,16 +37,17 @@
 <main id="menu">
   <h1 id="title">KAGERO 無双</h1>
   <p id="lead">押し寄せるゾンビを斬りまくる、試作版。続けて斬ると3回目は回転斬り、走りこんで斬ると突進斬りになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。</p>
-  <p id="tip">大将が出るまでに2回、強化の札を1枚選べる。灯ろうは、攻撃すると爆発して敵を巻きこむ。敵の目が光った瞬間に回避すると「見切り」。時が遅くなり、その間に攻撃した敵は、あとでまとめてふき飛ぶ。</p>
+  <p id="tip">大将が出るまでに2回、強化の札を1枚選べる。灯ろうは、攻撃すると爆発して敵を巻きこむ。敵の目が光った瞬間に回避すると「見切り」。時が遅くなり、その間に攻撃した敵は、あとでまとめてふき飛ぶ。骸大将を倒すと、地の底の古寺へ進む。</p>
   <fieldset id="heroes"><legend>主人公</legend><label><input type="radio" name="hero" value="kagero" checked />KAGERO（刀）</label><label><input type="radio" name="hero" value="hayate" />HAYATE（弓）</label><label><input type="radio" name="hero" value="aether" />AETHER（槍）</label><label><input type="radio" name="hero" value="gravis" />GRAVIS（拳）</label><label><input type="radio" name="hero" value="kestrel" />KESTREL（銃）</label></fieldset>
   <dl id="help"></dl>
   <div id="picks">
-  <fieldset><legend>難しさ（やさしいは傷が浅く、大将もゆっくり）</legend><label><input type="radio" name="level" value="easy" />やさしい</label><label><input type="radio" name="level" value="normal" checked />ふつう</label></fieldset>
-  <fieldset><legend>敵の数（100体・200体で大将が出る）</legend><label><input type="radio" name="crowd" value="30" checked />30体</label><label><input type="radio" name="crowd" value="60" />60体</label></fieldset>
+  <fieldset id="stage" hidden><legend>場所</legend><label><input type="radio" name="stage" value="1" checked />神社から</label><label><input type="radio" name="stage" value="2" />地の底の古寺から</label></fieldset>
+  <fieldset><legend>難しさ</legend><label><input type="radio" name="level" value="easy" />やさしい</label><label><input type="radio" name="level" value="normal" checked />ふつう</label></fieldset>
+  <fieldset><legend>敵の数</legend><label><input type="radio" name="crowd" value="30" checked />30体</label><label><input type="radio" name="crowd" value="60" />60体</label></fieldset>
   </div>
   <p id="load" role="status">読み込み中…</p>
-  <button id="again" hidden>骸大将からやり直す</button>
-  <button id="go" hidden>はじめる</button>
+  <div id="start"><button id="again" hidden>骸大将からやり直す</button>
+  <button id="go" hidden>はじめる</button></div>
 </main>
 <script type="module" src="./js/main.js"></script>
 </body>

@@ -26,14 +26,16 @@ export function createLanterns(scene, horde, fx, act) {
   // 砕けた石
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.13, 0), new THREE.MeshStandardMaterial({ color: 0x777a72, roughness: .95, flatShading: true }), CHUNKS * 3), bits = Array.from({ length: CHUNKS * 3 }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: 0, w: 0, k: 1, t: 9 })); rocks.castShadow = true; rocks.frustumCulled = false; rocks.count = 0; scene.add(rocks); let next = 0;
 
-  const api = {
+  let deep = 0; const api = {
     list,
+    /** 地の底（true）では、丸い石だたみのふちに並べて、紫の火にする */
+    arrange(on) { deep = on ? 1 : 0; list.forEach((l, i) => { const a = (i + .5) / n * 6.283; on ? l.at.set(Math.sin(a) * 16.6, 0, Math.cos(a) * 16.6) : l.at.set(SPOTS[i][0], 0, SPOTS[i][1]); }); },
     /** at のまわり r の中にある灯ろうに火をつける */
     hit(at, r) { for (const l of list) if (l.state === 'lit' && Math.hypot(l.at.x - at.x, l.at.z - at.z) < r + .3) light(l); },
     reset() { for (const l of list) { l.state = 'lit'; l.t = 0; l.rise = 1; } for (const b of bits) b.t = 9; },
     /** hero は hero.js、shots は飛んでいる矢や弾（なければ空）、boss は骸大将、quake は広がる輪、omen は骸鬼の気配（0〜1） */
     update(dt, clock, hero, shots, boss, quake, omen) {
-      flame.value.setRGB(1 - .88 * omen, .42 + .1 * omen, .10 + .9 * omen); heat.value = 1.5 + .25 * Math.sin(clock * 9) * Math.sin(clock * 4.3) + omen * .8;
+      if (deep) flame.value.setRGB(.34 + .66 * omen, .07, .95 - .68 * omen); else flame.value.setRGB(1 - .88 * omen, .42 + .1 * omen, .10 + .9 * omen); heat.value = 1.5 + .25 * Math.sin(clock * 9) * Math.sin(clock * 4.3) + omen * .8;
       const m = hero.moves[hero.move], swing = m && hero.clock >= m.hit[0] && hero.clock <= m.hit[1], beast = boss.state !== 'off' && boss.state !== 'dead' && boss.state !== 'rise';
       for (const l of list) {
         l.t += dt; if (l.state === 'gone') { if (l.t > LANTERN.back) { l.state = 'lit'; l.t = 0; l.rise = 0; } continue; }
@@ -55,7 +57,7 @@ export function createLanterns(scene, horde, fx, act) {
   function blow(l, omen) {
     l.state = 'gone'; l.t = 0; let hits = 0, kill = 0; for (let i = 0; i < CHUNKS; i++) { const b = bits[next++ % bits.length], c = Math.random() * 6.283, s = 2 + Math.random() * 5; b.p.set(l.at.x, .5 + Math.random() * 1.4, l.at.z); b.v.set(Math.cos(c) * s, 2.5 + Math.random() * 5, Math.sin(c) * s); b.r = Math.random() * 6; b.w = 6 + Math.random() * 12; b.k = .6 + Math.random() * 1.1; b.t = 0; }
     for (const z of horde.all) { if (z.away || z.state === 'off' || z.state === 'dead' || z.state === 'rise' && z.t < .5) continue; const d = Math.hypot(z.pos.x - l.at.x, z.pos.z - l.at.z); if (d > LANTERN.reach + z.k.r) continue; const near = 1 - d / (LANTERN.reach + 1); hits++; if (horde.strike(z, l.at, z.boss ? LANTERN.lord : LANTERN.power, LANTERN.push * (.5 + near), true, 0, LANTERN.lift * (.5 + .6 * near), 0, 'pierce')) kill++; fx.hit(z, a.subVectors(z.pos, l.at).setY(0).normalize(), true); }
-    for (const o of list) if (o !== l && o.state === 'lit' && o.at.distanceTo(l.at) < LANTERN.reach) light(o); act.boom(l.at, omen > .5, hits, kill);
+    for (const o of list) if (o !== l && o.state === 'lit' && o.at.distanceTo(l.at) < LANTERN.reach) light(o); act.boom(l.at, omen > .5 && !deep, hits, kill);
   }
   function draw(dt, clock, hero) {
     const near = list.filter(l => l.state !== 'gone').sort((x, y) => x.at.distanceToSquared(hero.pos) - y.at.distanceToSquared(hero.pos)).slice(0, 1);

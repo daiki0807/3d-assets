@@ -17,7 +17,7 @@ export function createBow(scene, root, horde, fx, onHit, { nock: from_ = 'Arrow'
     fragmentShader: 'uniform vec3 tint; varying vec2 v; void main() { float c = 1. - abs(v.x); float a = v.y * v.y * (.35 + .65 * c); gl_FragColor = vec4(mix(tint, vec3(.75, 1., 1.), c * min(v.y, 1.)) * a * 1.5, 1.); }' }), MAX);
   mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.count = 0; scene.add(mesh);
   const nock = root.getObjectByName(from_), list = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), from = new THREE.Vector3();
-  const live = z => !z.away && z.state !== 'off' && z.state !== 'dead' && !(z.state === 'rise' && z.t < .5), tall = z => z.pos.y + (z.boss ? 1.6 : z.kind === 'brute' ? 1.45 : 1.15), lying = z => !z.boss && z.pos.y < .4 && (z.state === 'down' && z.t > .35 && z.t < 2.2 || z.state === 'leap' && z.t > 1.1 && z.t < 2.2);
+  const live = z => !z.away && z.state !== 'off' && z.state !== 'dead' && !(z.state === 'rise' && z.t < .5), tall = z => z.pos.y + (z.k.high < 1 ? z.k.high : z.boss ? 1.6 : z.kind === 'brute' ? 1.45 : 1.15), lying = z => !z.boss && z.pos.y < .4 && (z.state === 'down' && z.t > .35 && z.t < 2.2 || z.state === 'leap' && z.t > 1.1 && z.t < 2.2);
   const api = { list, lying, rain: 0, sky: 0 };
   const add = o => { if (list.length < MAX) list.push({ age: 0, gone: 0, hit: new Set(), ...o }); }; api.add = add;
   api.clear = () => { list.length = 0; mesh.count = 0; };

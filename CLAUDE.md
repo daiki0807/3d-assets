@@ -84,6 +84,8 @@ python3 -m http.server 8000
 | `musou/js/boss.js` `fury.js` | ボス「骸大将」（`BOSS`・`ACTS`）と、怒ったあとの「骸鬼」だけの技（`FURY`） |
 | `musou/js/shrine.js` `masonry.js` `lanterns.js` | 戦う場所の神社、その部品と石・木の質感、壊すと爆発する灯ろう（`LANTERN`） |
 | `musou/js/boons.js` | 強化の札（`BOONS`） |
+| `musou/js/weaver.js` `jorogumo.js` `silk.js` | ステージ2のボス「絡新婦・土蜘蛛」の技・形・糸 |
+| `musou/js/cavern.js` `brood.js` | ステージ2の場所「地の底の古寺」と、子蜘蛛 |
 | `musou/js/effects.js` `sound.js` `input.js` | 火花と灰、効果音、入力 |
 | `kagero/flame.js` | 刀の炎（ボスの鬼火にも使う） |
 | `kagero/` `hayate/` `zombies/` | キャラのモデル（`.glb`）と、Blender で作るスクリプト |

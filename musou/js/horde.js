@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
-// 種類: 体力、移動（動き・速さの倍率・秒速）、体の半径、襲う距離、攻撃力、当たる時刻、襲う動きの速さ、群れの中の割合、leap 飛びかかりの攻撃力（書いた種類だけが飛ぶ）、smash 大振りの攻撃力（書いた種類だけが構えと大振りを使う）
+// 種類: 体力、移動（動き・速さの倍率・秒速）、体の半径、襲う距離、攻撃力、当たる時刻、襲う動きの速さ、群れの中の割合、leap 飛びかかりの攻撃力（書いた種類だけが飛ぶ）、smash 大振りの攻撃力（書いた種類だけが構えと大振りを使う）、deep 地の底の古寺での割合（なければ share と同じ）、high 火花の高さ、brow 目の高さ
 export const KINDS = {
   walker: { hp: 2, gait: 'Walk', rate: 2.6, speed: 1.15, r: .36, reach: 1.45, power: 5, at: .46, pace: 1, share: 12 },
   runner: { hp: 2, gait: 'Run', rate: .9, speed: 3.1, r: .36, reach: 1.5, power: 4, at: .46, pace: 1.1, share: 8, leap: 9 },
   drifter: { hp: 1, gait: 'Walk', rate: 3.4, speed: .85, r: .33, reach: 1.4, power: 4, at: .46, pace: .9, share: 8 },
   brute: { hp: 12, gait: 'Walk', rate: 1.6, speed: .87, r: .62, reach: 2.2, power: 14, at: 1.0, pace: .95, share: 3, smash: 22, high: 1.4 },
+  spider: { hp: 1, gait: 'Walk', rate: 1.35, speed: 2.5, r: .42, reach: 1.3, power: 4, at: .36, pace: 1, share: 0, deep: 15, leap: 7, high: .45, brow: .5 },  // 子蜘蛛（brood.js）。地の底の古寺だけに出る
 };
 // 飛びかかり: 始める距離、向きを決めて飛ぶ時刻、落ちる時刻、起き上がる時刻、いちどに飛べる数、こちらの動く先を読む強さ
 export const LEAP = { near: 2.8, far: 6.2, go: .45, land: .98, end: 2.7, most: 2, lead: .6 };
@@ -54,7 +55,7 @@ export function createHorde(scene, models, blobs) {
   const low = z => !z.boss && z.state === 'down' || z.away || z.state === 'leap' && z.t > LEAP.go, ready = z => z.state !== 'off' && z.state !== 'dead';
 
   /** n体を用意する。作った体は捨てずに使い回す */
-  h.fill = n => { h.thaw(); const order = [], sum = Object.values(KINDS).reduce((a, k) => a + k.share, 0); for (const [name, k] of Object.entries(KINDS)) for (let i = 0; i < Math.round(k.share / sum * n); i++) order.push(name); for (const z of all) if (!z.boss) { z.state = 'off'; z.root.visible = false; z.mixer.stopAllAction(); } spare.push(...all.splice(0).filter(z => !z.boss)); for (const name of order) { const i = spare.findIndex(z => z.kind === name); all.push(i < 0 ? make(name) : spare.splice(i, 1)[0]); } h.attackers = h.leapers = h.smashers = 0; };
+  h.fill = (n, deep) => { h.thaw(); const order = [], part = k => deep ? k.deep ?? k.share : k.share, sum = Object.values(KINDS).reduce((a, k) => a + part(k), 0); for (const [name, k] of Object.entries(KINDS)) for (let i = 0; i < Math.round(part(k) / sum * n); i++) order.push(name); for (const z of all) if (!z.boss) { z.state = 'off'; z.root.visible = false; z.mixer.stopAllAction(); } spare.push(...all.splice(0).filter(z => !z.boss)); for (const name of order) { const i = spare.findIndex(z => z.kind === name); all.push(i < 0 ? make(name) : spare.splice(i, 1)[0]); } h.attackers = h.leapers = h.smashers = 0; };
   /** ボスが出るときに、残りをまとめて燃やす（撃破数には入れない） */
   h.clear = at => { h.thaw(); for (const z of all) { if (z.boss || !ready(z)) continue; d.subVectors(z.pos, at).setY(0); if (d.lengthSq() > .01) d.normalize(); z.vel.copy(d).multiplyScalar(4); z.yaw = Math.atan2(-d.x, -d.z); z.hp = 0; z.up = 0; enter(z, 'dead'); play(z, 'DeathBack', .08, 1.4); } };
   h.spawn = (z, hero, limit, near = 4.5, far = 10) => {
@@ -78,8 +79,8 @@ export function createHorde(scene, models, blobs) {
   /** 斬る。power 威力、blow ふき飛ばす、swirl 左回りに巻きこむ強さ、lift 打ち上げる速さ、hang 頂点でとどまる秒数、
    *  way 構えた大型への効き方（'' はじかれる / 'break' 構えを崩す / 'pierce' 構えを無視する）。倒したら true。はじかれたら z.guarded が true になる */
   h.strike = (z, from, power, push, blow, swirl = 0, lift = 0, hang = 0, way = '') => {
-    if (h.still) return hold(z, from, power, lift); if (z.held) power += loosen(z) * 1.5; z.deep = 0;
-    if (h.boost) power = h.boost(power); if (z.boss) { z.guarded = false; return z.strike(power, way); }
+    if (h.still) return hold(z, from, power, lift); const due = !!z.held; if (due) power += loosen(z) * 1.5; z.deep = 0;
+    if (h.boost) power = h.boost(power); if (z.boss) { z.guarded = false; return z.strike(power, way, due); }
     const turned = Math.abs(angleTo(z.yaw, Math.atan2(from.x - z.pos.x, from.z - z.pos.z))), front = turned < GUARD.arc; z.guarded = z.state === 'guard' && front && way === '';
     if (z.guarded) { z.blocks++; z.u.ward.value = 2.2; d.subVectors(z.pos, from).setY(0).normalize(); z.vel.copy(d).multiplyScalar(.9); h.onBrute?.(z, 'block'); return false; }
     const open = z.state === 'break' || z.state === 'smash' && z.t > SMASH.hit || z.state === 'guard' && !front; if (open) power *= WEAK; const keep = z.state === 'break' || z.state === 'smash' || z.state === 'guard';
@@ -140,7 +141,7 @@ export function createHorde(scene, models, blobs) {
       for (const b of all) { if (b === a || b.boss || b.held || !ready(b) || b.state === 'down' || b.state === 'rise' || b.pos.y > 1.2) continue; const x = b.pos.x - a.pos.x, w = b.pos.z - a.pos.z; if (x * x + w * w > (a.k.r + b.k.r + .18) ** 2 || x * a.vel.x + w * a.vel.z < 0) continue; a.bumps++; const dead = h.strike(b, a.pos, BUMP.power, BUMP.push, true, 0, 2.5, 0, 'pierce'); b.deep = (a.deep || 0) + 1; a.vel.multiplyScalar(.72); h.onBump?.(a, b, dead); if (a.bumps >= BUMP.most) break; }
     }
     // 重ならないように押し合う
-    for (let i = 0; i < all.length; i++) { const a = all[i]; if (!ready(a) || low(a) || a.held && !a.boss) continue; for (let j = i + 1; j < all.length; j++) { const b = all[j]; if (!ready(b) || low(b) || b.held && !b.boss) continue; const x = b.pos.x - a.pos.x, z = b.pos.z - a.pos.z, r = a.k.r + b.k.r, q = x * x + z * z; if (q < r * r && q > 1e-6) { const l = Math.sqrt(q), s = (r - l) / l * .5, w = a.boss ? 1 : b.boss ? 0 : a.k.r / r; a.pos.x -= x * s * 2 * (1 - w); a.pos.z -= z * s * 2 * (1 - w); b.pos.x += x * s * 2 * w; b.pos.z += z * s * 2 * w; } } const x = a.pos.x - hero.x, z = a.pos.z - hero.z, r = a.k.r + .34, l = Math.hypot(x, z); if (a.boss) { if (!h.pass && !a.away && a.state !== 'dead' && l < r && l > 1e-3) { hero.x -= x / l * (r - l); hero.z -= z / l * (r - l); } } else if (!h.pass && l < r && l > 1e-3) { a.pos.x += x / l * (r - l); a.pos.z += z / l * (r - l); } }
+    for (let i = 0; i < all.length; i++) { const a = all[i]; if (!ready(a) || low(a) || a.held && !a.boss) continue; for (let j = i + 1; j < all.length; j++) { const b = all[j]; if (!ready(b) || low(b) || b.held && !b.boss) continue; const x = b.pos.x - a.pos.x, z = b.pos.z - a.pos.z, r = a.k.r + b.k.r, q = x * x + z * z; if (q < r * r && q > 1e-6) { const l = Math.sqrt(q), s = (r - l) / l * .5, w = a.boss ? 1 : b.boss ? 0 : a.k.r / r; a.pos.x -= x * s * 2 * (1 - w); a.pos.z -= z * s * 2 * (1 - w); b.pos.x += x * s * 2 * w; b.pos.z += z * s * 2 * w; } } const x = a.pos.x - hero.x, z = a.pos.z - hero.z, r = a.k.r + .34, l = Math.hypot(x, z); if (a.boss) { if (!h.pass && !a.away && !a.slip && a.state !== 'dead' && l < r && l > 1e-3) { hero.x -= x / l * (r - l); hero.z -= z / l * (r - l); } } else if (!h.pass && l < r && l > 1e-3) { a.pos.x += x / l * (r - l); a.pos.z += z / l * (r - l); } }
     let n = 0; for (const z of all) { if (z.state === 'off' || z.boss) continue; const r = Math.hypot(z.pos.x, z.pos.z); if (r > limit + 2) { z.pos.x *= (limit + 2) / r; z.pos.z *= (limit + 2) / r; } if (!z.held) z.mixer.update(dt); blobs?.(n++, z); } return n;
   };
   return h;
