@@ -191,7 +191,7 @@ function thud() { const at = new THREE.Vector3(Math.sin(hero.yaw), 0, Math.cos(h
 function quake(dt) {
   const q = game.quake, m = q?.m; if (!q) return; q.r += dt * 17; q.owed += dt * (150 + q.r * 26) * q.k; const n = Math.floor(q.owed); q.owed -= n; flame.erupt(q.at, q.r, n, (1.1 - q.r / m.reach * .55) * (.4 + .6 * q.k)); let hits = 0, kill = 0;
   for (const z of horde.all) { if (z.away || z.state === 'off' || z.state === 'dead' || q.hit.has(z)) continue; const d = Math.hypot(z.pos.x - q.at.x, z.pos.z - q.at.z); if (d > q.r) continue; q.hit.add(z); hits++; const near = 1 - d / m.reach; if (horde.strike(z, q.at, m.power, m.push * (.55 + near * .6), true, 0, q.k < 1 ? z.pos.y > .5 ? -11 : 1.5 + near * 1.5 : 4.2 + near * 4.5 + Math.random() * 1.5, 0, 'pierce')) kill++; fx.hit(z, dir.subVectors(z.pos, q.at).setY(0).normalize(), true); }
-  if (hits) { tally(hits, kill); sound.hit(hits, 'special'); } if (q.r >= m.reach) game.quake = null;
+  if (hits) { tally(hits, kill); sound.hit(hits, 'special', hero.kit.fist && 'fist'); } if (q.r >= m.reach) game.quake = null;
 }
 const PASS = () => hero.moves.dash.hit[1] + .04;  // 突進で駆けぬけ終わる時刻
 /** 突進斬りが駆けぬけた道。ひと呼吸おいて、手前から順に火を噴いて敵を打ち上げる */
@@ -204,7 +204,7 @@ function burnPath(q, dt) {
   if ((q.wait -= dt) > 0) return; const was = q.lit; if (!was) bow || hero.kit.fist ? sound.gust() : sound.blaze(); q.lit = Math.min(q.len, was + dt * 26); for (let s = Math.ceil(was / .32) * .32; s < q.lit; s += .32) flame.erupt(dir.copy(q.from).addScaledVector(q.dir, s), .1, 3, .72); let hits = 0, kill = 0;
   for (const z of horde.all) { if (z.away || z.state === 'off' || z.state === 'dead') continue; const x = z.pos.x - q.from.x, w = z.pos.z - q.from.z, s = x * q.dir.x + w * q.dir.z, side = Math.abs(x * q.dir.z - w * q.dir.x); if (s > q.lit || s <= was && was > 0 || s < -.8 || side > (q.hit.has(z) ? 3.2 : .7) + z.k.r) continue; hits++; eye.copy(q.from).addScaledVector(q.dir, s - .5); if (horde.strike(z, eye, q.hit.has(z) ? 2 : 1, 5.5, true, 0, 4 + Math.random() * 1.6, 0, 'pierce')) kill++; fx.hit(z, dir.subVectors(z.pos, eye).setY(0).normalize(), true); }
   if (hits) { tally(hits, kill); hero.gauge = Math.min(100, hero.gauge + hits * 1.5 + kill * 2); game.shake = Math.min(1, game.shake + .3); game.stop = Math.max(game.stop, .03);
-    sound.hit(hits, 'dash'); }
+    sound.hit(hits, 'dash', hero.kit.fist && 'fist'); }
 }
 /** 飛びかかり: ためる・飛ぶ・落ちる */
 function lunge(z, step) { if (step === 'ready' && game.phase === 'play') sound.leap(z.pos.distanceTo(hero.pos)); if (step !== 'ready') fx.dust(z.pos, z.yaw, step === 'land' ? 1 : .6); }

@@ -1,7 +1,7 @@
 """命中・爆発などの音を作る。python3 make_guns.py（名前を付けると、その音だけ）
 
-命中は、骨と肉に食いこむ鈍い音。刀は、そこへもとの刃の音（CC0素材が元）を重ねる。
-銃を撃つ音は make_shots.py、弾が当たった音と構えにはじかれた音は make_hits.py。"""
+刀の命中は、骨と肉に食いこむ鈍い音に、もとの刃の音（CC0素材が元）を重ねる。
+銃を撃つ音は make_shots.py、弾が当たった音と構えにはじかれた音は make_hits.py、拳は make_fists.py。"""
 import sys
 import synth
 from synth import *
@@ -149,18 +149,10 @@ def heavy(i):
     return room(body(1.3 * meat(t, 1.7, p) + 1.3 * eq(unit(edge), ('highshelf', 4200, .7, -4)) + .5 * tear + .6 * drive(drop(t, 150, 54, .04, .14), 2.5) + .5 * later(meat(t, 1, p * 1.2), .03)), 1.3, .45, 2600, .26), -7.5
 
 
-@sound('fist_1', 'fist_2', 'fist_3')
-def fist(i):
-    """鉄の拳と、体術。金属の重みで、骨ごとへこませる"""
-    t = clock(.6); p = (.86, .78, .92)[i]; plate = modes(t, np.array([240, 415, 660, 1020, 1710, 2580]) * p, [.07, .055, .04, .03, .02, .012], .0005, [1, 1, .8, .6, .5, .3])
-    return room(body(1.3 * meat(t, 1.4, p) + 1.1 * plate + .6 * drive(drop(t, 175 * p, 58, .028, .10), 2.8) + 1.6 * burst(t, 900, 7000, .011) + .5 * steel(t, .0005, .8)), 1.1, .35, 3000, .2), -8.5
+hold('fist_1', 'fist_2', 'fist_3')   # make_fists.py で作る
 
 
-@sound('punch_1', 'punch_2')
-def punch(i):
-    """拳を振る。太い腕が空気を押す"""
-    t = clock(.42); p = (1., .85)[i]; q = (t - .085) / .036; curve = np.exp(-.5 * q * q); wind = unit(band(white(t), 170 * p, 900 * p)) + .5 * unit(band(white(t), 900, 3200))
-    return room(curve * (wind + .5 * osc(t, 105 * p * (1 - .3 * np.tanh(q)))) + .25 * steel(t, .03, .7, .5), 1., .25, 2600, .2), -18.
+hold('punch_1', 'punch_2')   # make_fists.py で作る
 
 
 @sound('lose')

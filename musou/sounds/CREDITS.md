@@ -59,8 +59,8 @@
 
 - `make_shots.py`: 銃を撃つ音（rifle・pistol・shotgun）。合成の銃声（base/）に、上の rec_heavy.mp3 の胴を重ねた。Codex が作成。ほかの rec_ の3つは、今は使っていない。
 - `make_hits.py`: 弾が当たった音（flesh・maul）と、大型の構えにはじかれた音（guard）。すべて合成。Codex が作成。
-- `make_guns.py`: 刀・拳の命中、爆発、光線、噴射、弓、力つきた音、てき弾の発射、銃の切りかえ。hit・heavy・lose には、このフォルダの同じ名前の音（上の表の CC0 素材が元）を重ねた。
-- `make_guard.py`: 構えが崩れる音（breach）。すべて合成。Codex が作成し、鉄の輪郭を足した。
+- `make_fists.py`: 拳と体術の命中（fist）、拳を振る音（punch）、大型の構えが崩れる音（breach）。すべて合成。Codex が作成。
+- `make_guns.py`: 刀の命中、爆発、光線、噴射、弓、力つきた音、てき弾の発射、銃の切りかえ。hit・heavy・lose には、このフォルダの同じ名前の音（上の表の CC0 素材が元）を重ねた。
 - `make_field.py`: 刀の振り、敵とボス、技、札、土蜘蛛。合成が中心で、刀・鎧・地面などには、このフォルダの音を遅くして重ねた。Codex が作成。
 
 もとの音（このフォルダと base/ の mp3）は、rich/ を作る素材と試聴ページのために残してある。消すと rich/ を作り直せない。
@@ -72,8 +72,8 @@ rich/ は numpy と FFmpeg だけで作れる。名前を付けると、その�
 ```sh
 python3 make_shots.py
 python3 make_hits.py
+python3 make_fists.py
 python3 make_guns.py
-python3 make_guard.py
 python3 make_field.py
 ```
 

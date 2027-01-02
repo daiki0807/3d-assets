@@ -235,7 +235,7 @@ AXION は、撃ちながら動くと腰から下だけが進む向きへ向き�
 | `js/pause.js` | 途中で止める小窓（続ける・メニューに戻る）。戻る処理は `js/main.js` の `home` | |
 | `js/effects.js` `js/sound.js` `js/input.js` | 火花と灰、効果音（`sounds/rich/` の音を鳴らす）、入力 | |
 | `sounds/make_music.py` | ボスにとどめを刺した音（`felled.mp3`）と勝利の曲（`triumph.mp3`）を、楽器の録音から作る。音量は `js/sound.js` の `tunes` | |
-| `sounds/make_shots.py` `sounds/make_hits.py` `sounds/make_guns.py` `sounds/make_guard.py` `sounds/make_field.py` `sounds/synth.py` | 効果音（`sounds/rich/` の82個）を作る。shots は銃を撃つ音、hits は弾が当たった音と構えにはじかれた音、guns は刀と拳の命中・爆発など、guard は構えが崩れる音、field は刀の振り・敵・ボス・技・札。synth は共通の部品。音の数は `js/sound.js` の `rich` | |
+| `sounds/make_shots.py` `sounds/make_hits.py` `sounds/make_fists.py` `sounds/make_guns.py` `sounds/make_field.py` `sounds/synth.py` | 効果音（`sounds/rich/` の82個）を作る。shots は銃を撃つ音、hits は弾が当たった音と構えにはじかれた音、fists は拳の命中・拳を振る音・構えが崩れる音、guns は刀の命中・爆発など、field は刀の振り・敵・ボス・技・札。synth は共通の部品。音の数は `js/sound.js` の `rich` | |
 
 モデルは `../kagero/Kagero.glb`、`../hayate/Hayate.glb`、`../aether/Aether.glb`、`../gravis/Gravis.glb`、`../kestrel/Kestrel.glb`、`../axion/Axion.glb`（選んだものだけ読み込む。GRAVIS は、戦う動きだけを `../gravis/Fight.glb` に分けてある）、`../zombies/models/*_far.glb`、`../nature/models/` をそのまま使います。技の動きは「斬る」（`Slash`）を切り分けたもので、3回目の回転斬りは専用の動き（`SpinSlash`）です。`sweep: true` の技は、全員に同時に当たるのではなく、刀が通りすぎた順に当たります。突進斬り（`DashSlash`）は駆けぬけた道の両わきに当たり、ひと呼吸おいて道が手前から順に火を噴きます（`js/main.js` の `blaze`。助走の長さは `js/hero.js` の `RUNUP`）。必殺技も専用の動き（`HelmSplit`）です。着地（`impact` の時刻）に火柱の輪が広がり、輪がとどいた順に敵を打ち上げます（`js/main.js` の `slam` と `quake`）。
 

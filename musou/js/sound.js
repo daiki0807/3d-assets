@@ -8,7 +8,7 @@ export const bank = {
 };
 export const files = Object.entries(bank).flatMap(([key,[,n]]) =>
   Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
-// ゲームで鳴らす音（sounds/rich/ の中。数は、同じ音の変化の数）。sounds/make_shots.py・make_hits.py・make_guns.py・make_guard.py・make_field.py で作る。上の bank は、試聴ページ（sounds/preview.html）と、rich を作る素材に使う
+// ゲームで鳴らす音（sounds/rich/ の中。数は、同じ音の変化の数）。sounds/make_shots.py・make_hits.py・make_fists.py・make_guns.py・make_field.py で作る。上の bank は、試聴ページ（sounds/preview.html）と、rich を作る素材に使う
 export const rich = {
   pistol:4, rifle:4, shotgun:2, launch:1, boom:2, beam:1, jet:1, swap:2, bow:2, flesh:3, maul:2, hit:4, heavy:2, fist:3, punch:2,
   cut1:2, cut2:2, spin:1, dash:1, rise:1, air:1, blaze:1, charge:1, slam:1, dodge:1, hurt:2, guard:3, breach:1, leap:1, roar:1, pound:1,
