@@ -1,4 +1,5 @@
 // 見た目の勢い。大きく当てたときの書き文字、主人公の残像、敵の目の光
+import { ghostly } from './lite.js';
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -21,9 +22,9 @@ export function createComic(scene, max = 9) {
     g.lineWidth = 40; g.strokeStyle = '#0b0d16'; g.strokeText(text, 0, 0); g.lineWidth = 24; g.strokeStyle = edge; g.strokeText(text, 0, 0); g.fillStyle = fill; g.fillText(text, 0, 0);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; made.set(key, { t, ratio: w / 200 }); return made.get(key);
   }
-  const a = { prime(set) { for (const w of new Set([...set.hit, ...set.pop])) paper(w, set.ink); },
+  const a = { prime(set) { for (const w of new Set([...set.hit, ...set.pop])) { const { t } = paper(w, set.ink); for (const o of pool) o.s.material.map ??= t; /* 絵なしから絵ありに変わると、描き方の作り直しで一瞬止まる */ } },
     /** at の上に文字を出す */
-    say(text, ink, at, size = 1, life = .5) { const o = pool[next = (next + 1) % max], p = paper(text, ink); o.s.material.map = p.t; o.s.material.rotation = (Math.random() - .5) * .5; o.s.material.needsUpdate = true; o.ratio = p.ratio; o.size = size; o.life = life; o.t = 0; o.s.position.set(at.x + (Math.random() - .5) * .7, at.y + 1.9 + Math.random() * .5, at.z + (Math.random() - .5) * .7); for (let i = 0; i < 4; i++) for (const q of pool) if (q !== o && q.s.visible && Math.abs(q.s.position.y - o.s.position.y) < .75 && Math.hypot(q.s.position.x - o.s.position.x, q.s.position.z - o.s.position.z) < 2.6) o.s.position.y = q.s.position.y + .85;  // ほかの文字と重ねない
+    say(text, ink, at, size = 1, life = .5) { const o = pool[next = (next + 1) % max], p = paper(text, ink); o.s.material.map = p.t; o.s.material.rotation = (Math.random() - .5) * .5; o.ratio = p.ratio; o.size = size; o.life = life; o.t = 0; o.s.position.set(at.x + (Math.random() - .5) * .7, at.y + 1.9 + Math.random() * .5, at.z + (Math.random() - .5) * .7); for (let i = 0; i < 4; i++) for (const q of pool) if (q !== o && q.s.visible && Math.abs(q.s.position.y - o.s.position.y) < .75 && Math.hypot(q.s.position.x - o.s.position.x, q.s.position.z - o.s.position.z) < 2.6) o.s.position.y = q.s.position.y + .85;  // ほかの文字と重ねない
       o.s.visible = true; },
     clear() { for (const o of pool) { o.t = 9; o.s.visible = false; } },
     /** 出た瞬間に大きく、すぐ縮んで止まり、消える */
@@ -34,7 +35,7 @@ export function createComic(scene, max = 9) {
 /** 主人公の残像。姿勢を写しとった影を、少しの間だけ光らせる */
 export function createEcho(scene, root, color, n = 4) {
   const src = []; root.traverse(o => src.push(o)); let next = 0, wait = 0; const last = new THREE.Vector3();
-  const list = Array.from({ length: n }, () => { const copy = clone(root), dst = [], m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }); copy.traverse(o => { dst.push(o); if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; o.renderOrder = 3; } }); copy.visible = false; scene.add(copy); return { copy, dst, m, t: 9 }; });
+  const light = ghostly(root) /* 粗い形。元のままだと、残像だけで主人公4人分の重さになる */, list = Array.from({ length: n }, () => { const copy = clone(root), dst = [], m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }); copy.traverse(o => { dst.push(o); if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; o.renderOrder = 3; } }); if (light) light.at.forEach((k, i) => { if (i) dst[k].visible = false; else dst[k].geometry = light.geometry; }); copy.visible = false; scene.add(copy); return { copy, dst, m, t: 9 }; });
   return {
     clear() { for (const e of list) { e.copy.visible = false; e.t = 9; } },
     /** on の間、動いた分だけ残像を置く */

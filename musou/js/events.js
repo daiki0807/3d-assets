@@ -29,7 +29,7 @@ export function createEvents(scene, horde, lanterns, fx, burnable, box, act) {
   // 柱は「大将と同じ、ふき飛ばない相手」として群れに入れる。どの主人公の攻撃も、そのまま当たる
   const posts = Array.from({ length: P.count }, (_, i) => {
     const mat = burnable(new THREE.MeshStandardMaterial({ color: 0x24201f, roughness: .8, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 1.4 })), root = new THREE.Mesh(shape, mat), u = mat.userData.u; root.castShadow = true; root.frustumCulled = false; root.visible = false; scene.add(root);
-    const o = { boss: true, post: true, kind: 'post', k: { r: P.r }, root, u, pos: root.position, yaw: 0, up: 0, vel: new THREE.Vector3(), state: 'off', t: 0, hp: 0, call: 0, beam: beam(0xff2a14), guarded: false };
+    const o = { boss: true, post: true, kind: 'post', k: { r: P.r }, root, u, pos: root.position, yaw: 0, up: 0, vel: new THREE.Vector3(), state: 'off', t: 0, hp: 0, call: 0, beam: beam(0xff2a14), guarded: false, danger: () => 9 /* 見切り（flow.js）が、ボス扱いの相手すべてに聞く。柱は攻撃してこない */ };
     o.update = dt => { if (o.state === 'off') return; o.t += dt; u.flash.value *= Math.exp(-dt * 12); const up = Math.min(1, o.t / .7); root.position.y = o.state === 'dead' ? 0 : -P.tall * (1 - up) ** 2; root.rotation.z = Math.sin(o.t * 70) * .05 * u.flash.value; mat.emissiveIntensity = 1.1 + .5 * Math.sin(o.t * 3 + i) + 3 * (1 - o.hp / P.hp); if (o.state === 'dead') { u.gone.value = Math.min(1, o.t / .7); if (o.t > .75) { o.state = 'off'; root.visible = false; } } };
     o.strike = power => { if (o.state !== 'stalk') return false; o.hp -= power; u.flash.value = 1; if (o.hp > 0) return false; o.hp = 0; o.state = 'dead'; o.t = 0; e.left--; act.broke(o.pos.clone().setY(0), e.left); ripple(o.pos, P.blast, P.power); if (e.left <= 0) finish(true); return true; };
     return o;
@@ -56,6 +56,8 @@ export function createEvents(scene, horde, lanterns, fx, burnable, box, act) {
   Object.defineProperty(e, 'busy', { get: () => !!e.on || after > 0 });
   /** 途中でやめて、片づける */
   e.stop = () => { e.on = ''; after = 0; if (prey) { prey.gold = false; prey.u.gold.value = 0; } prey = null; gold.visible = false; for (const o of posts) { o.state = 'off'; o.root.visible = o.beam.visible = false; if (horde.held.includes(o)) horde.held.splice(horde.held.indexOf(o), 1); o.held = null; const i = horde.all.indexOf(o); if (i >= 0) horde.all.splice(i, 1); } };
+  /** 柱の描き方を、先に用意するとき（main.js） */
+  e.show = on => { posts[0].root.visible = on; };
   e.reset = () => { e.stop(); e.done = false; e.veil = 0; gold.material.uniforms.k.value = 0; for (const o of posts) o.beam.material.uniforms.k.value = 0; };
   /** 灯ろうが爆発した */
   e.blast = () => { if (e.on !== 'fog') return; open = EVENTS.fog.open; e.left--; act.lit(e.left); if (e.left <= 0) finish(true); };
