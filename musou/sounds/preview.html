@@ -87,7 +87,7 @@ function mix(c,name,buf,p){
 const bytes=name=>Uint8Array.from(atob(embedded[name]),c=>c.charCodeAt(0)).buffer;
 const initial=()=>({...defaults,...Object.fromEntries(keys.map(k=>[k,{...flat,part1:100,part2:100,part3:100}])),interval:60,count:10,enemies:1});
 let cfg=initial(),mode='edit',last=null,run=0,timers=[],repeat=false;
-const player=createSound({settings:()=>mode==='edit'?cfg:defaults,legacy:()=>mode==='old',
+const player=createSound({plain:true,settings:()=>mode==='edit'?cfg:defaults,legacy:()=>mode==='old',
   mix,prepare,bytes:embedded.hit_1?bytes:undefined});
 function stop(){
   run++;timers.forEach(clearTimeout);timers=[];player.stop();$('#status').textContent='停止中';

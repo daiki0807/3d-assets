@@ -65,17 +65,17 @@ function loose() {
   if (shot.rain) { sound.storm(); game.flash = .7; game.shake = .9; game.stop = .08; fx.ring(hero.pos, 5); } else { sound.shot(shot.count > 1); game.shake = Math.max(game.shake, shot.count > 1 ? .35 : .12); fx.spark(bow.nock().addScaledVector(dir, .7), shot.count > 1 ? 8 : 3); }
 }
 /** 矢が当たった。降る矢（必殺技）では、ゲージはたまらない */
-function pierced(n, kill, strong, gain) { tally(n, kill); hero.gauge = Math.min(100, hero.gauge + gain); sound.hit(n, strong ? 'spin' : 'cut1'); if (hero.kit.gun) { game.shake = Math.min(.6, game.shake + (.03 + n * .01) * (hero.kit.twin ? .5 : 1)); if (strong && !hero.moves[hero.move]?.kata) game.stop = Math.max(game.stop, .02); return; } game.stop = Math.max(game.stop, strong ? .03 : .018); game.shake = Math.min(.8, game.shake + (strong ? .16 : .08) + n * .02); }
+function pierced(n, kill, strong, gain) { tally(n, kill); hero.gauge = Math.min(100, hero.gauge + gain); sound.hit(n, strong ? 'spin' : 'cut1', strong ? 'maul' : 'flesh'); if (hero.kit.gun) { game.shake = Math.min(.6, game.shake + (.03 + n * .01) * (hero.kit.twin ? .5 : 1)); if (strong && !hero.moves[hero.move]?.kata) game.stop = Math.max(game.stop, .02); return; } game.stop = Math.max(game.stop, strong ? .03 : .018); game.shake = Math.min(.8, game.shake + (strong ? .16 : .08) + n * .02); }
 /** KESTREL の銃から画面へ。blast はてき弾と光線が当たったとき（光線ではゲージをためない） */
-const gunAct = { hit: pierced, blast(n, kill, gain) { tally(n, kill); if (gain) hero.gauge = Math.min(100, hero.gauge + n * 1.5 + kill * 2); sound.hit(n, gain ? 'dash' : 'special'); game.stop = Math.max(game.stop, gain ? .05 : .02); }, shake(k, add) { game.shake = add ? Math.min(.35, game.shake + k) : Math.max(game.shake, k); }, touch(at, r) { lanterns.hit(at, r); } };
+const gunAct = { hit: pierced, blast(n, kill, gain) { tally(n, kill); if (gain) hero.gauge = Math.min(100, hero.gauge + n * 1.5 + kill * 2); sound.hit(n, gain ? 'dash' : 'special', 'maul'); game.stop = Math.max(game.stop, gain ? .05 : .02); }, shake(k, add) { game.shake = add ? Math.min(.35, game.shake + k) : Math.max(game.shake, k); }, touch(at, r) { lanterns.hit(at, r); } };
 /** 灯ろうと札の爆発。光の色は主人公によらない */
 const yardAct = {
   fuse(at) { sound.blaze(); fx.burst(at, 10, 1.2); },
-  boom(at, blue, n, kill) { const far = at.distanceTo(hero.pos), near = Math.max(.3, 1 - far / 16); fx.crack(at, 3.2); fx.ring(at, 5.4, true); fx.burst(at, 70, 4.2); if (blue) ghost.erupt(at, .8, 30, 1.2); sound.thud(); game.shake = Math.max(game.shake, 1.5 * near); game.stop = Math.max(game.stop, .05 * near); game.flash = Math.max(game.flash, .5 * near); if (n) tally(n, kill, true); events.blast(); },
+  boom(at, blue, n, kill) { const far = at.distanceTo(hero.pos), near = Math.max(.3, 1 - far / 16); fx.crack(at, 3.2); fx.ring(at, 5.4, true); fx.burst(at, 70, 4.2); if (blue) ghost.erupt(at, .8, 30, 1.2); sound.thud(true); game.shake = Math.max(game.shake, 1.5 * near); game.stop = Math.max(game.stop, .05 * near); game.flash = Math.max(game.flash, .5 * near); if (n) tally(n, kill, true); events.blast(); },
 };
 const boonAct = {
   hit(n, kill, soft) { tally(n, kill, true); hero.gauge = Math.min(100, hero.gauge + kill); sound.hit(n, soft ? 'cut1' : 'dash'); },
-  boom(at, r, own) { fx.ring(at, r + .8, !own); if (own) flame.erupt(at, r * .6, 22, .7); else fx.burst(at, 34, r); if (own) sound.gust(); else { sound.thud(); lanterns.hit(at, r * .7); } game.shake = Math.max(game.shake, .5); },
+  boom(at, r, own) { fx.ring(at, r + .8, !own); if (own) flame.erupt(at, r * .6, 22, .7); else fx.burst(at, 34, r); if (own) sound.gust(); else { sound.thud(true); lanterns.hit(at, r * .7); } game.shake = Math.max(game.shake, .5); },
   thunder(at) { fx.crack(at, 1.5); fx.burst(at, 14, 1.4); sound.thunder(); game.shake = Math.max(game.shake, .35); game.flash = Math.max(game.flash, .25); lanterns.hit(at, 1.2); },
   show() { input.on = false; input.clear(); document.body.classList.add('picking'); sound.deal(); },
 };
@@ -113,7 +113,7 @@ function swing(name) {
     hero.struck.add(z); const away = new THREE.Vector3(x, 0, w).normalize(); if (horde.strike(z, hero.pos, m.power, m.push, m.blow, m.sweep ? .55 : 0, (m.lift || 0) * (.94 + Math.random() * .12), name === 'rise' ? .6 : 0, name === 'rise' ? 'break' : '')) kill++; if (z.guarded) { stopped++; if (m.through) game.paths.at(-1)?.hit.add(z); continue; } n++; if (name === 'rise') z.vel.set(hero.pos.x + dir.x * 1.5 - z.pos.x + (Math.random() - .5) * 1.6, 0, hero.pos.z + dir.z * 1.5 - z.pos.z + (Math.random() - .5) * 1.6).multiplyScalar(1.7); fx.hit(z, away, m.blow); if (m.through) game.paths.at(-1)?.hit.add(z);
   }
   if (stopped) { if (!m.through && !m.sweep) hero.pos.addScaledVector(dir, -.3); game.stop = Math.max(game.stop, .05); game.shake = Math.min(1, game.shake + .3); }  // はじかれて、少し押しもどされる
-  if (!n) return; tally(n, kill); hero.gauge = Math.min(100, hero.gauge + n * 2.5 + kill * 2); sound.hit(n, hero.move); if (m.blow && hero.move !== 'rise' && !(game.said > 0)) { const w = words(), z = [...hero.struck].at(-1); game.said = .35; comic.say(oneOf(w.hit), w.ink, z.pos, .8 + Math.min(.6, n * .1)); game.zoom = Math.max(game.zoom, 3); }
+  if (!n) return; tally(n, kill); hero.gauge = Math.min(100, hero.gauge + n * 2.5 + kill * 2); sound.hit(n, hero.move, (hero.kit.fist || hero.kit.gun) && 'fist'); if (m.blow && hero.move !== 'rise' && !(game.said > 0)) { const w = words(), z = [...hero.struck].at(-1); game.said = .35; comic.say(oneOf(w.hit), w.ink, z.pos, .8 + Math.min(.6, n * .1)); game.zoom = Math.max(game.zoom, 3); }
   if (m.kata) { if (m.blow && hero.eased !== hero.swingId) { hero.eased = hero.swingId; game.ease = .24; } game.shake = Math.min(.5, game.shake + (m.blow ? .2 : .08)); return; }  // 体術は止めず、蹴りが入った瞬間だけ、なめらかに時間をゆるめる
   const more = m.sweep && hero.struck.size > n; game.stop = Math.max(game.stop, m.through || more ? .022 : Math.min(.11, .045 + n * .008 + (m.blow ? .02 : 0))); game.shake = Math.min(1, game.shake + .25 + n * .05);
 }

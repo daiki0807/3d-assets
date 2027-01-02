@@ -45,7 +45,7 @@ export function createGun(scene, hero, horde, fx, sound, act) {
   };
 
   function explode(o) {
-    const at = o.p.clone().setY(0), t = o.shot; let n = 0, kill = 0; fx.crack(at, 2.3, true); fx.ring(at, t.reach + .8); fx.burst(at, 34, 2.4); fx.spout(at, .3, 18, 1.1); sound.thud(); act.shake(.9); act.touch(at, t.reach);
+    const at = o.p.clone().setY(0), t = o.shot; let n = 0, kill = 0; fx.crack(at, 2.3, true); fx.ring(at, t.reach + .8); fx.burst(at, 34, 2.4); fx.spout(at, .3, 18, 1.1); sound.thud(true); act.shake(.9); act.touch(at, t.reach);
     for (const z of horde.all) { if (!live(z)) continue; const far = Math.hypot(z.pos.x - at.x, z.pos.z - at.z); if (far > t.reach + z.k.r) continue; n++; if (horde.strike(z, at, t.power, t.push, true, 0, t.lift * (.92 + Math.random() * .16), .5, 'break')) kill++; fx.hit(z, a.subVectors(z.pos, at).setY(0).normalize(), true); }
     if (n) act.blast(n, kill, true);
   }
