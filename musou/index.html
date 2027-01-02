@@ -30,11 +30,13 @@
 <div id="combo" class="hud"><em></em> <b>0</b> 連続ヒット</div>
 <div id="fps" class="hud"></div>
 <button id="mute" aria-pressed="false">音 ON</button>
+<button id="pause" aria-label="メニュー（ゲームを止める）" title="Escキーでも開く">☰<span class="mouse"> メニュー</span></button>
 <button id="guide" class="mouse" aria-pressed="true" aria-controls="keys" title="Hキーでも切りかえ">操作 ON</button>
-<dl id="keys" class="mouse"><dt>WASD・矢印</dt><dd>動く</dd><dt>左クリック・J</dt><dd data-key="act">斬る</dd><dt data-key="run">走って 斬る</dt><dd data-key="dash">突進斬り</dd><dt>F・L</dt><dd data-key="up">打ち上げ</dd><dt>スペース</dt><dd>回避</dd><dt>E・K</dt><dd>必殺</dd><dt class="gun">C</dt><dd class="gun">連写／ショットガン</dd><dt>右ドラッグ・Q・R</dt><dd>見回す</dd><dt>H</dt><dd>この表示を消す</dd></dl>
+<dl id="keys" class="mouse"><dt>WASD・矢印</dt><dd>動く</dd><dt>左クリック・J</dt><dd data-key="act">斬る</dd><dt data-key="run">走って 斬る</dt><dd data-key="dash">突進斬り</dd><dt>F・L</dt><dd data-key="up">打ち上げ</dd><dt>スペース</dt><dd>回避</dd><dt>E・K</dt><dd>必殺</dd><dt class="gun">C</dt><dd class="gun">連写／ショットガン</dd><dt>右ドラッグ・Q・R</dt><dd>見回す</dd><dt>H</dt><dd>この表示を消す</dd><dt>Esc</dt><dd>止める・メニュー</dd></dl>
 <div id="pad"><div id="stick"><div id="knob"></div></div><button data-act="attack">斬る</button><button data-act="dodge">回避</button><button data-act="special">必殺</button><button data-act="rise">打上</button><button data-act="swap" class="gun">切替</button></div>
 <div id="gun" class="hud gun">銃 <b>連写</b></div>
 <section id="cards" role="dialog" aria-modal="true" aria-label="強化の札を選ぶ" hidden><h2>札を1枚選ぶ</h2><div></div></section>
+<dialog id="halt" aria-labelledby="halted"><h2 id="halted">ひと休み</h2><p>戻ると、今の戦いは終わります。</p><button>続ける</button><button>メニューに戻る</button></dialog>
 <main id="menu">
   <h1 id="title">KAGERO 無双</h1>
   <p id="lead">押し寄せるゾンビを斬りまくる、試作版。続けて斬ると3回目は回転斬り、走りこんで斬ると突進斬りになる。赤く光った敵は飛びかかってくる。大型の構えは打ち上げで崩し、赤い輪からは回避で逃げる。決まった数を倒すと、最後に骸大将（むくろだいしょう）が現れる。</p>
@@ -48,7 +50,8 @@
   </div>
   <p id="load" role="status">読み込み中…</p>
   <div id="start"><button id="again" hidden>骸大将からやり直す</button>
-  <button id="go" hidden>はじめる</button></div>
+  <button id="go" hidden>はじめる</button>
+  <button id="home" hidden>メニューに戻る</button></div>
 </main>
 <script type="module" src="./js/main.js"></script>
 </body>

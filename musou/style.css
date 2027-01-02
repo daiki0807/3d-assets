@@ -20,7 +20,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #26304a; col
 #boss i { display: block; height: 100%; transform-origin: left; transition: transform .15s; } #bosshp i { background: #b3261f; } #poise i { background: #7fc4ff; } #boss.down #poise { border-color: #fff; box-shadow: 0 0 12px #7fc4ff; }
 #banner { position: fixed; inset: 15% 0 auto; text-align: center; pointer-events: none; opacity: 0; text-shadow: 0 3px 16px #000, 0 0 3px #000; } #banner b { display: block; font: 800 clamp(26px, 4.4vw, 46px)/1.2 'Hiragino Mincho ProN', 'Noto Serif JP', serif; letter-spacing: .08em; } #banner span { font-size: 15px; letter-spacing: .2em; } #banner.name { top: 58%; } #banner.name b { font-size: clamp(44px, 9vw, 96px); }
 .playing #banner.on { animation: banner 2.2s both; } @keyframes banner { 0% { opacity: 0; transform: scale(1.12); } 12%, 76% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-@media (pointer: coarse) { #boss { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 112px); left: max(16px, env(safe-area-inset-left)); transform: none; width: min(520px, calc(100vw - 124px)); } }
+@media (pointer: coarse) { #boss { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 112px); left: max(16px, env(safe-area-inset-left)); transform: none; width: min(520px, calc(100vw - 172px)); } }
 @media (pointer: coarse) and (max-height: 480px) { #boss { top: max(12px, env(safe-area-inset-top)); width: 34vw; left: 45%; grid-template-columns: 1fr; } #boss small { display: none; } #boss span { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { @keyframes banner { 0%, 100% { opacity: 0; } 12%, 76% { opacity: 1; } } }
 @media (pointer: fine) { .duel #fps { bottom: 72px; } }
@@ -28,6 +28,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #26304a; col
 #mute { position: fixed; right: max(16px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-height: 40px; }
 #guide { position: fixed; right: calc(max(16px, env(safe-area-inset-right)) + 88px); top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-height: 40px; } body:not(.playing) #guide { display: none; }
 #keys { position: fixed; left: max(16px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 92px); display: none; grid-template-columns: auto auto; gap: 3px 14px; margin: 0; padding: 9px 13px; font-size: 13px; background: #0d1020a6; pointer-events: none; } .playing.keys #keys { display: grid; }
+#pause { position: fixed; right: calc(max(16px, env(safe-area-inset-right)) + 198px); top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-height: 40px; } body:not(.playing) #pause { display: none; }
+@media (pointer: coarse) { #pause { right: calc(max(16px, env(safe-area-inset-right)) + 84px); width: 44px; padding: 0; font-size: 20px; } }
+@media (pointer: coarse) and (max-height: 480px) { #pause { left: 50%; right: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); margin-left: -22px; } }
 body:not(.playing) #mute { top: auto; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 1; }
 button { font: inherit; font-size: 15px; color: inherit; background: #10131fcc; border: 1px solid #c79a4b; padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, label:focus-within { outline: 3px solid #ffe09a; outline-offset: 2px; }
@@ -100,7 +103,10 @@ body:not([data-hero=kestrel]) .gun { display: none !important; }
 @media (max-width: 760px) { #banner:not(.name) { top: 23%; } }
 @media (max-height: 480px) { #banner:not(.name) { top: 26%; } #combo { top: 43%; } #feat { top: 61%; } #feat b { font-size: 46px; } }
 /* 連打の途中で札や終わりの画面に変わっても、2回たたきで拡大しないようにする。拡大してしまったら、つまんで戻せる */
-body, #menu, #cards { touch-action: manipulation; } .zoomed #view { touch-action: pinch-zoom; }
+body, #menu, #cards, #halt { touch-action: manipulation; } .zoomed #view { touch-action: pinch-zoom; }
 /* 画面の立て直し中や、うまく動かないときの知らせ */
 #trouble { position: fixed; left: 50%; top: 42%; z-index: 50; transform: translate(-50%, -50%); margin: 0; padding: 12px 18px; width: max-content; max-width: 84vw; border-radius: 8px; background: #0b0d18e6; color: #fff; font-size: 15px; text-align: center; pointer-events: none; }
 #trouble[hidden] { display: none; }
+/* 途中で止める小窓 */
+#halt { width: min(340px, 86vw); padding: 22px; color: inherit; background: #10131ff2; border: 1px solid #c79a4b; text-align: center; } #halt::backdrop { background: #06070dad; } #halt h2 { margin: 0 0 6px; font: 800 26px/1.3 'Hiragino Mincho ProN', 'Noto Serif JP', serif; } #halt p { margin: 0 0 16px; font-size: 14px; line-height: 1.6; }
+#halt button { display: block; width: 100%; min-height: 52px; margin-top: 10px; font-size: 17px; } #halt button:first-of-type { font-weight: 700; background: #a82722; }
