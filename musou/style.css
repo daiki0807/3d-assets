@@ -96,3 +96,5 @@ body:not([data-hero=kestrel]) .gun { display: none !important; }
 @media (max-height: 480px) { #event { left: 45%; top: max(12px, env(safe-area-inset-top)); } }
 @media (max-width: 760px) { #banner:not(.name) { top: 23%; } }
 @media (max-height: 480px) { #banner:not(.name) { top: 26%; } #combo { top: 43%; } #feat { top: 61%; } #feat b { font-size: 46px; } }
+/* 連打の途中で札や終わりの画面に変わっても、2回たたきで拡大しないようにする。拡大してしまったら、つまんで戻せる */
+body, #menu, #cards { touch-action: manipulation; } .zoomed #view { touch-action: pinch-zoom; }
