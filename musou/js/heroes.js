@@ -56,7 +56,7 @@ const KESTREL = {
 
 // 二丁拳銃の技: volley の間（from から to まで every 秒ごと）、左右交互に shot を撃つ。銃そのものは twin.js
 const AXION = {
-  cut1: { clip: 'Auto', from: 0, to: 1.6, rate: 1, hit: [9, 9], lunge: 1, walk: .68, shots: Array.from({ length: 16 }, (_, i) => .02 + i / 10), shot: { count: 1, spread: .016, power: .7, push: 1.5, pierce: 1, lord: .11, speed: 58, range: 16, gain: .4 }, chain: 1.6, next: 'cut1' },
+  cut1: { clip: 'Auto', from: 0, to: 3.2, rate: 1, hit: [9, 9], lunge: 1, walk: .68, shots: Array.from({ length: 32 }, (_, i) => .02 + i / 10), shot: { count: 1, spread: .016, power: .7, push: 1.5, pierce: 1, lord: .11, speed: 58, range: 16, gain: .4 }, chain: 3.2, next: 'cut1' },
   dash: { clip: 'Pirouette', from: 0, to: 1.02, rate: 1.05, hit: [.13, .5], through: true, lunge: 1, volley: { from: .16, to: .62, every: .04 }, shot: { spread: .03, power: .8, push: 6, pierce: 2, blow: true, lord: .14, speed: 50, range: 9, near: 4, gain: .45 }, reach: 1.9, arc: 1.75, power: 1, push: 2, chain: .72, free: .82, next: 'cut1' },
   rise: { clip: 'Boost', from: 0, to: 1.44, rate: 1.05, hit: [.20, .36], lunge: 1, reach: 3, arc: Math.PI, power: 1, push: 0, blow: true, lift: 8, sky: [.20, 1.10], volley: { from: .44, to: .92, every: .06 }, shot: { seek: true, spread: .01, power: 1, push: 3, pierce: 1, blow: true, lord: .14, speed: 46, range: 9, gain: .45 }, chain: 1.16, free: 1.20, next: 'cut1' },
   special: { clip: 'Burst', from: 0, to: 2.6, rate: 1, hit: [9, 9], lunge: 1, fade: .1, steer: .9, loose: 1.30, shot: { beam: true, until: 2.06, reach: 10, power: 6, push: 9 }, impact: 1.30, chain: 2.38, free: 2.42, next: 'cut1' },

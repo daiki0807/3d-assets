@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createBow } from './bow.js';
 
-const AMBER = new THREE.Color(1, .34, .04), SIDES = ['L', 'R'] /* 骨の名前の L は本人の右手 */, BEAM = { len: 15, half: .55 }, JET = [.100, 1.424, -.215] /* 噴射口。blender/build_axion.py の JET */, SPREAD = .8 /* 2人目をさがす角度（片側・ラジアン） */, BEND = { cut1: .85, rise: 1.5, dash: .5 } /* 腕を敵へ曲げてよい角度 */;
+const AMBER = new THREE.Color(1, .34, .04), SIDES = ['L', 'R'] /* 骨の名前の L は本人の右手 */, BEAM = { len: 15, half: .55 }, JET = [.100, 1.424, -.215] /* 噴射口。blender/build_axion.py の JET */, SPREAD = .8 /* 2人目をさがす角度（片側・ラジアン） */, BEND = { cut1: .85, rise: .8, dash: .5 } /* 腕を敵へ曲げてよい角度 */;
 const additive = (fragment, uniforms) => new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: fragment });
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -78,7 +78,7 @@ export function createTwin(scene, hero, horde, fx, sound, act) {
   }
   /** 背中の噴射。跳ぶ・回る・かわす・必殺で浮くあいだ、噴き出す */
   function burn(dt) {
-    const c = hero.clock, m = hero.move, on = m === 'rise' ? c > .17 && c < .62 ? 1 : c > .62 && c < 1.1 ? .55 : 0 : m === 'dash' ? c > .06 && c < .6 ? .8 : 0 : m === 'special' ? c > 1 && c < 1.35 ? 1 : c > 1.35 && c < 2.15 ? .6 : 0 : hero.dodge > .05 ? .9 : 0; heat.value += (on - heat.value) * (1 - Math.exp(-dt * (on > heat.value ? 34 : 12)));
+    const c = hero.clock, m = hero.move, on = m === 'rise' ? c > .17 && c < .38 ? 1 : c > 1 && c < 1.14 ? .7 : 0 /* 逆さの間は止める */ : m === 'dash' ? c > .06 && c < .6 ? .8 : 0 : m === 'special' ? c > 1 && c < 1.35 ? 1 : c > 1.35 && c < 2.15 ? .6 : 0 : hero.dodge > .05 ? .9 : 0; heat.value += (on - heat.value) * (1 - Math.exp(-dt * (on > heat.value ? 34 : 12)));
     if (m === 'rise' && was < .2 && c >= .2 || m === 'special' && was < 1.02 && c >= 1.02) { sound.jet(); fx.ring(hero.pos, m === 'rise' ? 3.6 : 5); fx.spout(a.copy(hero.pos).setY(0), .5, 26, 1.1); act.shake(.45); }
     for (const j of jets) { j.o.visible = heat.value > .03 && !!jets.inverse; if (!j.o.visible) continue; p.copy(j.at).applyMatrix4(jets.inverse).applyMatrix4(chest.matrixWorld); const back = m === 'dash' || hero.dodge > 0 ? 1 : .35; d.set(j.s * .16, back - 1.15, -back).transformDirection(hero.root.matrixWorld); j.o.position.copy(p); j.o.quaternion.setFromUnitVectors(FWD, d); j.o.scale.set(.7, .7, heat.value * (.75 + Math.random() * .3)); }
   }
