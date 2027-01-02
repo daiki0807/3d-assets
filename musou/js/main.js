@@ -1,4 +1,4 @@
-// KAGERO 無双・HAYATE 無双・AETHER 無双・GRAVIS 無双・KESTREL 無双（試作）。斬る手ごたえと、大勢を出したときの重さを確かめるためのもの
+// KAGERO 無双・HAYATE 無双・AETHER 無双・GRAVIS 無双・KESTREL 無双・AXION 無双（試作）。斬る手ごたえと、大勢を出したときの重さを確かめるためのもの
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -7,6 +7,7 @@ import { HEROES } from './heroes.js';
 import { createBow, createGlow } from './bow.js';
 import { createGravity } from './gravity.js';
 import { createGun, GUNS } from './gun.js';
+import { createTwin } from './twin.js';
 import { createHorde, burnable, KINDS, SMASH } from './horde.js';
 import { createBoss, BLADE } from './boss.js';
 import { STRUGGLE } from './fury.js';
@@ -78,7 +79,7 @@ const boonAct = {
 function chosen(card) { if (game.stage === 2 && !game.cards && boons.count === 2) game.cards = boons.save();  /* はじめに選んだ2枚は、やり直しても持っている */
   document.body.classList.remove('picking'); input.on = game.phase === 'play'; canvas.focus(); hero.safe = Math.max(hero.safe, .6); fx.ring(hero.pos, 4); flame.erupt(hero.pos.clone().setY(0), .8, 20, .9); sound.take(); banner(card.name, ''); }
 /** 見切り（flow.js）の光・音・文字 */
-const words = () => WORDS[hero.kit.gun ? 'gun' : hero.kit.fist ? 'fist' : bow ? 'bow' : hero.kit.weapon ? 'glaive' : 'blade'], oneOf = a => a[Math.random() * a.length | 0];
+const words = () => WORDS[hero.kit.twin ? 'twin' : hero.kit.gun ? 'gun' : hero.kit.fist ? 'fist' : bow ? 'bow' : hero.kit.weapon ? 'glaive' : 'blade'], oneOf = a => a[Math.random() * a.length | 0];
 const flowAct = {
   enter(big) { sound.still(); fx.ring(hero.pos, big ? 8 : 6); game.stop = .09; game.flash = Math.max(game.flash, .5); game.zoom = -9; hero.cool = 0; hero.safe = Math.max(hero.safe, .5); hero.gauge = Math.min(100, hero.gauge + (big ? 15 : 8)); banner('見切り', '止まっているうちに 攻めろ'); },
   snap() { sound.snap(); game.zoom = -13; $('#banner').classList.remove('on'); },
@@ -266,7 +267,7 @@ function frame(now) {
 
 // 主人公。選ばれたときに読み込み、2回目からは使い回す
 const cast = {}, fetchHero = async kit => { const [gltf, moves] = await Promise.all([load(kit.model), kit.motions && load(kit.motions)]); if (moves) gltf.animations = moves.animations; return gltf; }; let picked = 0;  // motions: 動きだけを別のファイルに分けた主人公
-function enlist(id, gltf) { const kit = HEROES[id], h = createHero(scene, gltf, kit), b = kit.gun ? createGun(scene, h, horde, fx, sound, gunAct) : kit.blade ? null : createBow(scene, gltf.scene, horde, fx, pierced); h.reset(); return { echo: createEcho(scene, gltf.scene, [0xff6a2a, 0x3fd0ff, 0x9a62ff][kit.cool]), hero: h, bow: b, flame: kit.fist ? createGravity(scene, h, horde, fx, createFlame(scene, gltf.scene, { ghost: true, wave: false })) : b ? createGlow(b, fx) : createFlame(scene, gltf.scene, kit.weapon && { ...kit.weapon, grip: new THREE.Vector3(...kit.weapon.grip), blade: new THREE.Vector3(...kit.weapon.blade).normalize() }) }; }
+function enlist(id, gltf) { const kit = HEROES[id], h = createHero(scene, gltf, kit), b = kit.gun ? (kit.twin ? createTwin : createGun)(scene, h, horde, fx, sound, gunAct) : kit.blade ? null : createBow(scene, gltf.scene, horde, fx, pierced); h.reset(); return { echo: createEcho(scene, gltf.scene, [0xff6a2a, 0x3fd0ff, 0x9a62ff][kit.cool]), hero: h, bow: b, flame: kit.fist ? createGravity(scene, h, horde, fx, createFlame(scene, gltf.scene, { ghost: true, wave: false })) : b ? createGlow(b, fx) : createFlame(scene, gltf.scene, kit.weapon && { ...kit.weapon, grip: new THREE.Vector3(...kit.weapon.grip), blade: new THREE.Vector3(...kit.weapon.blade).normalize() }) }; }
 function take(id) {
   const kit = HEROES[id]; for (const c of Object.values(cast)) { c.hero.root.visible = false; c.flame.burn = false; c.echo.clear(); c.flame.rest?.(); c.bow?.clear(); } ({ hero, bow, flame, echo } = cast[id]); comic.prime(words()); hero.root.visible = true; hero.reset(); if (kit.gun) { bow.select(0); showGun(); } lastSwing = hero.swingId; game.prey = null; game.quake = null; game.paths = []; game.dashId = -1; fx.clear();
   fx.cool = kit.cool; horde.cool.value = kit.cool; document.body.dataset.hero = id; document.title = `${kit.name} 無双（試作）`; $('#title').textContent = `${kit.name} 無双`; $('#lead').textContent = kit.lead; $('#help').innerHTML = kit.help; for (const e of document.querySelectorAll('[data-key]')) e.textContent = kit.keys[e.dataset.key]; $('[data-act=attack]').textContent = kit.act; $('[data-act=rise]').textContent = kit.rise; $('#go').textContent = $('#again').hidden ? 'はじめる' : 'はじめから'; $(`[name=hero][value=${id}]`).checked = true;

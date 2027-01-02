@@ -73,7 +73,7 @@ AIの Claude Code に日本語で頼みながら作る方法です。このリ�
    3. コミット用のメールアドレスを、GitHubの users.noreply.github.com のものにする。
    4. 次の2つで、ゲームに必要な分だけを取ってくる。
       git clone --filter=blob:none --sparse https://github.com/daiki0807/3d-assets.git
-      cd 3d-assets && git sparse-checkout set musou kagero hayate aether gravis kestrel zombies nature
+      cd 3d-assets && git sparse-checkout set musou kagero hayate aether gravis kestrel axion zombies nature
    5. CLAUDE.md と musou/README.md を読み、ゲームをブラウザで動かして見せる。
    ```
 

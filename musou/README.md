@@ -1,6 +1,6 @@
-# KAGERO 無双・HAYATE 無双・AETHER 無双・GRAVIS 無双・KESTREL 無双（試作）
+# KAGERO 無双・HAYATE 無双・AETHER 無双・GRAVIS 無双・KESTREL 無双・AXION 無双（試作）
 
-刀の [KAGERO](../kagero/)、弓の [HAYATE](../hayate/)、槍の [AETHER](../aether/)、拳の [GRAVIS](../gravis/)、銃の [KESTREL](../kestrel/) から1人を選び、[ゾンビ](../zombies/) の群れと戦う、一対多のアクションの試作です。斬る手ごたえと、大勢を出したときの重さを確かめるために作りました。流血の表現があります。
+刀の [KAGERO](../kagero/)、弓の [HAYATE](../hayate/)、槍の [AETHER](../aether/)、拳の [GRAVIS](../gravis/)、銃の [KESTREL](../kestrel/)、二丁拳銃の [AXION](../axion/) から1人を選び、[ゾンビ](../zombies/) の群れと戦う、一対多のアクションの試作です。斬る手ごたえと、大勢を出したときの重さを確かめるために作りました。流血の表現があります。
 
 一緒に作りたい人は、[はじめての人向けの参加のしかた](../CONTRIBUTING.md)を見てください。
 
@@ -72,9 +72,20 @@
 | てき弾（「打上」と同じ） | 放物線で飛んで爆発し、半径約2.7mの敵を打ち上げる。大型の構えも崩せる |
 | 必殺「旋回光線」 | 跳び上がり、一回転しながら光線でなぎ払う。まわり約11mの敵に当たる |
 
+### AXION を選んだとき
+
+両手の拳銃で戦います。`?hero=axion` を付けて開くと、はじめから選ばれています。KESTREL より速く歩きながら撃てるかわりに、弾の届く距離は短くなります。
+
+| ボタン | 技 |
+| :--- | :--- |
+| 撃つ（「斬る」と同じ） | 右、左と交互に、1秒に10発。正面の敵と、その次にねらいやすい敵を、左右の銃が別々にねらう（1人しかいなければ両方で撃つ）。約16m先まで届く。大型の構えには、正面からだとはじかれる |
+| 回避中に撃つ | 回り撃ち。両腕を広げて一回転しながら前へ進み、まわり全部を撃つ。約4m以内なら大型の構えも崩せる。走りながら撃っても出ない |
+| 噴射（「打上」と同じ） | 背中の噴射で跳び、まわり約3mの敵を浮かせて、上から撃ち落とす。大型の構えも崩せる。宙にいる間は攻撃を受けない |
+| 必殺「双つの光線」 | 噴射で浮き、一回転しながら2本の光線でなぎ払う。まわり約10mの敵に、1本につき1回ずつ当たる |
+
 ### 動きのなめらかさ
 
-AETHER・GRAVIS・KESTREL は、動きのつなぎ目、走り出しと止まり、向き直りをなめらかにしています（`js/heroes.js` の `smooth: true`。中身は `js/hero.js` の `createSmooth`）。ほかの主人公にも、同じ1語を書けば効きますが、KAGERO と HAYATE では試していません。
+AETHER・GRAVIS・KESTREL・AXION は、動きのつなぎ目、走り出しと止まり、向き直りをなめらかにしています（`js/heroes.js` の `smooth: true`。中身は `js/hero.js` の `createSmooth`）。ほかの主人公にも、同じ1語を書けば効きますが、KAGERO と HAYATE では試していません。
 
 ### 難しさ
 
@@ -178,14 +189,15 @@ AETHER・GRAVIS・KESTREL は、動きのつなぎ目、走り出しと止まり
 
 ## 中身
 
-HAYATE の弓の音、GRAVIS の拳を振る音、KESTREL の銃の音は、その場で合成しています。録音の素材は使っていません。札と雷、見切りの音も同じです（`js/sound.js` の `deal`・`take`・`thunder`・`still`・`snap`・`pop`・`glint`・`bump`・`shot`・`draw`・`storm`・`gust`・`punch`・`rifle`・`shotgun`・`launch`・`beam`・`swap`）。
+HAYATE の弓の音、GRAVIS の拳を振る音、KESTREL と AXION の銃の音は、その場で合成しています。録音の素材は使っていません。札と雷、見切りの音も同じです（`js/sound.js` の `deal`・`take`・`thunder`・`still`・`snap`・`pop`・`glint`・`bump`・`shot`・`draw`・`storm`・`gust`・`punch`・`rifle`・`shotgun`・`launch`・`beam`・`swap`・`pistol`・`jet`）。
 
 | ファイル | 役割 | 調整するところ |
 | :--- | :--- | :--- |
-| `js/heroes.js` | 主人公ごとの技と、画面の言葉 | `KAGERO`・`HAYATE`・`AETHER`・`GRAVIS`・`KESTREL`: 届く距離、角度、威力、ふき飛ばし、つながる時刻。弓と銃は `shot`（本数、広がり、貫く数、`lord` は骸大将への威力）。銃は `shots`（弾を放つ時刻）、`walk`（撃ちながら歩く速さ）、`near`（構えを崩せる近さ）。`weapon`（光をまとう刃の場所）、`cool`（光の色: 0 炎、1 青緑、2 紫） |
+| `js/heroes.js` | 主人公ごとの技と、画面の言葉 | `KAGERO`・`HAYATE`・`AETHER`・`GRAVIS`・`KESTREL`・`AXION`: 届く距離、角度、威力、ふき飛ばし、つながる時刻。弓と銃は `shot`（本数、広がり、貫く数、`lord` は骸大将への威力）。銃は `shots`（弾を放つ時刻）、`walk`（撃ちながら歩く速さ）、`near`（構えを崩せる近さ）、`volley`（AXION が続けて撃つ間と間隔）。`weapon`（光をまとう刃の場所）、`cool`（光の色: 0 炎、1 青緑、2 紫） |
 | `js/hero.js` | 移動・回避・技の進み方 | `WALK`（走る速さ）、`DODGE`（回避） |
 | `js/bow.js` | HAYATE の矢。飛ぶ・貫く・降る | 矢の見た目（`look`）、雨の降り方（`storm`） |
 | `js/gun.js` | KESTREL の銃の切りかえ、てき弾、光線、薬きょう（弾は `bow.js` の矢と同じ仕組み） | `BEAM`（光線の長さと太さ）、`BLUE`・`AMBER`（銃ごとの光の色） |
+| `js/twin.js` | AXION の二丁拳銃。左右のねらい分け、回り撃ち、撃ち下ろし、2本の光線、背中の噴射（弾は `bow.js` と同じ仕組み） | `SPREAD`（2人目をさがす角度）、`BEND`（腕を敵へ曲げてよい角度）、`BEAM`（光線の長さと太さ） |
 | `js/gravity.js` | GRAVIS の拳と蹴り足の光、引き寄せる重力 | `PULL`: 引き寄せる時刻、とどく広さ、集める輪の大きさ、浮かせる高さ |
 | `js/horde.js` | 群れの動き・襲う・倒れる | `KINDS`: 体力、速さ、攻撃力、割合。`LEAP`: 飛びかかりの距離、時刻、いちどに飛べる数。`GUARD`・`SMASH`: 大型の構えと大振りの時間、広さ、いちどに出せる数。`WEAK`: 隙と背中への威力の倍率。`BUMP`: 玉突きの速さ、数、威力 |
 | `js/oni.js` | 怒った姿「骸鬼」への変化、背中の4本のうで、まわりを回る鬼火 | `POSE`: うでの構え。`WISPS`: 鬼火の数 |
@@ -206,7 +218,7 @@ HAYATE の弓の音、GRAVIS の拳を振る音、KESTREL の銃の音は、そ�
 | `js/effects.js` `js/sound.js` `js/input.js` | 火花と灰、効果音（その場で合成）、入力 | |
 | `sounds/make_music.py` | ボスにとどめを刺した音（`felled.mp3`）と勝利の曲（`triumph.mp3`）を、楽器の録音から作る。音量は `js/sound.js` の `tunes` | |
 
-モデルは `../kagero/Kagero.glb`、`../hayate/Hayate.glb`、`../aether/Aether.glb`、`../gravis/Gravis.glb`、`../kestrel/Kestrel.glb`（選んだものだけ読み込む。GRAVIS は、戦う動きだけを `../gravis/Fight.glb` に分けてある）、`../zombies/models/*_far.glb`、`../nature/models/` をそのまま使います。技の動きは「斬る」（`Slash`）を切り分けたもので、3回目の回転斬りは専用の動き（`SpinSlash`）です。`sweep: true` の技は、全員に同時に当たるのではなく、刀が通りすぎた順に当たります。突進斬り（`DashSlash`）は駆けぬけた道の両わきに当たり、ひと呼吸おいて道が手前から順に火を噴きます（`js/main.js` の `blaze`。助走の長さは `js/hero.js` の `RUNUP`）。必殺技も専用の動き（`HelmSplit`）です。着地（`impact` の時刻）に火柱の輪が広がり、輪がとどいた順に敵を打ち上げます（`js/main.js` の `slam` と `quake`）。
+モデルは `../kagero/Kagero.glb`、`../hayate/Hayate.glb`、`../aether/Aether.glb`、`../gravis/Gravis.glb`、`../kestrel/Kestrel.glb`、`../axion/Axion.glb`（選んだものだけ読み込む。GRAVIS は、戦う動きだけを `../gravis/Fight.glb` に分けてある）、`../zombies/models/*_far.glb`、`../nature/models/` をそのまま使います。技の動きは「斬る」（`Slash`）を切り分けたもので、3回目の回転斬りは専用の動き（`SpinSlash`）です。`sweep: true` の技は、全員に同時に当たるのではなく、刀が通りすぎた順に当たります。突進斬り（`DashSlash`）は駆けぬけた道の両わきに当たり、ひと呼吸おいて道が手前から順に火を噴きます（`js/main.js` の `blaze`。助走の長さは `js/hero.js` の `RUNUP`）。必殺技も専用の動き（`HelmSplit`）です。着地（`impact` の時刻）に火柱の輪が広がり、輪がとどいた順に敵を打ち上げます（`js/main.js` の `slam` と `quake`）。
 
 走るゾンビ（パーカー）は、赤く光って沈んだあとに飛びかかってきます。こちらの動く先を読むので、立ち止まっても走って逃げても当たりやすく、回避か、飛んできた所を斬ると防げます。外すと腹ばいになり、しばらく動けません。
 

@@ -9,6 +9,7 @@ export const WORDS = {
   bow: { hit: ['ヒュドッ', 'ズドッ'], pop: ['射', 'ズドッ', 'ドシュッ'], ink: ['#eaffff', '#0b7f9c'] },
   fist: { hit: ['ドゴッ', 'バキッ'], pop: ['砕', 'ドゴォ', 'バキッ'], ink: ['#eef6ff', '#1748b8'] },
   gun: { hit: ['ズドン', 'ドガッ'], pop: ['撃', 'ズドン', 'ドガッ'], ink: ['#eefaff', '#0f62a8'] },
+  twin: { hit: ['ズダダッ', 'ドガッ'], pop: ['撃', 'ズドン', 'ズダダッ'], ink: ['#fff1dc', '#b8480a'] },
 };
 const FACE = "900 120px 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif";
 
