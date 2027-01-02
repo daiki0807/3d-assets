@@ -13,7 +13,7 @@ from glaive import Solver
 from slash import FPS, blur, curve, quat, basis, limb, steady
 
 HIP, CHEST = -26, -14                # 構えたときの、腰と胸のひねり
-PACE, STEP, WAIST = 4.0, .46, (HIP + CHEST) / 2   # 撃ちながら動く速さ（m/s）、左右1歩ずつの秒数、みぞおちの向き（歩く向きが変わっても動かさない）
+PACE, STEP, WAIST = 4.0, .56, (HIP + CHEST) / 2   # 撃ちながら動く速さ（m/s）、左右1歩ずつの秒数、みぞおちの向き（歩く向きが変わっても動かさない）
 #  にぎりの位置（胸から見て 左右 上下 前後）| 左右の向き 上下の向き かたむき。銃を内へ寝かせると、かたむきは右が +、左が -
 V_R, V_L = (-.125, .095, .600, 2, 0, 16), (.130, .095, .630, -2, 0, -16)             # 構え。両腕を肩の高さでまっすぐ前へ伸ばす。手首は折らず、銃はほぼ立てる
 X_R, X_L = (.035, .065, .530, 0, 0, 34), (-.035, .165, .530, 0, 0, -34)              # 伸ばした腕を、手首の上で重ねる（左手が上）
@@ -23,7 +23,7 @@ RAIN_R, RAIN_L = (-.270, .470, .190, -14, 76, 20), (.270, .470, .190, 14, 76, -2
 LOW_R, LOW_L = (-.330, -.370, .120, -14, -58, 10), (.330, -.370, .120, 14, -58, -10)   # 待つ。両腕を力を抜いて下げる
 TUCK_R, TUCK_L = (-.240, -.020, .270, -12, 62, 14), (.240, -.020, .270, 12, 62, -14)  # 胸の前で銃口を上へ
 WIDE_R, WIDE_L = (-.740, .040, .120, -84, 0, 16), (.830, .070, .020, 88, 0, -16)   # 両腕を、肩の高さでまっすぐ横へ
-B0 = (.01, -.050, 0, -22, -14, 2, -1); BA = (0, -.105, -.035, HIP, CHEST, 1, 0); DIP = -.215  # DIP: 撃ちながら走るときの、腰の低さ
+B0 = (.01, -.050, 0, -22, -14, 2, -1); BA = (0, -.105, -.035, HIP, CHEST, 1, 0); DIP = -.062  # DIP: 撃ちながら走るときの、腰の低さ。落としすぎると、中腰でこそこそ歩いて見える
 R0, L0 = (-.165, -.14, 0, -40, 0), (.165, .14, 0, 10, 0); RA, LA = (-.195, -.30, 0, -48, 4), (.160, .27, 0, 8, 0)
 D_R, D_L = (-.42, -.90, -.10), (.42, -.90, -.10)  # ひじは下。横へ張ると、なよっと見える
 E_R, E_L = (-.70, -.66, -.28), (.70, -.66, -.28)  # ひじの張る向き
@@ -185,17 +185,18 @@ def build(rig, S, m):
 def stride(rig, S, name, turn):
     """撃ちながら動く足。turn: 進む向き（0 = 前、左回りに 度）。腰を進む向きへひねって走り、みぞおちから上は前を向いたまま残す。
     後ろへは、腰を前へ向けたまま下がる。地面についた足は PACE の速さで後ろへ動くので、同じ速さで進めると足がすべらない"""
-    k = S.k; n = int(round(STEP * FPS / 2)) * 2 + 1; t = np.linspace(0, STEP, n); u = t / STEP; G, P, note = {}, {}, []; one = np.ones(n); on = .50; reach = PACE * STEP * on / 2
+    k = S.k; n = int(round(STEP * FPS / 2)) * 2 + 1; t = np.linspace(0, STEP, n); u = t / STEP; G, P, note = {}, {}, []; one = np.ones(n); on = .32; reach = PACE * STEP * on / 2
     off = (turn + 180) % 360 - 180; back = abs(off) > 100; psi = np.clip((off - np.sign(off) * 180 if back else off) * .74, -62, 62) + (HIP * .5 if off in (0, -180) else 0); way = np.radians(off); w = np.radians(psi); side = abs(np.sin(way))
-    P['Hips'] = S.base['Hips'][0] * [0, 1, 0] + v3(0 * u, DIP + .005 + .026 * np.cos(4 * np.pi * (u - .12)), 0 * u); G['Hips'] = k.qmul(yaw(one * psi), pitch(one * (3 if back else 9)))
-    lean = 7.; G['Spine'] = k.qmul(yaw(one * WAIST), pitch(one * BA[5] / 2)); G['Spine'] = k.qmul(k.qmul(roll(one * -lean * np.sin(way)), pitch(one * (lean if not back else -lean * .4) * np.cos(way) * (1 if not back else -1))), G['Spine'])
+    P['Hips'] = S.base['Hips'][0] * [0, 1, 0] + v3(0 * u, DIP + .013 * np.cos(4 * np.pi * (u + .07)), 0 * u); G['Hips'] = k.qmul(yaw(psi - 7 * np.cos(2 * np.pi * (u - .03)) * (-1 if back else 1)), k.qmul(roll(-3 * np.sin(2 * np.pi * (u + .05))), pitch(one * (0 if back else 4))))  # 踏み出す足の側の腰が前へ出て、体重の乗った足の側が少し上がる
+    lean = 5.; G['Spine'] = k.qmul(yaw(one * WAIST), pitch(one * BA[5] / 2)); G['Spine'] = k.qmul(k.qmul(roll(one * -lean * np.sin(way)), pitch(one * (lean if not back else -lean * .4) * np.cos(way) * (1 if not back else -1))), G['Spine'])
     P['Spine'] = P['Hips'] + k.rot(G['Hips'], S.bind['Spine'] - S.bind['Hips'])
     for c in ('ThighL', 'ThighR'): P[c] = P['Hips'] + k.rot(G['Hips'], S.bind[c] - S.bind['Hips'])
     rows = []
-    for lat, toe, ph in ((-.105, -6, 0.), (.105, 6, .5)):
-        T = np.arange(-n + 1, 2 * n - 1) / (n - 1); x = (T + ph) % 1; s = np.clip((x - on) / (1 - on), 0, 1); go = np.where(x < on, 1 - 2 * x / on, -1 + 2 * (s * s * (3 - 2 * s))); lift = (.13 if back else .20) * np.sin(np.pi * s ** (1.1 if back else .8)) ** 1.1
-        heel = np.where(x < on, 34 * np.clip(x / on - .55, 0, 1) / .45, 34 + 26 * np.sin(np.pi * s) - 34 * s) * (.6 if back else 1); f = np.stack([lat * np.cos(w) + np.sin(way) * reach * go, -lat * np.sin(w) + np.cos(way) * reach * go, lift, psi + toe + 0 * go, heel], 1); f = blur(f, .7)[n - 1:2 * n - 1]; f[-1] = f[0]; rows.append(f)
-    feet(S, G, P, rows, 0 * u, one * psi, note); print(f'{name:8}', f'腰 {psi:4.0f}度', ' | '.join(note)); out = S.channels(t, G, P)
+    for lat, toe, ph in ((-.092, -4, 0.), (.092, 4, .5)):  # 足は腰の幅、つま先はほぼ進む向き。広げるとがに股に、せばめると内股に見える
+        T = np.arange(-n + 1, 2 * n - 1) / (n - 1); x = (T + ph) % 1; s = np.clip((x - on) / (1 - on), 0, 1); go = np.where(x < on, 1 - 2 * x / on, -1 + 2 * (s * s * (3 - 2 * s))); lift = (.12 if back else .22) * np.sin(np.pi * s ** (1.1 if back else .8)) ** 1.1
+        heel = np.where(x < on, 26 * np.clip(1 - x / on / .5, 0, 1), 26 * s + 12 * np.sin(np.pi * s)) if back else np.where(x < on, 40 * np.clip(x / on - .45, 0, 1) / .55, 40 + 22 * np.sin(np.pi * s) - 40 * s); go = go + (.055 if back else -.055) / reach  # 前へは体の後ろまで地面をけり、後ろへはつま先から遠くへ着く
+        f = np.stack([lat * np.cos(w) + np.sin(way) * reach * go, -lat * np.sin(w) + np.cos(way) * reach * go, lift, psi + toe + 0 * go, heel], 1); f = blur(f, .7)[n - 1:2 * n - 1]; f[-1] = f[0]; rows.append(f)
+    feet(S, G, P, rows, 0 * u, one * psi, note, out=.07); print(f'{name:8}', f'腰 {psi:4.0f}度', ' | '.join(note)); out = S.channels(t, G, P)
     for c, (T, v) in out.items(): v[-1] = v[0]
     return out
 

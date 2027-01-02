@@ -91,12 +91,12 @@ yaw, pitch, roll = (lambda a, x=np.array(x, float): turn(x, a) for x in ((0, 1, 
 v3 = lambda *a: np.stack(np.broadcast_arrays(*a), 1)
 
 
-def feet(S, G, P, rows, th, hip, note):
-    """足首の位置から、ももとすねの向きを逆算する。th: 体ごと回った角度（宙で回るとき、足もいっしょに回る）"""
+def feet(S, G, P, rows, th, hip, note, out=.20):
+    """足首の位置から、ももとすねの向きを逆算する。out: ひざを外へ向ける量。th: 体ごと回った角度（宙で回るとき、足もいっしょに回る）"""
     k = S.k; qmul, rot = k.qmul, k.rot; base, bind = S.base, S.bind
     for a, f in zip('LR', rows):
         foot = rot(yaw(th), v3(f[:, 0], 0 * th, 0 * th)) + v3(0 * th, base['Boot' + a][0][1] + np.maximum(f[:, 2], 0) + .10 * np.sin(np.radians(np.maximum(f[:, 4], 0))), 0 * th) + rot(yaw(th), v3(0 * th, 0 * th, f[:, 1])); kn = yaw(th + f[:, 3] * .6 + hip * .4)
-        G['Thigh' + a], G['Shin' + a], x = limb(P['Thigh' + a], foot, rot(kn, unit(np.array([.20 * (-1 if a == 'L' else 1), .25, 1.]))), .44, .44, True); G['Boot' + a] = qmul(yaw(th + f[:, 3]), qmul(unit(base['Boot' + a][1] * [1, 0, 1, 1]), pitch(f[:, 4]))); note.append(f"{'右' if a == 'L' else '左'}足 のび{x.max():.2f}")
+        G['Thigh' + a], G['Shin' + a], x = limb(P['Thigh' + a], foot, rot(kn, unit(np.array([out * (-1 if a == 'L' else 1), .25, 1.]))), .44, .44, True); G['Boot' + a] = qmul(yaw(th + f[:, 3]), qmul(unit(base['Boot' + a][1] * [1, 0, 1, 1]), pitch(f[:, 4]))); note.append(f"{'右' if a == 'L' else '左'}足 のび{x.max():.2f}")
 
 
 def build(rig, S, m):
