@@ -44,9 +44,9 @@
 - 達成と力つきたときの太鼓、鐘、下降音はすべて合成。旧合成音はゲームの従来の Web Audio 処理を使用。
 - editor/layers.mp3 は試聴画面の素材配分用。上記の音を分けたもので、ゲームは取得しない。各音を3成分に分け、2成分を連結して保存し、残りを完成音との差分で求める。初期値では完成音を直接再生する。
 
-### ゲームで鳴らす音（rich/ の88個）
+### ゲームで鳴らす音（rich/ の82個）
 
-2027-01-02 に作った。銃の撃つ音（pistol・rifle・shotgun）は、本物の銃の録音が芯。ほかに新しい外部音源は使っていない。
+2027-01-02 に作った。銃の撃つ音（pistol・rifle・shotgun）は、合成の銃声に本物の重機関銃の録音の胴を重ねたもの。ほかに新しい外部音源は使っていない。
 
 | ファイル | 元の録音（1本から必要な所だけ切り出し、左右なしの mp3 にした） |
 |:---|:---|
@@ -57,17 +57,21 @@
 
 入手元は Internet Archive の [SSE Library: GUNS](https://archive.org/details/SSE_Library_GUNS)（USC Optical Sound Effects Library、南カリフォルニア大学の映画用効果音）、[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)、2027-01-02 取得。
 
-- `make_guns.py`: 銃、弾・刀・拳の命中、爆発、光線、噴射、弓、力つきた音。撃つ音は、上の録音から1発ずつ切り出して重ね、古い録音に入っていない高い破裂と低い圧、機関部の金属、外の響きを足したもの。hit・heavy・lose には、このフォルダの同じ名前の音（上の表の CC0 素材が元）を重ねた。
-- `make_guard.py`: 大型の構えにはじかれた音（guard）と、構えが崩れる音（breach）。すべて合成。Codex が作成し、鉄の輪郭を足した。
+- `make_shots.py`: 銃を撃つ音（rifle・pistol・shotgun）。合成の銃声（base/）に、上の rec_heavy.mp3 の胴を重ねた。Codex が作成。ほかの rec_ の3つは、今は使っていない。
+- `make_hits.py`: 弾が当たった音（flesh・maul）と、大型の構えにはじかれた音（guard）。すべて合成。Codex が作成。
+- `make_guns.py`: 刀・拳の命中、爆発、光線、噴射、弓、力つきた音、てき弾の発射、銃の切りかえ。hit・heavy・lose には、このフォルダの同じ名前の音（上の表の CC0 素材が元）を重ねた。
+- `make_guard.py`: 構えが崩れる音（breach）。すべて合成。Codex が作成し、鉄の輪郭を足した。
 - `make_field.py`: 刀の振り、敵とボス、技、札、土蜘蛛。合成が中心で、刀・鎧・地面などには、このフォルダの音を遅くして重ねた。Codex が作成。
 
-もとの音（このフォルダの mp3）は、rich/ を作る素材と試聴ページのために残してある。消すと rich/ を作り直せない。
+もとの音（このフォルダと base/ の mp3）は、rich/ を作る素材と試聴ページのために残してある。消すと rich/ を作り直せない。
 
 ## 作り直す
 
 rich/ は numpy と FFmpeg だけで作れる。名前を付けると、その音だけ作り直す。
 
 ```sh
+python3 make_shots.py
+python3 make_hits.py
 python3 make_guns.py
 python3 make_guard.py
 python3 make_field.py

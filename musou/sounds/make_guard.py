@@ -1,23 +1,15 @@
-"""巨漢のガードと構え崩し。引数なしで全音、名前を並べるとその分だけ。"""
+"""構えが崩れる音（breach）。はじかれた音（guard）は make_hits.py"""
 import sys
 sys.dont_write_bytecode = True
 from synth import *
 import synth
 
 sounds = {
-    'guard_1': (401,.62,-8.),
-    'guard_2': (402,.56,-8.),
-    'guard_3': (403,.68,-8.),
-    'guard_4': (404,.60,-8.),
     'breach':  (405,1.32,-7.5),
 }
 
 # 打点ごとの胴の高さ、沈む速さ、鉄の厚み、はじく時刻、こすれの高さ
 hits = {
-    'guard_1': (221,102,.034,.061,.034,830),   # 正面
-    'guard_2': (240,139,.019,.037,.022,1430),  # 縁
-    'guard_3': (198,92,.023,.074,.061,610),    # 胸の奥
-    'guard_4': (209,119,.024,.048,.046,1120),  # 斜め
     'breach':  (238,91,.039,.055,.027,760),
 }
 
@@ -71,10 +63,10 @@ def make(name):
     synth.seed(k)
     t = clock(sec)
     x = strike(t,*hits[name])
-    low = dict(guard_1=1180,guard_2=1420,guard_3=1010,guard_4=1290,breach=1090)[name]
+    low = 1090
     x += anvil(t,0,low,1.7) + anvil(t,hits[name][4],low*.82,.75)
     x += .72*drive(drop(t,255,96,.03,.085,.001,.001),2.6)   # 体に来る圧
-    if name=='breach': x += .83*fracture(t) + anvil(t,.075,1240,2.1) + anvil(t,.165,980,1.3)
+    x += .83*fracture(t) + anvil(t,.075,1240,2.1) + anvil(t,.165,980,1.3)
     x = eq(x,('high',62,.7),('bell',170,.8,1.5),('bell',330,1.1,-2),('low',8500,.7))
     y = room(x,size=.76,length=.29,dark=1950,wet=.105)
     save(name,y,loud,fade=.05)

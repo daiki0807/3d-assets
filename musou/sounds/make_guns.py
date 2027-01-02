@@ -1,7 +1,7 @@
-"""銃・命中・爆発の音を作る。python3 make_guns.py（名前を付けると、その音だけ）
+"""命中・爆発などの音を作る。python3 make_guns.py（名前を付けると、その音だけ）
 
-銃声は、衝撃波（ほんの一瞬の鋭い山）・火薬の爆ぜ・胸に来る圧・機関部の金属・外の響きの5つを重ねる。
-命中は、骨と肉に食いこむ鈍い音。刀は、そこへもとの刃の音（CC0素材が元）を重ねる。"""
+命中は、骨と肉に食いこむ鈍い音。刀は、そこへもとの刃の音（CC0素材が元）を重ねる。
+銃を撃つ音は make_shots.py、弾が当たった音と構えにはじかれた音は make_hits.py。"""
 import sys
 import synth
 from synth import *
@@ -13,6 +13,11 @@ def sound(*names):
         for i, n in enumerate(names): MADE[n] = (f, i)
         return f
     return add
+
+
+def hold(*names):
+    # ほかのファイルで作る音。種が並びで決まるので、場所だけ残す（消すと、あとの音が変わる）
+    MADE.update({n: (None, 0) for n in names})
 
 
 def bang(t, big, pitch=1., at=0.):
@@ -54,40 +59,13 @@ def shot(name, at, tail, hold, t, speed=1.):
     m = np.clip((t - hold) / .018, 0, 1); return (out[0] * np.sqrt(1 - m) + out[1] * np.sqrt(m)) * np.minimum(1, t / .0006)
 
 
-def real(r, t, low, top=150., bottom=60., high=1.5, slide=.022, tau=.06):
-    """録音に、古くて入っていない所だけを足す。いちばん高い破裂と、体に来る低い圧。録音の強さの動きに合わせるので、なじむ"""
-    n = int(.003 * SR); e = unit(np.sqrt(np.maximum(np.convolve(r * r, np.ones(n) / n, 'same'), 0)))
-    air = unit(band(white(t), 4200, 13500) * e ** 1.5 * np.exp(-t / .04)); crack = burst(t, 1700, 11000, .007, 0, .0001)
-    return drive(eq(r, ('lowshelf', 230, .7, 5), ('bell', 2600, .7, 5)), 1.8) + high * air + .85 * crack + low * drive(drop(t, top, bottom, slide, tau), 2.4)
+hold('pistol_1', 'pistol_2', 'pistol_3', 'pistol_4')   # make_shots.py で作る
 
 
-def field(x, wet=.2, length=.55): return room(eq(x, ('high', 38, .7), ('bell', 320, .9, -2.5), ('highshelf', 5500, .7, 6)), 2., length, 4200, wet, .4)
+hold('rifle_1', 'rifle_2', 'rifle_3', 'rifle_4', 'rifle_5', 'rifle_6')   # make_shots.py で作る
 
 
-@sound('pistol_1', 'pistol_2', 'pistol_3', 'pistol_4')
-def pistol(i):
-    """二丁拳銃。本物の連射の1発に、大きな拳銃の録音を重ねる。1・2 が右手、3・4 が左手（少し高い）"""
-    t = clock(.6); p = (.97, 1.01, 1.07, 1.11)[i]; a = shot('rec_light', (.866, 1.122, 1.211, .547)[i], 1.391, .082, t, p); b = shot('rec_pistol', .104, .104, .5, t, p * 1.04)
-    return field(real(a + .55 * b * np.exp(-t / .12), t, .85, 170 * p, 68 * p) + steel(t, .045, 1., .2), .18, .45), -11.
-
-
-@sound('rifle_1', 'rifle_2', 'rifle_3', 'rifle_4', 'rifle_5', 'rifle_6')
-def rifle(i):
-    """KESTREL の連写。本物の機関銃2つ（軽いもの・大型）の録音を重ねる。1発ごとに、録音の別の1発を使う"""
-    t = clock(.72); p = (.96, .99, 1.02, .97, 1.01, .95)[i]; a = shot('rec_light', (.866, 1.038, 1.211, .052, .954, .547)[i], 1.391, .082, t, p); b = shot('rec_heavy', (.138, 1.168, 1.563, 2.07, 1.812, 1.301)[i], 2.603, .115, t, p)
-    x = real(a, t, 1., 150 * p, 62 * p) + .62 * real(b, t, .7, 130 * p, 54 * p, .2)
-    return field(x + steel(t, .052, 1.1, .22) + steel(t, .078, .8, .14), .22, .6), -10.5
-
-
-@sound('shotgun_1', 'shotgun_2')
-def shotgun(i):
-    """ショットガン。本物の大きな銃声の録音に、2段の圧と長い響き。そのあと、排莢の「ガシャッ、コン」"""
-    t = clock(1.25); p = (.9, .97)[i]; r = shot('rec_shotgun', .036, .036, .9, t, p)
-    dry = real(r, t, 1.1, 150 * p, 48, 2., .03, .11) + .45 * bang(t, 2.1, p * .9) + .4 * bang(t, 1.6, p * .7, .011) + .6 * burst(t, 260, 1900, .11, .01, .006)
-    far = room(crisp(dry, -3, 3), 2.4, .95, 2800, .36, .6); pump = np.zeros(len(t))
-    for at, q, k in ((.285, .78, .34), (.305, 1.05, .22), (.425, .92, .42), (.440, .66, .30)): pump += steel(t, at, q, k) + .5 * k * drop(t, 240 * q, 130 * q, .01, .02, at)
-    slide = band(white(t), 900, 4200) * shape(t, (0, 0), (.28, 0), (.30, .05), (.40, .035), (.44, 0))
-    return far + room(pump + slide, .5, .2, 4000, .2)[:, :] * .8, -7.
+hold('shotgun_1', 'shotgun_2')   # make_shots.py で作る
 
 
 @sound('launch')
@@ -150,18 +128,10 @@ def meat(t, k=1., pitch=1.):
     return .85 * thud + 1.25 * slap + .9 * crush + 1.25 * wet + 1.1 * bone + .32 * grains(t, int(9 * k), .03, .17 * k, 700, 3200, .004, 1.5)
 
 
-@sound('flesh_1', 'flesh_2', 'flesh_3', 'flesh_4', 'flesh_5')
-def flesh(i):
-    """弾が当たる。先に「ビシッ」、すぐ「ドスッ」"""
-    t = clock(.36); p = (1., .9, 1.08, .84, .96)[i]; dry = meat(t, .9, p) + 1. * burst(t, 1900, 8500, .006)
-    return room(eq(body(dry, -5, 0), ('bell', 1900, .7, 5), ('highshelf', 4000, .7, 5)), .7, .2, 4200, .16), -11.
+hold('flesh_1', 'flesh_2', 'flesh_3', 'flesh_4', 'flesh_5')   # make_hits.py で作る
 
 
-@sound('maul_1', 'maul_2', 'maul_3')
-def maul(i):
-    """散弾・強い弾。何発もが一度に食いこみ、体ごと吹きとばす"""
-    t = clock(.6); p = (.84, .76, .9)[i]; dry = meat(t, 1.5, p) + .6 * later(meat(t, 1., p * 1.15), .009) + .45 * later(meat(t, 1.1, p * .93), .021) + .55 * drive(drop(t, 145 * p, 56, .035, .11), 2.4) + 1.1 * burst(t, 1200, 7500, .012)
-    return room(eq(body(dry, -4, 0), ('bell', 1900, .7, 5), ('highshelf', 4000, .7, 4)), 1.1, .35, 3200, .22), -8.5
+hold('maul_1', 'maul_2', 'maul_3')   # make_hits.py で作る
 
 
 @sound('hit_1', 'hit_2', 'hit_3', 'hit_4')
@@ -203,6 +173,6 @@ def lose(i):
 
 if __name__ == '__main__':
     for k, (name, (make, i)) in enumerate(MADE.items()):
-        if len(sys.argv) > 1 and name not in sys.argv[1:]: continue
+        if make is None or len(sys.argv) > 1 and name not in sys.argv[1:]: continue
         # 種は並びで決まる。あとから足した音は 900 番台にして、ほかの音が変わらないようにする
         seed(900 + i if name in ('rifle_5', 'rifle_6') else 500 + k - 2 * (k > 7)); x, loud = make(i); save(name, x, loud)
