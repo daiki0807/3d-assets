@@ -8,15 +8,15 @@ export const bank = {
 };
 export const files = Object.entries(bank).flatMap(([key,[,n]]) =>
   Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
-// ゲームで鳴らす音（sounds/rich/ の中。数は、同じ音の変化の数）。sounds/make_guns.py と make_field.py で作る。上の bank は、試聴ページ（sounds/preview.html）と、rich を作る素材に使う
+// ゲームで鳴らす音（sounds/rich/ の中。数は、同じ音の変化の数）。sounds/make_guns.py・make_guard.py・make_field.py で作る。上の bank は、試聴ページ（sounds/preview.html）と、rich を作る素材に使う
 export const rich = {
-  pistol:4, rifle:4, shotgun:2, launch:1, boom:2, beam:1, jet:1, swap:2, bow:2, flesh:5, maul:3, hit:4, heavy:2, fist:3, punch:2,
-  cut1:2, cut2:2, spin:1, dash:1, rise:1, air:1, blaze:1, charge:1, slam:1, dodge:1, hurt:2, guard:2, breach:1, leap:1, roar:1, pound:1,
+  pistol:4, rifle:6, shotgun:2, launch:1, boom:2, beam:1, jet:1, swap:2, bow:2, flesh:5, maul:3, hit:4, heavy:2, fist:3, punch:2,
+  cut1:2, cut2:2, spin:1, dash:1, rise:1, air:1, blaze:1, charge:1, slam:1, dodge:1, hurt:2, guard:4, breach:1, leap:1, roar:1, pound:1,
   knell:1, howl:1, gale:2, ghost:1, fall:1, gust:1, draw:1, storm:1, thunder:1, still:1, snap:1, pop:3, glint:1, deal:1, take:1, bump:1,
   lose:1, silk:1, splat:1, screech:1, stab:1, skitter:1, sink:1
 };
 const richFiles = Object.entries(rich).flatMap(([key,n]) => Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
-const CHOKE = ['pistol','rifle']; // 連射する音。次の1発が鳴ったら、前の響きを下げて、1発ずつ聞こえるようにする
+const GUNS = ['pistol','rifle'], CHOKE = {pistol:.42, rifle:.42, guard:.16}; // 続けて鳴る音。次の1発が鳴ったら、前の響きをこの割合まで下げて、1発ずつ聞こえるようにする（下げすぎると、胴の鳴りが切れて軽くなる）
 const HITS = ['hit','heavy','flesh','maul','fist'], VOICES = 26; // VOICES: 同時に鳴らす数。こえたら古い音から消す
 // 曲。左右つきのまま鳴らす。felled はボスにとどめを刺した瞬間、triumph は勝利（sounds/make_music.py で作る）
 export const tunes = {felled:.9, triumph:.95};
@@ -192,8 +192,8 @@ export function createSound(options={}) {
       f.gain.value=db; f.Q.value=.95; chain=chain.connect(f);
     }
     chain=chain.connect(g);
-    if(key==='flesh'||key==='maul') for(const k of CHOKE) if(tails[k]) tails[k].gain.setTargetAtTime(tails[k].gain.value*.35,t,.008); // 命中が銃声にうもれないよう、銃の響きをゆずらせる
-    if(!plain && CHOKE.includes(key)) { const was=tails[key]; if(was) was.gain.setTargetAtTime(was.gain.value*.18,now,.018); tails[key]=g; }
+    if(key==='flesh'||key==='maul') for(const k of GUNS) if(tails[k]) tails[k].gain.setTargetAtTime(tails[k].gain.value*.72,t+.02,.02); // 命中が銃声にうもれないよう、銃の響きをゆずらせる
+    if(!plain && CHOKE[key]) { const was=tails[key]; if(was) was.gain.setTargetAtTime(was.gain.value*CHOKE[key],now,.018); tails[key]=g; }
     if(pan && c.createStereoPanner) { const p=c.createStereoPanner(); p.pan.value=pan; chain=chain.connect(p); }
     chain.connect(bus);
     track(src);src.start(t); return true;

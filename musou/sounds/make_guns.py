@@ -41,29 +41,53 @@ def steel(t, at, pitch=1., k=1.):
     return k * (modes(t, f, [.022, .018, .015, .011, .008, .006], at, [.8, 1, .9, .7, .5, .3]) + .7 * burst(t, 900, 6500, .004, at))
 
 
+TAPE = {}
+
+
+def shot(name, at, tail, hold, t, speed=1.):
+    """本物の録音（rec_*.mp3）から1発を切り出す。hold 秒より後ろは、連射の最後の1発（tail 秒）の余韻につなぐ"""
+    if name not in TAPE: TAPE[name] = take(name)
+    x = TAPE[name]; out = []
+    for s in (at, tail):
+        a = int((s - .008) * SR); w = np.abs(x[max(a, 0):a + int(.03 * SR)]); a = max(a, 0) + int(np.argmax(w > .4 * w.max())) - int(.0012 * SR)
+        y = np.interp(a + t * speed * SR, np.arange(len(x)), x, left=0, right=0); out.append(y / np.abs(y[:int(.06 * SR)]).max())
+    m = np.clip((t - hold) / .018, 0, 1); return (out[0] * np.sqrt(1 - m) + out[1] * np.sqrt(m)) * np.minimum(1, t / .0006)
+
+
+def real(r, t, low, top=150., bottom=60., high=1.5, slide=.022, tau=.06):
+    """録音に、古くて入っていない所だけを足す。いちばん高い破裂と、体に来る低い圧。録音の強さの動きに合わせるので、なじむ"""
+    n = int(.003 * SR); e = unit(np.sqrt(np.maximum(np.convolve(r * r, np.ones(n) / n, 'same'), 0)))
+    air = unit(band(white(t), 4200, 13500) * e ** 1.5 * np.exp(-t / .04)); crack = burst(t, 1700, 11000, .007, 0, .0001)
+    return drive(eq(r, ('lowshelf', 230, .7, 5), ('bell', 2600, .7, 5)), 1.8) + high * air + .85 * crack + low * drive(drop(t, top, bottom, slide, tau), 2.4)
+
+
+def field(x, wet=.2, length=.55): return room(eq(x, ('high', 38, .7), ('bell', 320, .9, -2.5), ('highshelf', 5500, .7, 6)), 2., length, 4200, wet, .4)
+
+
 @sound('pistol_1', 'pistol_2', 'pistol_3', 'pistol_4')
 def pistol(i):
-    """二丁拳銃。1・2 が右手、3・4 が左手（少し高い）。1秒に何発も続くので、尾は短く"""
-    t = clock(.62); p = (.94, 1., 1.07, 1.13)[i]; dry = bang(t, 1.05, p) + steel(t, .034, 1.1, .20) + steel(t, .071, .86, .26)
-    return room(crisp(dry), 1.5, .42, 3600, .26, .5), -12.5
+    """二丁拳銃。本物の連射の1発に、大きな拳銃の録音を重ねる。1・2 が右手、3・4 が左手（少し高い）"""
+    t = clock(.6); p = (.97, 1.01, 1.07, 1.11)[i]; a = shot('rec_light', (.866, 1.122, 1.211, .547)[i], 1.391, .082, t, p); b = shot('rec_pistol', .104, .104, .5, t, p * 1.04)
+    return field(real(a + .55 * b * np.exp(-t / .12), t, .85, 170 * p, 68 * p) + steel(t, .045, 1., .2), .18, .45), -11.
 
 
-@sound('rifle_1', 'rifle_2', 'rifle_3', 'rifle_4')
+@sound('rifle_1', 'rifle_2', 'rifle_3', 'rifle_4', 'rifle_5', 'rifle_6')
 def rifle(i):
-    """KESTREL の連写。鋭く、胴は太く。連なっても濁らないよう、響きはひかえめ"""
-    t = clock(.5); p = (.9, .95, 1., 1.05)[i]; dry = bang(t, .92, p) + .5 * burst(t, 600, 3200, .018, .004) + steel(t, .028, 1.25, .22)
-    return room(crisp(dry), 1.2, .32, 3800, .22, .45), -13.
+    """KESTREL の連写。本物の機関銃2つ（軽いもの・大型）の録音を重ねる。1発ごとに、録音の別の1発を使う"""
+    t = clock(.72); p = (.96, .99, 1.02, .97, 1.01, .95)[i]; a = shot('rec_light', (.866, 1.038, 1.211, .052, .954, .547)[i], 1.391, .082, t, p); b = shot('rec_heavy', (.138, 1.168, 1.563, 2.07, 1.812, 1.301)[i], 2.603, .115, t, p)
+    x = real(a, t, 1., 150 * p, 62 * p) + .62 * real(b, t, .7, 130 * p, 54 * p, .2)
+    return field(x + steel(t, .052, 1.1, .22) + steel(t, .078, .8, .14), .22, .6), -10.5
 
 
 @sound('shotgun_1', 'shotgun_2')
 def shotgun(i):
-    """ショットガン。2段の圧と長い響き、そのあと、排莢の「ガシャッ、コン」"""
-    t = clock(1.25); p = (.86, .93)[i]
-    dry = bang(t, 2.1, p) + .5 * bang(t, 1.6, p * .8, .011) + .5 * drive(drop(t, 130, 50, .05, .15), 2.5) + .8 * burst(t, 260, 1900, .11, .01, .006)
-    far = room(crisp(dry, -4, 4), 2.4, .95, 2800, .42, .6); pump = np.zeros(len(t))
+    """ショットガン。本物の大きな銃声の録音に、2段の圧と長い響き。そのあと、排莢の「ガシャッ、コン」"""
+    t = clock(1.25); p = (.9, .97)[i]; r = shot('rec_shotgun', .036, .036, .9, t, p)
+    dry = real(r, t, 1.1, 150 * p, 48, 2., .03, .11) + .45 * bang(t, 2.1, p * .9) + .4 * bang(t, 1.6, p * .7, .011) + .6 * burst(t, 260, 1900, .11, .01, .006)
+    far = room(crisp(dry, -3, 3), 2.4, .95, 2800, .36, .6); pump = np.zeros(len(t))
     for at, q, k in ((.285, .78, .34), (.305, 1.05, .22), (.425, .92, .42), (.440, .66, .30)): pump += steel(t, at, q, k) + .5 * k * drop(t, 240 * q, 130 * q, .01, .02, at)
     slide = band(white(t), 900, 4200) * shape(t, (0, 0), (.28, 0), (.30, .05), (.40, .035), (.44, 0))
-    return far + room(pump + slide, .5, .2, 4000, .2)[:, :] * .8, -7.5
+    return far + room(pump + slide, .5, .2, 4000, .2)[:, :] * .8, -7.
 
 
 @sound('launch')
@@ -180,4 +204,5 @@ def lose(i):
 if __name__ == '__main__':
     for k, (name, (make, i)) in enumerate(MADE.items()):
         if len(sys.argv) > 1 and name not in sys.argv[1:]: continue
-        seed(500 + k); x, loud = make(i); save(name, x, loud)
+        # 種は並びで決まる。あとから足した音は 900 番台にして、ほかの音が変わらないようにする
+        seed(900 + i if name in ('rifle_5', 'rifle_6') else 500 + k - 2 * (k > 7)); x, loud = make(i); save(name, x, loud)

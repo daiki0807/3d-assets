@@ -20,8 +20,6 @@ group(110,1.6,-16,'charge')
 group(111,2.6,-8,'slam')
 group(112,.4,-18,'dodge')
 group(113,.5,-12,'hurt_1 hurt_2')
-group(115,.6,-11,'guard_1 guard_2')
-group(117,1.2,-9,'breach')
 group(118,1.2,-17,'leap')
 group(119,1.4,-14,'roar')
 group(120,1.6,-7,'pound')
@@ -174,18 +172,14 @@ def make(name):
         x = body(t,0,f,.074)+.83*burst(t,280,3200,.029)+.51*source(t,name,.73)
         x += .72*wind(t,315,1100)*swell(t,.119,.045)+.28*dust(t,.018,.19,9,460,2300)
         wet = .09; dark = 1600
-    elif name.startswith('guard') or name in ('breach','fall'):
-        f = {115:322,116:273,117:215,126:158}[k]
+    elif name=='fall':
+        f = 158
         x = body(t,0,f*.79,.122)+.86*source(t,name,.8)+burst(t,1050,8400,.033)
         x += .69*ring(t,.003,f*4.2,.16,(1,1.024,1.78,2.54,3.21))
         x += .87*ring(t,0,f,.24,(1,1.017,2.53,4.78,7.49,11.6))
-        x += .53*dust(t,.012,sec*.69,12 if sec<1 else 38,630,7200,.012)
-        if name=='breach':
-            x += .84*burst(t,360,4600,.154,.04)+.69*body(t,.081,169,.21)
-            for a in (.054,.13,.22,.38): x += .48*ring(t,a,rand(470,960),.16)
-        if name=='fall':
-            for a,f,g in [(.18,320,.64),(.39,212,.92),(.61,151,1.14),(.91,270,.49),(1.18,190,.33)]:
-                x += g*(body(t,a,f,.125)+.68*ring(t,a,2.9*f,.18)+burst(t,360,3900,.06,a))
+        x += .53*dust(t,.012,sec*.69,38,630,7200,.012)
+        for a,f,g in [(.18,320,.64),(.39,212,.92),(.61,151,1.14),(.91,270,.49),(1.18,190,.33)]:
+            x += g*(body(t,a,f,.125)+.68*ring(t,a,2.9*f,.18)+burst(t,360,3900,.06,a))
     elif name=='leap':
         x = .6*creak(t,.396)+sweep(t,.56,.071,282)+.82*body(t,.98,190,.085)
         x += .53*source(t,name,1)+.79*burst(t,310,3300,.038,.98)
