@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/:dir/blender/:file(.+\\.blend1?)",
+      "destination": "https://raw.githubusercontent.com/daiki0807/3d-assets/main/:dir/blender/:file",
+      "permanent": false
+    }
+  ]
+}

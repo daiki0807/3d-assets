@@ -45,6 +45,10 @@ Blender + Three.js で制作した **3Dアセット統合コレクション（�
 
 **[KAGERO 無双（試作）で遊ぶ](musou/)** ｜ [操作と中身](musou/README.md)
 
+## 編集用データ（`.blend`）の置き場所
+
+`.blend` と `.blend1` は、このリポジトリの各フォルダの `blender/` にあります。公開サイトの容量を減らすため、サイトには載せていません（`.vercelignore`）。サイトの前のURLを開くと、GitHub の同じファイルへ移ります（`vercel.json`）。
+
 ## 収録パック一覧
 
 ファイル名や寸法などの詳細は、各フォルダの README（[city](city/README.md) / [nature](nature/README.md) / [mountain](mountain/README.md) / [rocks](rocks/README.md) / [river](river/README.md) / [itako-ritual](itako-ritual/README.md) / [vehicles](vehicles/README.md) / [street](street/README.md)）にあります。
