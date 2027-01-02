@@ -58,7 +58,7 @@ export function createTwin(scene, hero, horde, fx, sound, act) {
   function shoot(h, shot, to, yaw) {
     bore(h); if (to) { b.set(to.pos.x - p.x, 0, to.pos.z - p.z); if (b.length() > .5) d.set(b.x, tall(to) - p.y, b.z).normalize(); else d.set(to.pos.x - hero.pos.x, 0, to.pos.z - hero.pos.z).normalize(); } else if (yaw !== undefined) d.set(Math.sin(yaw), -.02, Math.cos(yaw));
     const k = shot.spread; d.x += (Math.random() - .5) * 2 * k; d.y += (Math.random() - .5) * k; d.z += (Math.random() - .5) * 2 * k; api.add({ p: p.clone(), v: d.clone().normalize().multiplyScalar(shot.speed), shot, left: shot.pierce, life: shot.range / shot.speed, big: .72, to: shot.seek ? to : undefined });
-    h.lit = 1; h.spin = Math.random() * 3; h.flash.scale.set(.55, .55, .5 + Math.random() * .3); power = 11; lamp.position.copy(p); sound.pistol(h.i); act.shake(.07, true);
+    h.lit = 1; h.spin = Math.random() * 3; h.flash.scale.set(.55, .55, .5 + Math.random() * .3); power = 11; lamp.position.copy(p); sound.pistol(h.i); act.shake(.03, true);
   }
   api.select = () => {};
   /** 撃つ。shot は heroes.js の表 */
@@ -85,7 +85,7 @@ export function createTwin(scene, hero, horde, fx, sound, act) {
   /** 銃身の向き d から off 以内で、いちばんねらいやすい敵 */
   function ahead(list, wide) { let best = 99, mark = null; for (const z of list) { const off = Math.abs(angleTo(Math.atan2(d.x, d.z), Math.atan2(z.pos.x - hero.pos.x, z.pos.z - hero.pos.z))), s = off * 3 + z.pos.distanceTo(hero.pos) * .2; if (off < wide && s < best) { best = s; mark = z; } } return mark; }
   /** 型の途中の1発。銃を向けた先に敵がいれば、その敵へ。いなければ、銃身の向きへ水平に */
-  function point(m, h) { bend(); bore(h); h.mark = null; const to = ahead(horde.all.filter(z => live(z) && !api.lying(z) && z.pos.distanceTo(hero.pos) < m.shot.range), .5); shoot(h, m.shot, to, Math.atan2(d.x, d.z)); act.shake(.1, true); }
+  function point(m, h) { bend(); bore(h); h.mark = null; const to = ahead(horde.all.filter(z => live(z) && !api.lying(z) && z.pos.distanceTo(hero.pos) < m.shot.range), .5); shoot(h, m.shot, to, Math.atan2(d.x, d.z)); }
   /** 2本の光線。銃の向きにそって出し、前のコマから通ったところにいる敵へ、1本につき1回ずつ当てる */
   function sweep(dt) {
     const t = hero.moves.special, on = hero.move === 'special' && hero.clock >= t.loose && hero.clock < t.shot.until; glare.value += ((on ? 1 : 0) - glare.value) * (1 - Math.exp(-dt * (on ? 40 : 16))); const seen = glare.value > .02; let n = 0, kill = 0; burnt += on ? dt * 50 : 0;

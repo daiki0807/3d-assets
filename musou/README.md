@@ -88,6 +88,8 @@
 
 AETHER・GRAVIS・KESTREL・AXION は、動きのつなぎ目、走り出しと止まり、向き直りをなめらかにしています（`js/heroes.js` の `smooth: true`。中身は `js/hero.js` の `createSmooth`）。ほかの主人公にも、同じ1語を書けば効きますが、KAGERO と HAYATE では試していません。
 
+AXION の3連の型では、当たった瞬間に時間を止めません（止めるとカクついて見えるため）。回し蹴りが入ったときだけ、0.24秒かけてなめらかにゆるめます（`js/main.js` の `game.ease`）。
+
 AXION は、撃ちながら動くと腰から下だけが進む向きへ向き、上半身は敵を向いたまま残ります（`js/heroes.js` の `waist: true` と、足の速さの基準 `pace`。モデルの側に、みぞおちから下の動き `Stride0`〜`Stride7` が要ります）。
 
 ### 軽さ（スマホ）

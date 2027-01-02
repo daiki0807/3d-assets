@@ -65,7 +65,7 @@ function loose() {
   if (shot.rain) { sound.storm(); game.flash = .7; game.shake = .9; game.stop = .08; fx.ring(hero.pos, 5); } else { sound.shot(shot.count > 1); game.shake = Math.max(game.shake, shot.count > 1 ? .35 : .12); fx.spark(bow.nock().addScaledVector(dir, .7), shot.count > 1 ? 8 : 3); }
 }
 /** 矢が当たった。降る矢（必殺技）では、ゲージはたまらない */
-function pierced(n, kill, strong, gain) { tally(n, kill); hero.gauge = Math.min(100, hero.gauge + gain); sound.hit(n, strong ? 'spin' : 'cut1'); if (hero.kit.gun) { game.shake = Math.min(.6, game.shake + .03 + n * .01); if (strong) game.stop = Math.max(game.stop, .02); return; } game.stop = Math.max(game.stop, strong ? .03 : .018); game.shake = Math.min(.8, game.shake + (strong ? .16 : .08) + n * .02); }
+function pierced(n, kill, strong, gain) { tally(n, kill); hero.gauge = Math.min(100, hero.gauge + gain); sound.hit(n, strong ? 'spin' : 'cut1'); if (hero.kit.gun) { game.shake = Math.min(.6, game.shake + (.03 + n * .01) * (hero.kit.twin ? .5 : 1)); if (strong && !hero.moves[hero.move]?.kata) game.stop = Math.max(game.stop, .02); return; } game.stop = Math.max(game.stop, strong ? .03 : .018); game.shake = Math.min(.8, game.shake + (strong ? .16 : .08) + n * .02); }
 /** KESTREL の銃から画面へ。blast はてき弾と光線が当たったとき（光線ではゲージをためない） */
 const gunAct = { hit: pierced, blast(n, kill, gain) { tally(n, kill); if (gain) hero.gauge = Math.min(100, hero.gauge + n * 1.5 + kill * 2); sound.hit(n, gain ? 'dash' : 'special'); game.stop = Math.max(game.stop, gain ? .05 : .02); }, shake(k, add) { game.shake = add ? Math.min(.35, game.shake + k) : Math.max(game.shake, k); }, touch(at, r) { lanterns.hit(at, r); } };
 /** 灯ろうと札の爆発。光の色は主人公によらない */
@@ -114,6 +114,7 @@ function swing(name) {
   }
   if (stopped) { if (!m.through && !m.sweep) hero.pos.addScaledVector(dir, -.3); game.stop = Math.max(game.stop, .05); game.shake = Math.min(1, game.shake + .3); }  // はじかれて、少し押しもどされる
   if (!n) return; tally(n, kill); hero.gauge = Math.min(100, hero.gauge + n * 2.5 + kill * 2); sound.hit(n, hero.move); if (m.blow && hero.move !== 'rise' && !(game.said > 0)) { const w = words(), z = [...hero.struck].at(-1); game.said = .35; comic.say(oneOf(w.hit), w.ink, z.pos, .8 + Math.min(.6, n * .1)); game.zoom = Math.max(game.zoom, 3); }
+  if (m.kata) { if (m.blow && hero.struck.size === n) game.ease = .24; game.shake = Math.min(.5, game.shake + (m.blow ? .2 : .08)); return; }  // 体術は止めず、蹴りが入った瞬間だけ、なめらかに時間をゆるめる
   const more = m.sweep && hero.struck.size > n; game.stop = Math.max(game.stop, m.through || more ? .022 : Math.min(.11, .045 + n * .008 + (m.blow ? .02 : 0))); game.shake = Math.min(1, game.shake + .25 + n * .05);
 }
 /** own: 札や灯ろうの爆発。炎の輪の札では数えない */
@@ -233,7 +234,7 @@ function dangle(dt) { const o = boss.hold; if (o) { hero.pos.copy(o.at).y -= .9;
 /** dt 秒だけ進める */
 function update(dt) {
   if (boons.open) return;  // 札を選ぶ間は止まる
-  time += dt; game.stop -= dt; const real = dt; if ((game.slow -= real) > 0) dt *= .3; if (game.stop > 0) dt *= .06; const want = input.poll(real); if (game.phase === 'play') { game.time += dt; game.comboT -= dt * flow.world(); if (game.comboT <= 0) game.combo = 0; }
+  time += dt; game.stop -= dt; const real = dt; if ((game.slow -= real) > 0) dt *= .3; if (game.stop > 0) dt *= .06; if (game.ease > 0) { dt *= 1 - .6 * Math.sin(Math.PI * game.ease / .24); game.ease -= real; } const want = input.poll(real); if (game.phase === 'play') { game.time += dt; game.comboT -= dt * flow.world(); if (game.comboT <= 0) game.combo = 0; }
   if (game.stop > 0) { held.attack ||= want.attack; held.special ||= want.special; held.dodge ||= want.dodge; held.rise ||= want.rise; held.swap ||= want.swap; want.attack = want.special = want.dodge = want.rise = want.swap = false; } else for (const k in held) { want[k] ||= held[k]; held[k] = false; }
   const press = [want.tap, want.dodge, want.special, want.rise].filter(Boolean).length; if (boss.hold) { boss.hold.struggle += press; Object.assign(want, { x: 0, z: 0, attack: false, tap: false, special: false, dodge: false, rise: false, swap: false }); } else { const k = boons.swift() * (boss.mire ?? 1); want.x *= k; want.z *= k; if (game.drop) Object.assign(want, { x: 0, z: 0, attack: false, tap: false, special: false, dodge: false, rise: false, swap: false }); }
   spot.copy(hero.pos); if (game.shove.lengthSq() > .05) { hero.pos.addScaledVector(game.shove, dt); game.shove.multiplyScalar(Math.exp(-dt * 5)); }

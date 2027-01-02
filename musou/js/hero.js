@@ -25,11 +25,11 @@ export function createHero(scene, gltf, kit) {
   const arrow = kit.blade || kit.gun ? null : root.getObjectByName('Arrow');  // 放った矢は bow.js が飛ばすので、モデルの矢はかくす
   /** 刀の向き（上から見た角度）と、前のコマから回った角度 */
   const track = () => { if (!hand) return; hand.updateWorldMatrix(true, false); a0.copy(grip).applyMatrix4(hand.matrixWorld); a1.copy(tip).applyMatrix4(hand.matrixWorld); const a = Math.atan2(a1.x - a0.x, a1.z - a0.z); h.swept = angleTo(h.blade, a); h.blade = a; };
-  function play(n, fade = .12, rate = 1) { const a = acts[n], p = acts[now]; if (n === now && !MOVES[n]) { a.timeScale = rate; return; } a.reset(); a.timeScale = rate; a.play(); if (p && p !== a) { if (smooth) p.stop(); else a.crossFadeFrom(p, fade); } if (smooth && now) smooth.cut(fade); now = n; }
+  function play(n, fade = .12, rate = 1) { const a = acts[n], p = acts[now]; if (n === now && !MOVES[n]) { a.timeScale = rate; return; } a.reset(); a.timeScale = rate; a.play(); if (p && p !== a) { if (smooth) p.stop(); else a.crossFadeFrom(p, fade); } if (smooth && now) smooth.cut(fade, MOVES[n]?.kata || MOVES[now]?.kata ? 22 : 9); now = n; }
   function start(n, aim, fade) { if (n === 'cut1' && h.gun) n = 'shell'; const m = MOVES[n]; if (legs) m.walk ? legs.start() : legs.stop(); h.move = n; h.clock = m.from; h.struck.clear(); h.queue = null; h.swingId++; h.yaw = aim(h.yaw, m); play(n, fade ?? m.fade ?? .07, 0); }
   /** 撃ちながら歩く。引き金を引いている間、体をねらう敵へ向けたまま、好きな向きへ動ける */
   function shoot(dt, want, aim, len, to) {
-    const m = MOVES[h.move], was = h.clock, foe = want.attack && h.kata <= 0 ? h.close?.(want) : undefined; if (foe !== undefined) { start('kata1', () => foe, .1); return; }
+    const m = MOVES[h.move], was = h.clock, foe = want.attack && h.kata <= 0 ? h.close?.(want) : undefined; if (foe !== undefined) { start('kata1', () => foe, .17); return; }
     h.fired += dt; h.clock += dt * m.rate; if (want.attack) h.trigger = .09; else h.trigger -= dt;
     const goal = aim(h.yaw, m); h.yaw += angleTo(h.yaw, goal === h.yaw && len > .1 ? to : goal) * (1 - Math.exp(-dt * 20));
     a0.set(want.x, 0, want.z).multiplyScalar(WALK * m.walk); pace.lerp(a0, 1 - Math.exp(-dt * 12)); h.pos.addScaledVector(pace, dt); legs.walk(pace, h.yaw, dt, h.clock);
@@ -60,7 +60,7 @@ export function createHero(scene, gltf, kit) {
       const m = MOVES[h.move], was = h.clock, track = source[m.clip].path; h.clock = Math.min(m.to, was + dt * m.rate); if (m.steer && was < m.steer && len > .1) h.yaw += angleTo(h.yaw, to) * (1 - Math.exp(-dt * 6));
       const d = (step(track, at(m, h.clock)) - step(track, at(m, was))) * (m.lunge ?? 1.5); h.pos.x += Math.sin(h.yaw) * d; h.pos.z += Math.cos(h.yaw) * d; if (h.clock >= m.hit[0] && was <= m.hit[1]) live = h.move; h.landed = m.impact > was && m.impact <= h.clock; h.loosed = m.loose > was && m.loose <= h.clock ? h.move : '';
       acts[h.move].time = at(m, h.clock) - at(m, m.from);
-      const late = h.clock > (m.until ?? 9); if (m.kata && h.queue === 'next' && h.clock >= m.chain) { const foe = m.next === 'cut1' ? undefined : h.close?.(want, m.flow); if (foe === undefined) { h.kata = .9; h.fired = 1; start('cut1', aim, .16); } else start(m.next, () => foe, .1); live = null; } else if (h.queue === 'rise' ? h.clock > struck(m) : h.queue && h.clock >= (late ? m.free : m.chain)) { if (len > .1) h.yaw = to; start(h.queue === 'rise' ? 'rise' : late ? 'cut1' : m.next, aim, h.move === 'spin' || h.move === 'dash' ? .13 : undefined); live = null; } else if (h.clock >= (m.free ?? m.chain + .04) && len > .1 || h.clock >= m.to) { h.move = null; play(len > .1 ? 'Run' : 'Idle', .2); }
+      const late = h.clock > (m.until ?? 9); if (m.kata && h.queue === 'next' && h.clock >= m.chain) { const foe = m.next === 'cut1' ? undefined : h.close?.(want, m.flow); if (foe === undefined) { h.kata = .9; h.fired = 1; start('cut1', aim, .28); } else start(m.next, () => foe, .17); live = null; } else if (h.queue === 'rise' ? h.clock > struck(m) : h.queue && h.clock >= (late ? m.free : m.chain)) { if (len > .1) h.yaw = to; start(h.queue === 'rise' ? 'rise' : late ? 'cut1' : m.next, aim, h.move === 'spin' || h.move === 'dash' ? .13 : undefined); live = null; } else if (h.clock >= (m.free ?? m.chain + .04) && len > .1 || h.clock >= m.to) { h.move = null; play(len > .1 ? 'Run' : 'Idle', .2); }
       if (smooth) { pace.multiplyScalar(Math.exp(-dt * 18)); h.pos.addScaledVector(pace, dt); if (!h.move && len > .1) pace.set(want.x, 0, want.z).multiplyScalar(WALK * .45); }
     } else if (smooth) {  // 走り出しと止まりに、加速と減速をつける。足の速さも合わせるので、足がすべらない
       const on = len > .1; a0.set(want.x, 0, want.z).multiplyScalar(on ? WALK : 0); pace.lerp(a0, 1 - Math.exp(-dt * (on ? 13 : 11))); h.pos.addScaledVector(pace, dt); if (on) h.yaw += angleTo(h.yaw, to) * (1 - Math.exp(-dt * 13)); const v = pace.length();
@@ -69,7 +69,7 @@ export function createHero(scene, gltf, kit) {
     }
     else play('Idle', .26);
     const r = Math.hypot(h.pos.x, h.pos.z); if (r > limit) { h.pos.x *= limit / r; h.pos.z *= limit / r; }
-    const run = now === 'Run' && h.dodge <= 0 && !h.move && dt > 0, bank = run ? THREE.MathUtils.clamp(-angleTo(before, h.yaw) / dt * .05, -.34, .34) : 0; h.bank += (bank - h.bank) * (1 - Math.exp(-dt * (run ? 9 : 16))); if (smooth) { const d = angleTo(before, h.yaw); if (Math.abs(d) > dt * 14) turn = angleTo(0, turn - d); const e = spun + 26 * turn, k = Math.exp(-26 * dt); turn = (turn + e * dt) * k; spun = (spun - 26 * e * dt) * k; } root.rotation.set(0, h.yaw + turn, h.bank, 'YXZ');  // 曲がる側へ体を傾ける
+    const run = now === 'Run' && h.dodge <= 0 && !h.move && dt > 0, bank = run ? THREE.MathUtils.clamp(-angleTo(before, h.yaw) / dt * .05, -.34, .34) : 0; h.bank += (bank - h.bank) * (1 - Math.exp(-dt * (run ? 9 : 16))); if (smooth) { const d = angleTo(before, h.yaw); if (Math.abs(d) > dt * 14) turn = angleTo(0, turn - d); const f = MOVES[h.move]?.kata ? 15 : 26 /* 型は、ふり向きをゆっくりつなぐ */, e = spun + f * turn, k = Math.exp(-f * dt); turn = (turn + e * dt) * k; spun = (spun - f * e * dt) * k; } root.rotation.set(0, h.yaw + turn, h.bank, 'YXZ');  // 曲がる側へ体を傾ける
      if (smooth) smooth.update(mixer, dt); else mixer.update(dt); if (arrow && !(h.clock < MOVES[h.move]?.loose)) arrow.scale.setScalar(.001); track(); return live;
   };
   return h;
@@ -94,12 +94,12 @@ function createLegs(mixer, clip, kit) {
 /** 動きのつなぎ目をなめらかにする。切りかえた瞬間の姿勢と勢いのずれをおぼえ、ばねのように 0 へもどす（2つの動きを混ぜないので、槍や足が中途はんぱな形にならない） */
 function createSmooth(root) {
   const bones = []; root.traverse(o => { if (o.isBone) bones.push({ o, slide: o.name === 'Hips' || o.name === 'Glaive', q: new THREE.Quaternion(), p: new THREE.Vector3(), q1: o.quaternion.clone(), p1: o.position.clone(), w: new THREE.Vector3(), u: new THREE.Vector3(), x: new THREE.Vector3(), v: new THREE.Vector3(), y: new THREE.Vector3(), s: new THREE.Vector3() }); });
-  const q = new THREE.Quaternion(), e = new THREE.Vector3(), LAG = 1 / 60; let fade = 0, stiff = 20, lively = false, seen = false;
+  const q = new THREE.Quaternion(), e = new THREE.Vector3(), LAG = 1 / 60; let fade = 0, top = 9 /* 引きつぐ勢いの上限（ラジアン/秒） */, stiff = 20, lively = false, seen = false;
   /** 回転 ⇔ 軸×角度 */
   const log = (r, out) => { if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const s = Math.hypot(r.x, r.y, r.z); return out.set(r.x, r.y, r.z).multiplyScalar(s < 1e-6 ? 2 : 2 * Math.atan2(s, r.w) / s); }, exp = (w, r) => { const a = w.length(), k = a < 1e-6 ? .5 : Math.sin(a / 2) / a; return r.set(w.x * k, w.y * k, w.z * k, Math.cos(a / 2)); };
   const spring = (x, v, dt) => { const k = Math.exp(-stiff * dt); e.copy(x).multiplyScalar(stiff).add(v); x.addScaledVector(e, dt).multiplyScalar(k); v.addScaledVector(e, -stiff * dt).multiplyScalar(k); };
   return {
-    cut(t) { fade = Math.max(t, .05); },
+    cut(t, limit = 9) { fade = Math.max(t, .05); top = limit; },
     clear() { fade = 0; lively = seen = false; for (const b of bones) for (const k of ['x', 'v', 'y', 's', 'w', 'u']) b[k].set(0, 0, 0); },
     update(mixer, dt) {
       if (dt <= 0) return;  // 当たった瞬間の一時停止では、見えている姿勢のまま止める
@@ -107,7 +107,7 @@ function createSmooth(root) {
       mixer.update(dt);
       if (fade && seen) {  // 切りかわった。見えていた姿勢 q1 と勢い w を引きつぐ
         stiff = THREE.MathUtils.clamp(3.2 / fade, 11, 34); fade = 0; lively = true;
-        for (const b of bones) { log(q.copy(b.o.quaternion).invert().premultiply(b.q1), b.x); b.v.copy(b.w).clampLength(0, 9); if (b.slide) { b.y.copy(b.p1).sub(b.o.position); b.s.copy(b.u).clampLength(0, 2); } }
+        for (const b of bones) { log(q.copy(b.o.quaternion).invert().premultiply(b.q1), b.x); b.v.copy(b.w).clampLength(0, top); if (b.slide) { b.y.copy(b.p1).sub(b.o.position); b.s.copy(b.u).clampLength(0, 2); } }
       }
       fade = 0; let most = 0; const k = 1 - Math.exp(-dt / LAG);
       for (const b of bones) {
