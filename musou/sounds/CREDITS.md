@@ -19,6 +19,19 @@
 [rl]: https://github.com/GeorgeQLe/assets-sfx-combat/blob/9662dc1bed3b06ae753045915f9accfac044c7ce/LICENSES/kenney-rpg-audio-license.txt
 [il]: https://github.com/GeorgeQLe/assets-sfx-combat/blob/9662dc1bed3b06ae753045915f9accfac044c7ce/LICENSES/kenney-impact-sounds-license.txt
 
+### ボスを倒したあとの曲（felled.mp3・triumph.mp3）
+
+2027-01-02 取得、[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。楽器を1音ずつ録音した素材。曲と編集は自作。
+
+|作品（原配布ページ）|作者|取得先|ライセンス|使った楽器|
+|---|---|---|---|---|
+|[VSCO 2: Community Edition](https://versilian-studios.com/vsco-community/)|Versilian Studios（Sam Gossner）、Ivy Audio（Simon Dalzell）|[固定コミット][v]|[CC0 1.0][vl]|トランペット、ホルン、トロンボーン、チューバ、バイオリン、ビオラ、チェロ、コントラバス、ハープ、ティンパニ、大太鼓、銅鑼、シンバル|
+
+使ったファイルの名前は `make_music.py` の `KIT` と `HITS` にある。
+
+[v]: https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2
+[vl]: https://github.com/sgossner/VSCO-2-CE/blob/52ceb8232052f43e60090dbdccc6eff7d0252ac2/LICENSE
+
 ## 自作した音
 
 - 風切りと回転では刃の素材に、移動する風の音、炎と低いうなりを合成。
@@ -39,6 +52,8 @@ Python 3、curl、FFmpeg（libmp3lame 対応）を用意し、このディレク
 python3 -m pip install numpy scipy pyloudnorm
 python3 make_sounds.py
 ```
+
+ボスを倒したあとの曲だけは、別に `python3 make_music.py` で作る（録音を約150MB一時取得する）。win.mp3 は、曲を読みこめなかったときに鳴らす。
 
 出力は順に名前、サンプル数、バイト数、末尾に0.2秒の無音を加えたLUFS、−40 dBFSを最初に超える時刻（ms）、4倍補間ピーク（dB）、10msごとの実効値が最大の区間の中央（ms）。完成音34本と試聴用の成分データを生成する。
 

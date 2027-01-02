@@ -204,6 +204,7 @@ HAYATE の弓の音、GRAVIS の拳を振る音、KESTREL の銃の音は、そ�
 | `js/comic.js` | 書き文字と、主人公の残像 | `WORDS`: 武器ごとの文字と色 |
 | `js/main.js` | 進行・当たり判定・カメラ | 斬った瞬間の止まり（`game.stop`）、ゆれ（`game.shake`） |
 | `js/effects.js` `js/sound.js` `js/input.js` | 火花と灰、効果音（その場で合成）、入力 | |
+| `sounds/make_music.py` | ボスにとどめを刺した音（`felled.mp3`）と勝利の曲（`triumph.mp3`）を、楽器の録音から作る。音量は `js/sound.js` の `tunes` | |
 
 モデルは `../kagero/Kagero.glb`、`../hayate/Hayate.glb`、`../aether/Aether.glb`、`../gravis/Gravis.glb`、`../kestrel/Kestrel.glb`（選んだものだけ読み込む。GRAVIS は、戦う動きだけを `../gravis/Fight.glb` に分けてある）、`../zombies/models/*_far.glb`、`../nature/models/` をそのまま使います。技の動きは「斬る」（`Slash`）を切り分けたもので、3回目の回転斬りは専用の動き（`SpinSlash`）です。`sweep: true` の技は、全員に同時に当たるのではなく、刀が通りすぎた順に当たります。突進斬り（`DashSlash`）は駆けぬけた道の両わきに当たり、ひと呼吸おいて道が手前から順に火を噴きます（`js/main.js` の `blaze`。助走の長さは `js/hero.js` の `RUNUP`）。必殺技も専用の動き（`HelmSplit`）です。着地（`impact` の時刻）に火柱の輪が広がり、輪がとどいた順に敵を打ち上げます（`js/main.js` の `slam` と `quake`）。
 

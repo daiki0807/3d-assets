@@ -8,6 +8,8 @@ export const bank = {
 };
 export const files = Object.entries(bank).flatMap(([key,[,n]]) =>
   Array.from({length:n},(_,i)=> n===1 ? key : key+'_'+(i+1)));
+// 曲。左右つきのまま鳴らす。felled はボスにとどめを刺した瞬間、triumph は勝利（sounds/make_music.py で作る）
+export const tunes = {felled:.9, triumph:.95};
 export const defaults = {volume:80, pitch:4, variation:5, limit:3, gap:45, quake:28, crowd:4};
 export const flat = {gain:100, rate:100, bass:0, body:0, edge:0, fire:0, attack:0, tail:100, delay:0};
 
@@ -27,7 +29,7 @@ export function unpack(c,buf,key) {
 }
 
 export function createSound(options={}) {
-  let c,out,hiss,on=true,master,ready,group,lastHit=-Infinity;
+  let c,out,hiss,on=true,master,ready,group,lastHit=-Infinity,tune=null;
   const active=new Set(), timers=new Set(), sounds={}, last={};
   const settings=()=>options.settings?.() || defaults;
   const track=node=>{
@@ -43,7 +45,7 @@ export function createSound(options={}) {
     for(const id of timers) clearTimeout(id);
     timers.clear();
     for(const {node} of active) {node.stop();node.disconnect();}
-    active.clear();
+    active.clear(); tune=null;
     lastHit=-Infinity;
   }
   const env = (g, t, a, v, d) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
@@ -79,6 +81,11 @@ export function createSound(options={}) {
             });
           sounds[name]=unpack(c,await c.decodeAudioData(bytes),name.split('_')[0]);
         } catch { /* A missing take falls back to synthesis. */ }
+      }),...Object.keys(tunes).map(async name=>{
+        try {
+          const r=await fetch(new URL('../sounds/'+name+'.mp3',import.meta.url));
+          if(r.ok) sounds[name]=await c.decodeAudioData(await r.arrayBuffer());
+        } catch { /* 曲がなければ、前からの短い音を鳴らす */ }
       })]);
       return ready;
     } catch { return Promise.resolve(); }
@@ -94,6 +101,22 @@ export function createSound(options={}) {
     else if(key==='howl') synth.charge();
     else if(key==='gale'||key==='ghost') synth.swing();
     else synth[key]();
+  }
+  /** 曲を1つ鳴らす。前の曲は、短く消して入れかえる。まだ読めていなければ false */
+  function sing(name) {
+    hush(.25);
+    if(!on||!c||!sounds[name]) return false;
+    const src=c.createBufferSource(), g=c.createGain();
+    src.buffer=sounds[name]; g.gain.value=settings().volume/100*tunes[name];
+    src.connect(g).connect(master); group=null; track(src); src.start(); tune={src,g};
+    return true;
+  }
+  /** 鳴っている曲を消す */
+  function hush(fade=.6) {
+    if(!tune) return;
+    const {src,g}=tune, t=c.currentTime; tune=null;
+    g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+fade);
+    try { src.stop(t+fade+.02); } catch { /* もう終わっている */ }
   }
   function play(key,n=1,take='',scale=1) {
     if(!on||!c) return;
@@ -138,7 +161,9 @@ export function createSound(options={}) {
     track(src);src.start(t);
   }
   return {
-    start,stop,play,
+    start,stop,play,hush,
+    /** ボスにとどめを刺した瞬間 */
+    felled(){sing('felled');},
     get on(){return on;},
     set on(value){
       on=value;
@@ -183,6 +208,6 @@ export function createSound(options={}) {
     knell(){play('knell');},gale(){play('gale');},fall(){play('fall');},
     howl(far){play('howl',1,'',Math.min(1,Math.max(.55,1.3-far/14)));},
     ghost(far){play('ghost',1,'',Math.min(1,Math.max(.4,1.25-far/11)));},
-    leap(far){play('leap',1,'',Math.min(1,Math.max(.35,1.25-far/8)));},end(win){play(win?'win':'lose');}
+    leap(far){play('leap',1,'',Math.min(1,Math.max(.35,1.25-far/8)));},end(win){if(!win){hush();play('lose');}else if(!sing('triumph'))play('win');}
   };
 }
